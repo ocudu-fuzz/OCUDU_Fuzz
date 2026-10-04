@@ -6,10 +6,10 @@
 
 | 역할 | GitHub | 영역 | 폴더 |
 |---|---|---|---|
-| R1 인프라·오라클 | @R1-ID | 빌드·sanitizer·러너·크래시 분류·fuzz 스캐폴딩 | `harness/common` `runner` `oracle` `scripts` `third_party` |
+| R1 인프라·오라클 | @my-rtle | 빌드·sanitizer·러너·크래시 분류·fuzz 스캐폴딩 | `harness/common` `runner` `oracle` `scripts` `third_party` |
 | R2 MAC (총괄) | @jaece9699 | MAC 하니스·MAC 스키마·MAC mutation | `harness/mac` `mutation/mac` |
-| R3 RLC | @R3-ID | RLC 하니스·RLC 스키마·RLC mutation | `harness/rlc` `mutation/rlc` |
-| R4 State·Config + 평가 | @R4-ID | state 모델·config 축·지표·baseline·발표/보고서 뼈대 | `eval` `mutation/config` |
+| R3 RLC | @wjdalswl | RLC 하니스·RLC 스키마·RLC mutation | `harness/rlc` `mutation/rlc` |
+| R4 State·Config + 평가 | @yjudy0531 | state 모델·config 축·지표·baseline·발표/보고서 뼈대 | `eval` `mutation/config` |
 
 공용(주인 = 합의체, 기록 = 총괄): `mutation/common` · `docs/contracts`
 

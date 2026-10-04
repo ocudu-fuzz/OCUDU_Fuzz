@@ -87,10 +87,10 @@ git push -u origin r2/mac-harness           # 4. push
 
 | 역할 | GitHub |
 |---|---|
-| R1 인프라·오라클 | @R1-ID |
+| R1 인프라·오라클 | @my-rtle |
 | R2 MAC (총괄) | @jaece9699 |
-| R3 RLC | @R3-ID |
-| R4 State·Config + 평가 | @R4-ID |
+| R3 RLC | @wjdalswl |
+| R4 State·Config + 평가 | @yjudy0531 |
 
 ## 라이선스
 

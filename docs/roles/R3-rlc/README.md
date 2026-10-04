@@ -1,6 +1,6 @@
 # R3 RLC
 
-담당: R3 (@R3-ID)
+담당: R3 (@wjdalswl)
 
 ## 범위
 - 

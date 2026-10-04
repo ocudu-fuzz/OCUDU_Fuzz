@@ -1,6 +1,6 @@
 # R4 State·Config + 평가
 
-담당: R4 (@R4-ID)
+담당: R4 (@yjudy0531)
 
 ## 범위
 - 
