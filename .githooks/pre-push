@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# main 직접 push 차단 (GitHub 무료 플랜은 private repo 보호 규칙이 없어서 로컬에서 막음)
+# 비상시 총괄만: ALLOW_MAIN_PUSH=1 git push
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [[ "$remote_ref" == "refs/heads/main" && "${ALLOW_MAIN_PUSH:-0}" != "1" ]]; then
+    echo "⛔ main에 직접 push할 수 없습니다."
+    echo "   브랜치를 만들어 push한 뒤 PR로 합치세요:"
+    echo "   git switch -c r?/작업명 && git push -u origin r?/작업명"
+    exit 1
+  fi
+done
+exit 0

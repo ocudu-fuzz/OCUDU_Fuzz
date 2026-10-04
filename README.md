@@ -48,6 +48,7 @@ gh auth login                      # GitHub 로그인 (private repo)
 git clone https://github.com/ocudu-fuzz/OCUDU_Fuzz.git
 cd OCUDU_Fuzz
 git config user.email "<GitHub 계정 이메일>"
+./scripts/setup-hooks.sh           # main 직접 push 차단 (필수)
 ```
 
 ### 매번 작업할 때
