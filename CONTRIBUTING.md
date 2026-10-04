@@ -5,6 +5,8 @@
 - 이름: `역할/작업명` (소문자, 하이픈)
   - `r1/sanitizer-build`, `r2/mac-harness`, `r3/rlc-um-harness`, `r4/eval-metrics`, `docs/owners-update`
 - 브랜치 하나 = 작업 하나. 오래 끌지 말고(2~3일) 작게 자주 합친다.
+- clone 후 `./scripts/setup-hooks.sh` 한 번 실행 (main push 차단 hook).
+
 
 ## 2. 커밋 메시지
 ```
