@@ -1,0 +1,26 @@
+name: 크래시 후보
+description: 퍼징으로 발견한 크래시 (취약점 단정 금지)
+title: "[후보] "
+labels: ["finding"]
+body:
+  - type: markdown
+    attributes:
+      value: "⚠️ 외부 공유 금지. 재현 입력은 findings/ 에 두고 여기엔 경로만."
+  - type: dropdown
+    id: target
+    attributes:
+      label: 대상
+      options: [MAC, RLC, Config/State, 기타]
+    validations: { required: true }
+  - type: input
+    id: sanitizer
+    attributes:
+      label: sanitizer 결과 한 줄 (예: ASan heap-buffer-overflow READ 1)
+  - type: input
+    id: path
+    attributes:
+      label: 재현 케이스 경로 (findings/...)
+  - type: textarea
+    id: notes
+    attributes:
+      label: 재현 방법·스택 요약

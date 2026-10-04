@@ -1,0 +1,24 @@
+# 폴더별 주인 → PR이 해당 폴더를 건드리면 리뷰어로 자동 지정됨.
+# TODO: @R1-ID 등 자리표시를 팀원 GitHub ID로 교체 (교체 전엔 GitHub가 오류 표시함, 동작엔 무해)
+# 아래로 갈수록 우선. 마지막에 매칭된 줄이 적용됨.
+
+*                       @jaece9699
+
+harness/common/         @R1-ID
+runner/                 @R1-ID
+oracle/                 @R1-ID
+scripts/                @R1-ID
+third_party/            @R1-ID
+
+harness/mac/            @jaece9699
+harness/rlc/            @R3-ID
+eval/                   @R4-ID
+
+# 공용: 바뀌면 총괄 + 관련 역할 리뷰
+mutation/               @jaece9699 @R3-ID @R4-ID
+schemas/                @jaece9699 @R3-ID @R4-ID
+docs/                   @jaece9699
+docs/contracts/         @jaece9699 @R1-ID
+
+findings/               @jaece9699 @R1-ID
+.github/                @jaece9699

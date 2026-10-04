@@ -1,0 +1,38 @@
+# build
+build/
+build-*/
+cmake-build-*/
+out/
+*.o
+*.a
+*.so
+
+# libFuzzer runtime outputs (재현 케이스는 findings/ 에 정리해서 수동 추가)
+crash-*
+leak-*
+timeout-*
+oom-*
+slow-unit-*
+fuzz-*.log
+corpus_work/
+artifacts/
+
+# coverage
+*.profraw
+*.profdata
+*.gcda
+*.gcno
+coverage/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.swp

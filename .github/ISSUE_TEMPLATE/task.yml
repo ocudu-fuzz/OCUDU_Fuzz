@@ -1,0 +1,20 @@
+name: 작업
+description: 해야 할 일 (코드·문서)
+title: "[R?] "
+labels: ["task"]
+body:
+  - type: dropdown
+    id: role
+    attributes:
+      label: 역할
+      options: [R1, R2, R3, R4, 공용]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: 할 일
+    validations: { required: true }
+  - type: input
+    id: due
+    attributes:
+      label: 기한 (YYYY-MM-DD)

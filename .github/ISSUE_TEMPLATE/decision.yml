@@ -1,0 +1,24 @@
+name: 결정 요청
+description: 팀이 정해야 하는 것 (주인, 계약, 포맷 등)
+title: "[결정] "
+labels: ["decision"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: 무엇을 정해야 하나
+    validations: { required: true }
+  - type: textarea
+    id: options
+    attributes:
+      label: 선택지와 장단점
+  - type: input
+    id: owner
+    attributes:
+      label: 결정권자
+    validations: { required: true }
+  - type: input
+    id: due
+    attributes:
+      label: 기한 (YYYY-MM-DD)
+    validations: { required: true }
