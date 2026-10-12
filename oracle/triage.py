@@ -189,15 +189,23 @@ def load_known(path=KNOWN_SIGNATURES):
     return json.loads(Path(path).read_text()).get("signatures", [])
 
 
-def match_known(frames, known):
-    """A known signature matches when its 'frame' (func@file:line, or func@file) is among the top frames.
+def _frame_matches(pattern, frame):
+    """'func@file:line' matches exactly; 'func@file' (no line) matches any line of that function."""
+    if pattern == frame:
+        return True
+    head, _, line = frame.rpartition(":")
+    return line.isdigit() and pattern == head
 
-    The bug kind is deliberately ignored: with ASan+UBSan the same defect can be reported by either
-    sanitizer depending on build flags (see oracle/noise-baseline.md)."""
+
+def match_known(frames, known):
+    """Returns the id of the first known signature whose 'frames_all' patterns all appear in the top frames.
+
+    The bug kind is deliberately not part of the match: with ASan+UBSan the same defect is reported by
+    either sanitizer depending on build flags (see oracle/noise-baseline.md)."""
     for sig in known:
-        for frame in frames:
-            if frame == sig["frame"] or frame.rsplit(":", 1)[0] == sig["frame"]:
-                return sig["id"]
+        patterns = sig.get("frames_all", [])
+        if patterns and all(any(_frame_matches(p, f) for f in frames) for p in patterns):
+            return sig["id"]
     return None
 
 
