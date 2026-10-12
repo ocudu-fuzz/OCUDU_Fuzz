@@ -27,6 +27,7 @@ import json
 import os
 import platform
 import shutil
+import struct
 import subprocess
 import sys
 import time
@@ -103,6 +104,21 @@ def drop_from_corpus(corpus, artifact_sha1):
     return False
 
 
+def read_valid(path):
+    """Harness-reported parser acceptance (contract H10): two little-endian uint64 {inputs, accepted}.
+    None when the harness does not call ocudu_fuzz::count_input()."""
+    try:
+        raw = Path(path).read_bytes()
+    except OSError:
+        return None
+    if len(raw) != 16:
+        return None
+    inputs, accepted = struct.unpack("<QQ", raw)
+    if inputs == 0:
+        return None
+    return {"inputs": inputs, "accepted": accepted, "ratio": round(accepted / inputs, 4)}
+
+
 def run_target(target, args, run_dir, run_meta, env):
     name = target["name"]
     tdir = run_dir / name
@@ -115,15 +131,23 @@ def run_target(target, args, run_dir, run_meta, env):
             if p.is_file():
                 shutil.copy(p, corpus / p.name)
 
-    records, deadline, segment = [], time.monotonic() + args.time, 0
-    startup_crashes, last_hash = 0, None
+    t_start = time.monotonic()
+    records, deadline, segment = [], t_start + args.time, 0
+    startup_crashes, last_hash, cases_done = 0, None, 0
     while True:
         remaining = int(deadline - time.monotonic())
         if remaining < 1:
             break
+        budget = []
+        if args.runs:
+            cases_left = args.runs - cases_done
+            if cases_left < 1:
+                break
+            budget = ["-runs=%d" % cases_left]
         log_path = logs / ("segment-%03d.log" % segment)
+        stats_path = logs / ("segment-%03d.valid.bin" % segment)
         cmd = [target["path"], str(corpus),
-               "-max_total_time=%d" % remaining,
+               "-max_total_time=%d" % remaining] + budget + [
                "-timeout=%d" % args.timeout,
                "-rss_limit_mb=%d" % args.rss_limit_mb,
                "-max_len=%d" % args.max_len,
@@ -134,9 +158,10 @@ def run_target(target, args, run_dir, run_meta, env):
                "-seed=%d" % (args.seed + segment)] + args.libfuzzer_arg
         started = dt.datetime.now(dt.timezone.utc)
         t0 = time.monotonic()
+        seg_env = dict(env, OCUDU_FUZZ_STATS_FILE=str(stats_path))
         with open(log_path, "wb") as log_file:
             try:
-                p = subprocess.run(cmd, env=env, stdout=log_file, stderr=subprocess.STDOUT,
+                p = subprocess.run(cmd, env=seg_env, stdout=log_file, stderr=subprocess.STDOUT,
                                    timeout=remaining + args.grace)
                 code = p.returncode
             except subprocess.TimeoutExpired:
@@ -144,6 +169,9 @@ def run_target(target, args, run_dir, run_meta, env):
         duration = time.monotonic() - t0
         log = log_path.read_text(errors="replace")
         result = triage.triage(code, log)
+        valid = read_valid(stats_path)
+        seg_cases = max(result["stats"].get("execs", 0), valid["inputs"] if valid else 0)
+        cases_done += seg_cases
 
         record = {"schema": RECORD_SCHEMA, "run_id": run_meta["run_id"], "target": name,
                   "layer": target["layer"], "segment": segment, "mode": args.mode,
@@ -153,8 +181,10 @@ def run_target(target, args, run_dir, run_meta, env):
                   "assert_level": run_meta["build_info"].get("assert_level"),
                   "seed": args.seed + segment, "seed_corpus": str(seeds) if seeds else None,
                   "started_at": started.isoformat(timespec="seconds"), "duration_s": round(duration, 2),
+                  "elapsed_s": round(time.monotonic() - t_start, 2), "cases_total": cases_done,
                   "log": str(log_path.relative_to(run_dir))}
         record.update(result)
+        record["valid"] = valid
         if record["artifact"]:
             art = Path(record["artifact"])
             if art.exists():
@@ -192,9 +222,17 @@ def summarize(name, records):
     execs = sum(r["stats"].get("execs", 0) for r in records)
     secs = sum(r["duration_s"] for r in records)
     last = next((r["stats"] for r in reversed(records) if r["stats"].get("cov") is not None), {})
+    vin = sum(r["valid"]["inputs"] for r in records if r.get("valid"))
+    vacc = sum(r["valid"]["accepted"] for r in records if r.get("valid"))
+    first = next((r for r in records if r["class"] in FINDING_CLASSES), None)
+    first_new = next((r for r in records if r["class"] in FINDING_CLASSES and not r["known"]), None)
     return {"target": name, "segments": len(records), "duration_s": round(secs, 1), "execs": execs,
             "exec_per_sec": int(execs / secs) if secs else 0, "cov": last.get("cov"), "ft": last.get("ft"),
             "corpus": last.get("corpus"), "infra_errors": sum(r["class"] == "infra_error" for r in records),
+            "cases": records[-1]["cases_total"] if records else 0,
+            "valid_ratio": round(vacc / vin, 4) if vin else None, "valid_inputs": vin,
+            "first_finding_s": first["elapsed_s"] if first else None,
+            "first_new_finding_s": first_new["elapsed_s"] if first_new else None,
             "warnings": sorted({w for r in records for w in r["warnings"]}),
             "findings": sorted(findings.values(), key=lambda f: -f["count"])}
 
@@ -203,7 +241,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build-dir", default=str(ROOT / "build" / "fuzz"))
     ap.add_argument("--targets", nargs="+", default=["all"], help="harness names, or 'all' (*_fuzzer only)")
-    ap.add_argument("--time", type=int, default=600, help="seconds per target (default 600)")
+    ap.add_argument("--time", type=int, default=None,
+                    help="seconds per target (default 600; with --runs the default is no time limit)")
+    ap.add_argument("--runs", type=int, default=0,
+                    help="case budget per target = libFuzzer executions incl. seeds, kept across restarts (R4 '케이스 수')")
     ap.add_argument("--parallel", type=int, default=0, help="targets run at once (default: nproc/2)")
     ap.add_argument("--out", default=str(ROOT / "out" / "runs"))
     ap.add_argument("--run-id", default=None)
@@ -213,9 +254,12 @@ def main():
     ap.add_argument("--rss-limit-mb", type=int, default=2048)
     ap.add_argument("--max-len", type=int, default=4096)
     ap.add_argument("--grace", type=int, default=30, help="extra wall-clock seconds before the runner kills")
-    ap.add_argument("--mode", default="coverage", help="label stored in records (e.g. coverage, random, field-aware)")
+    ap.add_argument("--mode", default="coverage",
+                    help="arm label stored in records: baseline (libFuzzer default mutation), field-aware, coverage, ...")
     ap.add_argument("--libfuzzer-arg", action="append", default=[], help="extra libFuzzer flag, repeatable")
     args = ap.parse_args()
+    if args.time is None:
+        args.time = 7 * 24 * 3600 if args.runs else 600
 
     build_dir = Path(args.build_dir).resolve()
     manifest = load_manifest(build_dir)
@@ -257,8 +301,9 @@ def main():
         flag = ""
         if s["infra_errors"] or any(w.startswith("contract_violation") for w in s["warnings"]):
             infra, flag = True, "  !! infra/contract"
-        print("%-28s execs=%-10d exec/s=%-7d cov=%-5s findings=%d%s" %
-              (s["target"], s["execs"], s["exec_per_sec"], s["cov"], len(s["findings"]), flag))
+        valid = "-" if s["valid_ratio"] is None else "%.3f" % s["valid_ratio"]
+        print("%-28s execs=%-10d exec/s=%-7d cov=%-5s valid=%-6s findings=%d%s" %
+              (s["target"], s["execs"], s["exec_per_sec"], s["cov"], valid, len(s["findings"]), flag))
         for fnd in s["findings"]:
             tag = "known:" + fnd["known"] if fnd["known"] else "NEW candidate"
             new_findings |= not fnd["known"]
