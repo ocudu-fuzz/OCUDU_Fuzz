@@ -1,0 +1,19 @@
+{
+  "name": "m4-prelim",
+  "note": "R4 baseline-design.md M4 예비 실험: 10,000 케이스/run. reps 는 R4 설계상 1회지만 분산 확인을 위해 3 으로 둠. field-aware 바이너리는 P5 확정 후 추가.",
+  "reps": 3,
+  "budget": {"cases": 10000},
+  "seed_dir": null,
+  "base_seed": 1000,
+  "arms": {
+    "baseline": {
+      "mac_ul_sch": "mac_ul_sch_pdu_fuzzer",
+      "rlc_um_data_sn6": "rlc_um_data_sn6_fuzzer",
+      "rlc_um_data_sn12": "rlc_um_data_sn12_fuzzer",
+      "rlc_am_data_sn12": "rlc_am_data_sn12_fuzzer",
+      "rlc_am_data_sn18": "rlc_am_data_sn18_fuzzer",
+      "rlc_am_status_sn12": "rlc_am_status_sn12_fuzzer",
+      "rlc_am_status_sn18": "rlc_am_status_sn18_fuzzer"
+    }
+  }
+}

@@ -3,7 +3,7 @@
 | 항목 | 내용 |
 |---|---|
 | 사이 | R1(러너·오라클) ↔ R2(MAC 하니스) · R3(RLC 하니스) |
-| 버전 | v1 초안 — 2026-10-12, R1 제안 |
+| 버전 | v1.1 초안 — 2026-10-12, R1 제안 (v1 + H10 valid ratio 보고, 케이스 예산) |
 | 상태 | 🟡 리뷰 중. R2·R3 승인 후 총괄이 decision-log P4 에 기록하면 확정 |
 | 구현 | `harness/common/` (빌드), `runner/run.py` (실행·기록), `oracle/` (분류), `runner/selftest.sh` (검증) |
 
@@ -25,7 +25,10 @@
 | H8 | 실행 파일 이름은 `<대상>_fuzzer`. 폴더에 `CMakeLists.txt` 를 두면 자동 등록(`harness/common/README.md`). `ocudu_fuzz_add_harness()` 사용 권장 | 러너가 manifest 로 타깃을 찾음 |
 | H9 | 시드는 `corpus/<layer>/<target>/` (타깃 공용이면 `corpus/<layer>/`), 파일당 1MB 이하 | 러너 seed 탐색 순서와 동일 |
 
+| H10 | **파서 판정 직후 `ocudu_fuzz::count_input(accepted)` 를 입력당 한 번 호출한다** (`harness_common.h`). `accepted` = 파서 초기 검증을 통과해 대상 함수까지 도달함 (예: MAC `unpack()` 성공, RLC header 파싱 `true`) | R4 지표 "valid ratio". 호출하지 않으면 그 타깃의 valid ratio 는 `null` |
+
 `LLVMFuzzerCustomMutator` (공통 mutation API, P5) 는 하니스 안에 둘 수 있다. 위 규칙과 충돌하지 않는다.
+단, baseline 과 field-aware 비교(R4 축1)를 위해 **custom mutator 가 들어간 하니스는 별도 실행 파일**(예: `<target>_fa_fuzzer`)로 만든다. libFuzzer 에는 custom mutator 를 끄는 플래그가 없다.
 
 ## 2. 러너가 하니스를 실행하는 방식
 
@@ -37,6 +40,9 @@
 | `UBSAN_OPTIONS` | `exitcode=86:halt_on_error=1:print_stacktrace=1:symbolize=1` | 빌드도 `-fno-sanitize-recover=undefined` |
 | libFuzzer | `-timeout=5 -rss_limit_mb=2048 -max_len=4096 -error_exitcode=77 -timeout_exitcode=70 -print_final_stats=1 -artifact_prefix=<run>/<target>/artifacts/ -seed=<n>` | `runner/run.py` 인자로 조정 가능 |
 | 시간 | `-max_total_time=<남은 시간>`, 러너는 +30초 뒤 강제 종료 | |
+| 케이스 예산 | `--runs N` 이면 `-runs=<남은 케이스>`. 재시작해도 합계 N 을 지킨다 (시드 실행 포함, 크래시 입력 때문에 최대 수십 건 초과 가능) | R4 "케이스 수" |
+| valid 보고 | `OCUDU_FUZZ_STATS_FILE=<run>/<target>/logs/segment-NNN.valid.bin` — `count_input()` 이 이 파일을 mmap 해 {inputs, accepted} uint64 2개를 갱신 | 크래시로 죽어도 값이 남음 |
+| 비교군 라벨 | `--mode baseline`(libFuzzer 기본 mutation) / `field-aware` / 기타 → record 의 `mode` | `runner/experiment.py` 가 설정 |
 | 크래시 후 | 같은 corpus 로 **재시작**해 시간 예산을 끝까지 쓴다. 크래시 입력은 artifacts 로 옮기고 corpus 에서 뺀다 | 크래시 하나로 캠페인이 끝나지 않게 |
 
 빌드는 `RelWithDebInfo` + `ASSERT_LEVEL=NONE` (배포 Release 와 같은 assert 동작) + `-fsanitize=fuzzer-no-link,address,undefined`.
@@ -70,13 +76,14 @@ libFuzzer·sanitizer 출력(stdout+stderr)은 **가공하지 않고** `<run>/<ta
  "layer": "mac", "segment": 3, "mode": "coverage",
  "ocudu_commit": "ef6f83ce1c0e…", "harness_commit": "…", "build_type": "RelWithDebInfo", "assert_level": "NONE",
  "seed": 4, "seed_corpus": "corpus/mac/mac_ul_sch_pdu_fuzzer", "started_at": "2026-10-12T03:28:25+00:00",
- "duration_s": 0.8, "log": "mac_ul_sch_pdu_fuzzer/logs/segment-003.log",
+ "duration_s": 0.8, "elapsed_s": 2.4, "cases_total": 5210, "log": "mac_ul_sch_pdu_fuzzer/logs/segment-003.log",
  "exit_code": 86, "class": "sanitizer", "kind": "ubsan:member-call-on-null-pointer",
  "frames": ["…byte_buffer_segment_byte_iterator_impl<unsigned char>::operator*@byte_buffer_segment_list.h:140",
             "ocudu::byte_buffer_reader::operator*@byte_buffer.h:481", "ocudu::decode_lbsr@ul_bsr.cpp:89"],
  "stack_hash": "df71831b104c7692", "known": "MAC-LBSR-A",
  "artifact": "mac_ul_sch_pdu_fuzzer/artifacts/crash-3c1f…", "artifact_sha1": "3c1f…",
  "stats": {"execs": 5210, "exec_per_sec": 6512, "cov": 214, "ft": 301, "corpus": 40, "rss_mb": 80},
+ "valid": {"inputs": 5210, "accepted": 1630, "ratio": 0.3129},
  "warnings": []}
 ```
 
@@ -87,6 +94,8 @@ libFuzzer·sanitizer 출력(stdout+stderr)은 **가공하지 않고** `<run>/<ta
 | `stack_hash` | `sha1(kind + "|" + frames)` 앞 16자. **crash dedup 기준 (M3)** |
 | `known` | `oracle/known_signatures.json` 에 있는 시그니처면 그 ID, 아니면 `null` (= 신규 후보) |
 | `stats` | libFuzzer 마지막 상태줄 + final stats. **R4 지표 수집기 입력** |
+| `valid` | H10 카운터. `null` = 하니스가 보고하지 않음 |
+| `elapsed_s` / `cases_total` | 타깃 시작부터 이 segment 끝까지 누적 시간·케이스 → "첫 crash까지 걸린 시간" |
 
 ### 4.3 기타 산출물
 - `run.json`: 빌드 정보·인자·호스트·sanitizer env
