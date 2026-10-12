@@ -5,9 +5,11 @@
 #   ./scripts/build.sh                 # 기본: RelWithDebInfo, ASSERT_LEVEL=NONE
 #   ASSERT_LEVEL=PARANOID ./scripts/build.sh
 #   BUILD_DIR=/tmp/fuzz-build JOBS=8 ./scripts/build.sh
+#   BUILD_MODE=coverage ./scripts/build.sh   # llvm-cov 측정용 빌드 → build/coverage
 #
 # 환경 변수
-#   BUILD_DIR      빌드 디렉터리 (기본: <repo>/build/fuzz)
+#   BUILD_MODE     fuzz (기본: libFuzzer + ASan + UBSan) | coverage (source-based coverage, sanitizer 없음)
+#   BUILD_DIR      빌드 디렉터리 (기본: <repo>/build/fuzz, coverage 모드는 <repo>/build/coverage)
 #   BUILD_TYPE     Release | RelWithDebInfo | Debug (기본: RelWithDebInfo)
 #   ASSERT_LEVEL   NONE | NORMAL | PARANOID (기본: NONE = 배포 Release 와 같은 assert 동작)
 #   CC / CXX       기본 clang-18 / clang++-18
@@ -21,7 +23,12 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 OCUDU_DIR="${ROOT}/third_party/ocudu"
 OCUDU_PIN="ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d"
 
-BUILD_DIR=${BUILD_DIR:-${ROOT}/build/fuzz}
+BUILD_MODE=${BUILD_MODE:-fuzz}
+case "${BUILD_MODE}" in
+    fuzz)     BUILD_DIR=${BUILD_DIR:-${ROOT}/build/fuzz} ;;
+    coverage) BUILD_DIR=${BUILD_DIR:-${ROOT}/build/coverage} ;;
+    *) echo "ERROR: BUILD_MODE 는 fuzz 또는 coverage" >&2; exit 1 ;;
+esac
 BUILD_TYPE=${BUILD_TYPE:-RelWithDebInfo}
 ASSERT_LEVEL=${ASSERT_LEVEL:-NONE}
 CC=${CC:-clang-18}
@@ -49,7 +56,17 @@ command -v "${CXX}" >/dev/null || { echo "ERROR: ${CXX} 없음 → ./scripts/ins
 # 2. configure
 #    OCUDU 라이브러리 전체에 coverage 계측(fuzzer-no-link) + ASan + UBSan(-fno-sanitize-recover) 적용.
 #    ENABLE_ASAN/ENABLE_UBSAN 은 OCUDU 자체 옵션, 하니스 트리는 CMAKE_PROJECT_ocudu_INCLUDE 훅으로 붙는다.
-SAN_FLAGS="-fsanitize=fuzzer-no-link -fno-sanitize-recover=undefined"
+#    coverage 모드: sanitizer 없이 -fprofile-instr-generate -fcoverage-mapping (OSS-Fuzz coverage 빌드와 같은 방식).
+#    퍼징에 쓰지 않고, 퍼징이 만든 corpus 를 재실행해 llvm-cov line/branch/function 을 잴 때만 쓴다.
+if [[ "${BUILD_MODE}" == "fuzz" ]]; then
+    SAN_FLAGS="-fsanitize=fuzzer-no-link -fno-sanitize-recover=undefined"
+    SANITIZE=ON
+    EXE_LINK_FLAGS=""
+else
+    SAN_FLAGS="-fprofile-instr-generate -fcoverage-mapping"
+    SANITIZE=OFF
+    EXE_LINK_FLAGS="-fprofile-instr-generate"
+fi
 cmake -S "${OCUDU_DIR}" -B "${BUILD_DIR}" -G Ninja \
     -DCMAKE_C_COMPILER="${CC}" \
     -DCMAKE_CXX_COMPILER="${CXX}" \
@@ -57,8 +74,10 @@ cmake -S "${OCUDU_DIR}" -B "${BUILD_DIR}" -G Ninja \
     -DASSERT_LEVEL="${ASSERT_LEVEL}" \
     -DCMAKE_C_FLAGS="${SAN_FLAGS}" \
     -DCMAKE_CXX_FLAGS="${SAN_FLAGS}" \
-    -DENABLE_ASAN=ON \
-    -DENABLE_UBSAN=ON \
+    -DCMAKE_EXE_LINKER_FLAGS="${EXE_LINK_FLAGS}" \
+    -DENABLE_ASAN="${SANITIZE}" \
+    -DENABLE_UBSAN="${SANITIZE}" \
+    -DOCUDU_FUZZ_MODE="${BUILD_MODE}" \
     -DENABLE_FUZZTESTS=OFF \
     -DBUILD_TESTING=OFF \
     -DENABLE_WERROR=OFF \
@@ -80,7 +99,12 @@ cmake --build "${BUILD_DIR}" --target ocudu_fuzz_harnesses -j "${JOBS}"
     echo "build_type=${BUILD_TYPE}"
     echo "assert_level=${ASSERT_LEVEL}"
     echo "compiler=$(${CXX} --version | head -1)"
-    echo "sanitizers=fuzzer,address,undefined(no-recover)"
+    echo "build_mode=${BUILD_MODE}"
+    if [[ "${BUILD_MODE}" == "fuzz" ]]; then
+        echo "sanitizers=fuzzer,address,undefined(no-recover)"
+    else
+        echo "sanitizers=none(coverage: profile-instr-generate,coverage-mapping)"
+    fi
 } > "${BUILD_DIR}/harnesses/build_info.txt"
 
 echo
