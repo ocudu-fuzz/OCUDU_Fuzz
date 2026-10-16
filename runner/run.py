@@ -166,9 +166,14 @@ def run_target(target, args, run_dir, run_meta, env):
                 code = p.returncode
             except subprocess.TimeoutExpired:
                 code = triage.EXIT_WALL_TIMEOUT
+            except OSError as exc:
+                log_file.write(("runner launch failed: %s\n" % exc).encode())
+                code = EXIT_INFRA
         duration = time.monotonic() - t0
         log = log_path.read_text(errors="replace")
         result = triage.triage(code, log)
+        if result["class"] == "wall_timeout":
+            result["warnings"].append("incomplete_run: process exceeded wall-clock limit or was killed")
         valid = read_valid(stats_path)
         seg_cases = max(result["stats"].get("execs", 0), valid["inputs"] if valid else 0)
         cases_done += seg_cases
@@ -299,7 +304,9 @@ def main():
     new_findings = infra = False
     for s in summaries:
         flag = ""
-        if s["infra_errors"] or any(w.startswith("contract_violation") for w in s["warnings"]):
+        if (not s["segments"] or s["infra_errors"]
+                or any(w.startswith(("contract_violation", "incomplete_run", "stopped:"))
+                       for w in s["warnings"])):
             infra, flag = True, "  !! infra/contract"
         valid = "-" if s["valid_ratio"] is None else "%.3f" % s["valid_ratio"]
         print("%-28s execs=%-10d exec/s=%-7d cov=%-5s valid=%-6s findings=%d%s" %

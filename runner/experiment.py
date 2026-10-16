@@ -67,7 +67,15 @@ def main():
     exp_dir.mkdir(parents=True)
     index = {"name": cfg["name"], "config": cfg, "config_path": str(args.config), "reps": reps,
              "started_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-             "build_dir": args.build_dir, "seed_dir": seed_dir, "runs": []}
+             "build_dir": args.build_dir, "seed_dir": seed_dir, "status": "running", "runs": []}
+
+    def fail(message):
+        index["status"] = "failed"
+        index["error"] = message
+        index["failed_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
+        print("ERROR: " + message, file=sys.stderr)
+        raise SystemExit(2)
 
     for k in range(reps):
         seed = cfg.get("base_seed", 1000) + 1000 * k  # same libFuzzer seed for every arm within a rep
@@ -88,22 +96,31 @@ def main():
             rc = subprocess.run(cmd).returncode
             entry = {"rep": k, "arm": arm, "seed": seed, "run_dir": str(run_dir / run_id), "runner_exit": rc,
                      "targets": mapping}
+            index["runs"].append(entry)
+            (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
+            outputs = [run_dir / run_id / name for name in ("results.jsonl", "summary.json")]
+            if rc not in (0, 1) or not all(path.is_file() for path in outputs):
+                fail("runner infrastructure error in %s rep%d (see %s)" % (arm, k, run_dir / run_id))
             if args.coverage:
                 cov = subprocess.run([sys.executable, str(ROOT / "coverage.py"), "--cov-build-dir",
                                       args.cov_build_dir, "--run-dir", str(run_dir / run_id), "--targets"] +
                                      list(mapping.values()))
                 entry["coverage_exit"] = cov.returncode
-            index["runs"].append(entry)
             (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
-            if rc == 2:
-                sys.exit("ERROR: runner infrastructure error in %s rep%d (see %s)" % (arm, k, run_dir / run_id))
+            if entry.get("coverage_exit", 0) != 0:
+                fail("coverage failed in %s rep%d" % (arm, k))
 
-    index["finished_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-    (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
     print("experiment: %s" % (exp_dir / "experiment.json"))
     metrics = ROOT / "metrics.py"
     if metrics.exists():
-        subprocess.run([sys.executable, str(metrics), str(exp_dir)])
+        rc = subprocess.run([sys.executable, str(metrics), str(exp_dir)]).returncode
+        if rc != 0:
+            fail("metrics generation failed (exit %d)" % rc)
+    else:
+        fail("metrics.py is missing")
+    index["status"] = "completed"
+    index["finished_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":
