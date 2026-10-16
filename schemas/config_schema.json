@@ -1,0 +1,136 @@
+{
+  "version": "0.1-draft",
+  "note": "R2/R3 mutation 엔진 입력용. 필드명은 3GPP TS 38.321/322 표기 기준, 원문 최종 대조 전 draft.",
+  "layers": {
+    "MAC": {
+      "entry_point": "mac_ul_sch_pdu::unpack(const byte_buffer&) — lib/mac/mac_ul/mac_ul_sch_pdu.cpp:86",
+      "call_chain_confirmed": [
+        "fapi_to_mac_indications_fastpath_translator::on_rx_data_indication() — lib/fapi_adaptor/mac/p7/fapi_to_mac_indications_fastpath_translator.cpp:82",
+        "mac_ul_processor::handle_rx_data_indication() — lib/mac/mac_ul/mac_ul_processor.cpp:108",
+        "pdu_rx_handler::handle_rx_pdu() — lib/mac/mac_ul/pdu_rx_handler.cpp:74",
+        "mac_ul_sch_pdu::unpack() — lib/mac/mac_ul/mac_ul_sch_pdu.cpp:86"
+      ],
+      "call_chain_correction_note": "원안은 mac_pdu_handler::handle_rx_data_indication()로 적었으나 실제로는 fapi_to_mac_indications_fastpath_translator가 선행 단계임 (R2 확인, 2026-09-27).",
+      "mac_ce_decoders": {
+        "decode_sbsr": "ul_bsr.cpp — Short BSR",
+        "decode_lbsr": "ul_bsr.cpp — Long BSR, ⚠ payload 빈 상태 무검사로 역참조 가능성(미검증 가설, 첫 하니스 실행 시 최우선 확인 대상)",
+        "decode_se_phr": "ul_phr.h",
+        "decode_ta_report": "ul_ta_report.h",
+        "decode_crnti_ce": "mac_ul_sch_pdu.h:75"
+      },
+      "harness_note": "mac_ul_sch_pdu는 static_vector<subpdu,4096> 내장으로 객체가 수백KB — 하니스에서 static 선언+clear() 필요(스택에 두면 ASan stack overflow, R1 확인)",
+      "fields": [
+        {
+          "name": "lcid",
+          "type": "enum",
+          "bit_width": 6,
+          "values": {
+            "valid_range": "0-33 (CCCH/DCCH/DTCH, 채널별 실제 매핑은 논리채널 설정에 따라 다름)",
+            "reserved": [37, 38, 39, 40, 41, 42, 47],
+            "mac_ce": {
+              "59": "Short_Truncated_BSR",
+              "60": "Long_Truncated_BSR",
+              "61": "Short_BSR",
+              "62": "Long_BSR",
+              "58": "Single_Entry_PHR"
+            },
+            "padding": 63,
+            "extended_lcid": {
+              "33": "two-octet eLCID (320 ~ 2^15+319)",
+              "34": "one-octet eLCID (279-319, extended BSR variants 246-248 포함)"
+            }
+          },
+          "mutation_priority": "high",
+          "reason": "reserved 값(37-42,47)·padding(63) 경계·eLCID 확장 필드가 파서 분기 오류 유발 후보",
+          "verified": "TS 38.321 LCID 표 원문 대조 완료"
+        },
+        {
+          "name": "sdu_length",
+          "type": "int",
+          "encoding": "L field, 8 or 16-bit depending on size",
+          "boundary_values": [0, "max", "max+1"],
+          "mutation_priority": "high"
+        },
+        {
+          "name": "mac_ce.bsr",
+          "type": "struct",
+          "variants": ["short_bsr", "long_bsr", "short_bsr_padding"],
+          "mutation_priority": "medium"
+        },
+        {
+          "name": "mac_ce.phr",
+          "type": "struct",
+          "mutation_priority": "medium"
+        },
+        {
+          "name": "reserved_bit",
+          "type": "bit",
+          "boundary_values": [0, 1],
+          "mutation_priority": "high"
+        }
+      ]
+    },
+    "RLC": {
+      "entry_point_confirmed": {
+        "UM_data": "rlc_um_read_data_pdu_header(view, sn_size, &header) — lib/rlc/rlc_um_pdu.h:57",
+        "AM_data": "rlc_am_read_data_pdu_header(view, sn_size, &header) — lib/rlc/rlc_am_pdu.cpp:174",
+        "AM_status": "rlc_am_status_pdu(sn_size) 생성 후 status.unpack(view) — lib/rlc/rlc_am_pdu.cpp:13,398",
+        "source": "R3 커밋 751460751eeb36935cfe7c06504ca33c276cb08e 기준 확인, 2026-09-27"
+      },
+      "note_stateless": "R1·R3 공통 확인: 세 함수 모두 소켓·타이머·RRC 상태 무의존 순수 파서. 재조립·윈도 로직은 엔티티(rlc_rx_am_entity/rlc_rx_um_entity)에 있고 파서 바깥. → state 모델은 M1~M4 파서 레벨 하니스에는 적용되지 않고, M5 엔티티 레벨 확장에서만 쓰임.",
+      "fields": [
+        {
+          "name": "mode",
+          "type": "enum",
+          "values": ["TM", "UM", "AM"],
+          "mutation_priority": "high",
+          "reason": "모드별 헤더 구조 상이 → 파서 분기 자체가 다름"
+        },
+        {
+          "name": "sn_length_um",
+          "type": "enum",
+          "bit_width_options": [6, 12],
+          "rrc_ie": "SN-FieldLengthUM",
+          "mutation_priority": "high",
+          "verified": "TS 38.322 원문 대조 완료"
+        },
+        {
+          "name": "sn_length_am",
+          "type": "enum",
+          "bit_width_options": [12, 18],
+          "rrc_ie": "SN-FieldLengthAM (ENUMERATED {size12, size18})",
+          "mutation_priority": "medium",
+          "reason": "18-bit는 상용 비표준 설정 → 코드 커버리지 낮은 경로",
+          "verified": "TS 38.322 원문 대조 완료",
+          "note": "PDU 자체엔 SN폭 표시 없음 — 파서가 RRC 설정을 미리 알아야 헤더 해석 가능. 하니스가 이 설정값을 별도로 주입해야 함 (contracts/state-config-injection.md 참조)"
+        },
+        {
+          "name": "segmentation_state",
+          "type": "enum",
+          "values": ["unsegmented", "first_segment", "middle_segment", "last_segment", "reassembling"],
+          "mutation_priority": "high",
+          "reason": "재조립 버퍼 상태 의존 → 메모리 손상 후보지"
+        },
+        {
+          "name": "poll_bit",
+          "type": "bit",
+          "mutation_priority": "low"
+        }
+      ]
+    }
+  },
+  "boundary_values_common": {
+    "length_zero": 0,
+    "length_overflow": "declared_length > payload_size",
+    "reserved_bit_set": 1,
+    "framing_field_mismatch": "R/F 필드와 실제 세그먼트 상태 불일치"
+  },
+  "todo_before_R2_R3_use": [
+    "LCID 53-56 payload 0바이트 처리 검증 — TS 38.321 §6.1.3.20 원문 대조 필요",
+    "decode_lbsr L=0 subPDU(예 0x3E 0x00) 역참조 가설 — 하니스 첫 실행 때 최우선 시드로 테스트"
+  ],
+  "resolved": [
+    "RLC entry_point 확정 완료 (2026-09-28)",
+    "MAC 콜체인 정정 완료 — FAPI translator 단계 반영 (2026-09-29)"
+  ]
+}
