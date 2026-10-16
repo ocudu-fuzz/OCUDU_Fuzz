@@ -74,8 +74,11 @@ def run_metrics(run_dir):
             "cases": cases,
             "wall_s": round(wall, 2),
             "libfuzzer_cov": summary.get(target, {}).get("cov"),
+            "crash_found": bool(findings),
+            "new_crash_found": any(not r["known"] for r in findings),
             "new_findings": sorted({(r["stack_hash"], r["kind"], r["frames"][0] if r["frames"] else "")
-                                    for r in findings if not r["known"]}),
+                                    for r in findings if not r["known"]},
+                                   key=lambda finding: tuple(value or "" for value in finding)),
         }
     return out
 
@@ -107,9 +110,18 @@ def experiment_metrics(exp_dir):
             row.update(vals)
             rows.append(row)
             per.setdefault((run["arm"], row["target"]), []).append(row)
-    aggregated = {}
+    aggregated, observations = {}, {}
     for (arm, target), rs in per.items():
         aggregated.setdefault(arm, {})[target] = {c: agg([r[c] for r in rs]) for c in COLUMNS}
+        total = len(rs)
+        found = sum(r["crash_found"] for r in rs)
+        new_found = sum(r["new_crash_found"] for r in rs)
+        observations.setdefault(arm, {})[target] = {
+            "runs": total,
+            "first_crash": {"found": found, "not_found": total - found},
+            "first_new_crash": {"found": new_found, "not_found": total - new_found},
+            "wall_s": agg([r["wall_s"] for r in rs]),
+        }
     delta = {}
     base = aggregated.get("baseline", {})
     for arm, targets in aggregated.items():
@@ -121,12 +133,13 @@ def experiment_metrics(exp_dir):
                     c: (round(vals[c]["mean"] - base[target][c]["mean"], 4)
                         if vals[c]["mean"] is not None and base[target][c]["mean"] is not None else None)
                     for c in DELTA_COLUMNS}
-    return {"experiment": exp["name"], "reps": exp["reps"], "rows": rows, "aggregated": aggregated, "delta": delta}
+    return {"experiment": exp["name"], "reps": exp["reps"], "rows": rows,
+            "aggregated": aggregated, "observations": observations, "delta": delta}
 
 
 def write_outputs(target_dir, result, rows):
     (target_dir / "metrics.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
-    keys = ["arm", "rep", "target", "binary"] + COLUMNS + ["crash_events", "wall_s"]
+    keys = ["arm", "rep", "target", "binary"] + COLUMNS + ["crash_events", "wall_s", "crash_found", "new_crash_found"]
     with open(target_dir / "metrics.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore")
         w.writeheader()
@@ -136,7 +149,7 @@ def write_outputs(target_dir, result, rows):
 
 def markdown_experiment(result):
     lines = ["# %s — %d회 반복 (평균 ± 표준편차)" % (result["experiment"], result["reps"]), "",
-             "| arm | target | valid ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 첫 crash (s) |",
+             "| arm | target | valid ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 발견된 실행의 첫 crash (s) |",
              "|---|---|---|---|---|---|---|---|---|"]
     for arm, targets in result["aggregated"].items():
         for target, a in sorted(targets.items()):
@@ -144,6 +157,16 @@ def markdown_experiment(result):
                 arm, target, fmt(a["valid_ratio"], 3), fmt(a["exec_per_sec"], 0), fmt(a["line_pct"], 1),
                 fmt(a["branch_pct"], 1), fmt(a["func_pct"], 1), fmt(a["unique_crash"], 1),
                 fmt(a["unique_crash_new"], 1), fmt(a["unique_crash_known"], 1), fmt(a["first_crash_s"], 2)))
+    lines += ["", "## 발견 여부와 관측 시간", "",
+              "| arm | target | 실행 수 | crash 발견 / 미발견 | 신규 crash 발견 / 미발견 | 관측 시간 (s) |",
+              "|---|---|---|---|---|---|"]
+    for arm, targets in result["observations"].items():
+        for target, obs in sorted(targets.items()):
+            lines.append("| %s | `%s` | %d | %d / %d | %d / %d | %s |" % (
+                arm, target, obs["runs"], obs["first_crash"]["found"], obs["first_crash"]["not_found"],
+                obs["first_new_crash"]["found"], obs["first_new_crash"]["not_found"], fmt(obs["wall_s"])))
+    lines += ["", "첫 crash 평균·표준편차는 발견된 실행만의 값이다. 미발견 실행은 0초나 예산값으로 대체하지 않는다.",
+              "각 실행의 관측 시간은 rows/CSV의 wall_s에 남긴다. 미발견을 포함한 최종 통계 처리 방식은 R4 결정 필요."]
     if result["delta"]:
         lines += ["", "## Baseline delta (arm 평균 − baseline 평균)", "",
                   "| arm | target | valid ratio | line %p | branch %p | func %p | unique crash | new crash |",

@@ -1,0 +1,98 @@
+"""Regression checks for stackless findings and incomplete crash observations."""
+import csv
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import metrics
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class MetricsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+
+    def record(self, finding=False, known=None, stack="hash", elapsed=600):
+        return {"target": "rlc_status_fuzzer", "segment": 0,
+                "class": "sanitizer" if finding else "ok",
+                "kind": "asan:heap-buffer-overflow" if finding else None,
+                "stack_hash": stack if finding else None, "known": known, "valid": None,
+                "stats": {"execs": 100}, "cases_total": 100,
+                "duration_s": elapsed, "elapsed_s": elapsed,
+                "frames": ["parser@source.cpp:10"] if stack and finding else []}
+
+    def run_directory(self, name, records):
+        directory = self.base / name
+        directory.mkdir()
+        (directory / "results.jsonl").write_text("\n".join(json.dumps(r) for r in records))
+        (directory / "summary.json").write_text(json.dumps([{"target": "rlc_status_fuzzer", "cov": 10}]))
+        return directory
+
+    def experiment_directory(self, records):
+        runs = []
+        for rep, record in enumerate(records):
+            directory = self.run_directory("run%d" % rep, [record])
+            runs.append({"arm": "baseline", "rep": rep, "run_dir": str(directory),
+                         "targets": {"status12": "rlc_status_fuzzer"}})
+        (self.base / "experiment.json").write_text(json.dumps({"name": "observations", "reps": len(runs), "runs": runs}))
+        return self.base
+
+    def test_stackless_and_symbolized_findings_can_be_reported_together(self):
+        stackless = self.record(finding=True, stack=None, elapsed=5)
+        stackless.update(kind="libfuzzer:timeout", **{"class": "timeout"})
+        symbolized = self.record(finding=True, elapsed=10)
+        symbolized["segment"] = 1
+        directory = self.run_directory("mixed", [stackless, symbolized])
+        result = metrics.run_metrics(directory)["rlc_status_fuzzer"]
+        self.assertEqual(result["unique_crash_new"], 2)
+        self.assertEqual(len(result["new_findings"]), 2)
+        self.assertIn(None, [finding[0] for finding in result["new_findings"]])
+
+    def test_one_discovery_in_five_keeps_four_non_discoveries_visible(self):
+        directory = self.experiment_directory([self.record(finding=True, elapsed=10)] + [self.record() for _ in range(4)])
+        result = metrics.experiment_metrics(directory)
+        stats = result["aggregated"]["baseline"]["status12"]["first_crash_s"]
+        self.assertEqual(stats, {"mean": 10, "stdev": 0.0, "n": 1})
+        obs = result["observations"]["baseline"]["status12"]
+        self.assertEqual(obs["runs"], 5)
+        self.assertEqual(obs["first_crash"], {"found": 1, "not_found": 4})
+        self.assertEqual([row["wall_s"] for row in result["rows"]], [10, 600, 600, 600, 600])
+        markdown = metrics.markdown_experiment(result)
+        self.assertIn("1 / 4", markdown)
+        self.assertIn("R4 결정 필요", markdown)
+
+    def test_no_discoveries_remain_null_instead_of_zero_or_budget(self):
+        result = metrics.experiment_metrics(self.experiment_directory([self.record(), self.record()]))
+        stats = result["aggregated"]["baseline"]["status12"]["first_crash_s"]
+        self.assertEqual(stats, {"mean": None, "stdev": None, "n": 0})
+        self.assertEqual(result["observations"]["baseline"]["status12"]["first_crash"], {"found": 0, "not_found": 2})
+
+    def test_known_findings_are_distinct_from_new_discoveries(self):
+        result = metrics.experiment_metrics(self.experiment_directory([
+            self.record(finding=True, known="KNOWN", elapsed=5),
+            self.record(finding=True, elapsed=10), self.record()]))
+        obs = result["observations"]["baseline"]["status12"]
+        self.assertEqual(obs["first_crash"], {"found": 2, "not_found": 1})
+        self.assertEqual(obs["first_new_crash"], {"found": 1, "not_found": 2})
+
+    def test_cli_writes_outcomes_and_observation_time_to_csv(self):
+        self.experiment_directory([self.record(finding=True, elapsed=10), self.record()])
+        p = subprocess.run([sys.executable, str(ROOT / "runner/metrics.py"), str(self.base)],
+                           capture_output=True, text=True, timeout=10)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        with (self.base / "metrics.csv").open() as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertEqual([row["crash_found"] for row in rows], ["True", "False"])
+        self.assertEqual([float(row["wall_s"]) for row in rows], [10, 600])
+        self.assertTrue((self.base / "metrics.json").is_file())
+        self.assertTrue((self.base / "metrics.md").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()
