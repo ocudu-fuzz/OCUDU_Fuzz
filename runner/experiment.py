@@ -32,11 +32,71 @@ Arms run one after another (never concurrently) so exec/s is not polluted (R4 "ë
 import argparse
 import datetime as dt
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+
+import run as runner
 
 ROOT = Path(__file__).resolve().parent
+
+
+def prepare_inputs(cfg, arms, build_dir, seed_dir, exp_dir, cov_build_dir=None):
+    """Resolve one corpus per logical target and freeze it for every arm and repetition."""
+    manifest = runner.load_manifest(Path(build_dir).resolve())
+    logicals = set(next(iter(arms.values())))
+    if not logicals or any(set(mapping) != logicals for mapping in arms.values()):
+        raise ValueError("all selected arms must have the same nonempty logical target set")
+    for arm, mapping in arms.items():
+        if len(set(mapping.values())) != len(mapping):
+            raise ValueError("%s maps multiple logical targets to the same binary" % arm)
+        missing = set(mapping.values()) - manifest.keys()
+        if missing:
+            raise ValueError("%s has unknown binaries: %s" % (arm, sorted(missing)))
+
+    cov_maps = {}
+    if cov_build_dir is not None:
+        import coverage as coverage_tool
+
+        cov_manifest, _ = coverage_tool.load_manifest(Path(cov_build_dir).resolve())
+        for arm, mapping in arms.items():
+            cov_maps[arm] = {binary: cfg.get("coverage_targets", {}).get(logical, binary)
+                             for logical, binary in mapping.items()}
+            for binary, cov_binary in cov_maps[arm].items():
+                if cov_binary not in cov_manifest:
+                    raise ValueError("coverage binary missing for %s: %s" % (binary, cov_binary))
+                fuzz_layer = coverage_tool.layer_of(binary, manifest[binary]["layer"])
+                cov_layer = coverage_tool.layer_of(cov_binary, cov_manifest[cov_binary]["layer"])
+                if fuzz_layer is None or fuzz_layer != cov_layer:
+                    raise ValueError("coverage layer mismatch for %s: %s" % (binary, cov_binary))
+
+    seeds = {}
+    canonical = cfg["arms"].get("baseline", next(iter(arms.values())))
+    for i, logical in enumerate(sorted(logicals)):
+        name = canonical.get(logical, next(iter(arms.values()))[logical])
+        target = manifest.get(name, manifest[next(iter(arms.values()))[logical]])
+        if logical in cfg.get("seed_corpora", {}):
+            source = Path(cfg["seed_corpora"][logical]).resolve()
+        elif seed_dir:
+            base = Path(seed_dir).resolve()
+            source = next((p for p in (base / logical, base / name) if p.is_dir()), None)
+            if source is None:
+                raise ValueError("no shared seed directory for %s under %s" % (logical, base))
+        else:
+            source = runner.seed_dirs(target, SimpleNamespace(seed_dir=None))
+        if source is not None and not source.is_dir():
+            raise ValueError("seed directory does not exist: %s" % source)
+        snapshot = exp_dir / "seeds" / str(i)
+        snapshot.mkdir(parents=True)
+        if source is not None:
+            for p in source.iterdir():
+                if p.is_file():
+                    shutil.copyfile(p, snapshot / p.name)
+        seeds[logical] = {"source": str(source) if source is not None else None,
+                          "snapshot": str(snapshot), **runner.corpus_manifest(snapshot)}
+    return seeds, cov_maps
 
 
 def main():
@@ -77,10 +137,23 @@ def main():
         print("ERROR: " + message, file=sys.stderr)
         raise SystemExit(2)
 
+    try:
+        seeds, cov_maps = prepare_inputs(cfg, arms, args.build_dir, seed_dir, exp_dir,
+                                        args.cov_build_dir if args.coverage else None)
+    except (OSError, ValueError, TypeError, SystemExit) as exc:
+        fail("experiment preflight failed: %s" % exc)
+    index["seed_corpora"] = seeds
+    index["coverage_targets"] = cov_maps
+    (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
+
     for k in range(reps):
         seed = cfg.get("base_seed", 1000) + 1000 * k  # same libFuzzer seed for every arm within a rep
         for arm, mapping in arms.items():
             run_dir = exp_dir / arm
+            run_dir.mkdir(exist_ok=True)
+            seed_map = run_dir / "seed-map.json"
+            seed_map.write_text(json.dumps({binary: seeds[logical]["snapshot"]
+                                            for logical, binary in mapping.items()}, indent=2))
             run_id = "rep%d" % k
             cmd = [sys.executable, str(ROOT / "run.py"), "--build-dir", args.build_dir, "--out", str(run_dir),
                    "--run-id", run_id, "--mode", arm, "--seed", str(seed), "--targets"] + list(mapping.values())
@@ -88,8 +161,7 @@ def main():
                 cmd += ["--runs", str(budget["cases"])]
             if budget.get("seconds"):
                 cmd += ["--time", str(budget["seconds"])]
-            if seed_dir:
-                cmd += ["--seed-dir", seed_dir]
+            cmd += ["--seed-map", str(seed_map)]
             if args.parallel:
                 cmd += ["--parallel", str(args.parallel)]
             print("== rep %d/%d  arm %s" % (k + 1, reps, arm), flush=True)
@@ -101,14 +173,32 @@ def main():
             outputs = [run_dir / run_id / name for name in ("results.jsonl", "summary.json")]
             if rc not in (0, 1) or not all(path.is_file() for path in outputs):
                 fail("runner infrastructure error in %s rep%d (see %s)" % (arm, k, run_dir / run_id))
+            records = [json.loads(line) for line in outputs[0].read_text().splitlines() if line.strip()]
+            for logical, binary in mapping.items():
+                actual = [r.get("seed_corpus_sha256") for r in records if r["target"] == binary]
+                if not actual or any(digest != seeds[logical]["sha256"] for digest in actual):
+                    fail("initial seed corpus mismatch in %s/%s" % (arm, logical))
             if args.coverage:
+                target_map = run_dir / "coverage-map.json"
+                target_map.write_text(json.dumps(cov_maps[arm], indent=2))
                 cov = subprocess.run([sys.executable, str(ROOT / "coverage.py"), "--cov-build-dir",
-                                      args.cov_build_dir, "--run-dir", str(run_dir / run_id), "--targets"] +
+                                      args.cov_build_dir, "--run-dir", str(run_dir / run_id),
+                                      "--target-map", str(target_map), "--targets"] +
                                      list(mapping.values()))
                 entry["coverage_exit"] = cov.returncode
             (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
             if entry.get("coverage_exit", 0) != 0:
                 fail("coverage failed in %s rep%d" % (arm, k))
+            if args.coverage:
+                try:
+                    cov_result = json.loads((run_dir / run_id / "coverage.json").read_text())
+                    for binary in mapping.values():
+                        values = cov_result["targets"][binary]
+                        for metric in ("lines", "branches", "functions"):
+                            if values[metric]["percent"] is None:
+                                raise ValueError("missing %s for %s" % (metric, binary))
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    fail("coverage output incomplete in %s rep%d: %s" % (arm, k, exc))
 
     print("experiment: %s" % (exp_dir / "experiment.json"))
     metrics = ROOT / "metrics.py"

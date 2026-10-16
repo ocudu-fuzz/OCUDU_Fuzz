@@ -75,6 +75,17 @@ def load_build_info(build_dir):
 
 def seed_dirs(target, args):
     """Seed lookup order: --seed-dir/<target>, corpus/<layer>/<target>, corpus/<layer>."""
+    if getattr(args, "seed_map", None) is not None:
+        # Experiment snapshots are authoritative, including intentionally empty corpora.
+        mapping = json.loads(Path(args.seed_map).read_text())
+        if not isinstance(mapping, dict):
+            raise ValueError("seed map must be a JSON object")
+        if target["name"] not in mapping:
+            raise ValueError("seed map has no entry for %s" % target["name"])
+        source = Path(mapping[target["name"]])
+        if not source.is_dir():
+            raise ValueError("seed directory does not exist: %s" % source)
+        return source
     candidates = []
     if args.seed_dir:
         candidates.append(Path(args.seed_dir) / target["name"])
@@ -84,6 +95,14 @@ def seed_dirs(target, args):
         if c.is_dir() and any(p.is_file() for p in c.iterdir()):
             return c
     return None
+
+
+def corpus_manifest(directory):
+    """Fingerprint initial files by name and bytes, independent of their directory."""
+    files = [{"name": p.name, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+             for p in sorted(Path(directory).iterdir()) if p.is_file()]
+    encoded = json.dumps(files, sort_keys=True, separators=(",", ":")).encode()
+    return {"sha256": hashlib.sha256(encoded).hexdigest(), "files": files}
 
 
 def sha1_file(path):
@@ -130,6 +149,7 @@ def run_target(target, args, run_dir, run_meta, env):
         for p in seeds.iterdir():
             if p.is_file():
                 shutil.copy(p, corpus / p.name)
+    initial_sha256 = corpus_manifest(corpus)["sha256"]
 
     t_start = time.monotonic()
     records, deadline, segment = [], t_start + args.time, 0
@@ -185,6 +205,7 @@ def run_target(target, args, run_dir, run_meta, env):
                   "build_type": run_meta["build_info"].get("build_type"),
                   "assert_level": run_meta["build_info"].get("assert_level"),
                   "seed": args.seed + segment, "seed_corpus": str(seeds) if seeds else None,
+                  "seed_corpus_sha256": initial_sha256,
                   "started_at": started.isoformat(timespec="seconds"), "duration_s": round(duration, 2),
                   "elapsed_s": round(time.monotonic() - t_start, 2), "cases_total": cases_done,
                   "log": str(log_path.relative_to(run_dir))}
@@ -254,6 +275,7 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "out" / "runs"))
     ap.add_argument("--run-id", default=None)
     ap.add_argument("--seed-dir", default=None, help="seed root; seeds for X are read from <dir>/X/")
+    ap.add_argument("--seed-map", help="JSON mapping binary names to exact seed directories; no fallback")
     ap.add_argument("--seed", type=int, default=1, help="libFuzzer -seed of segment 0 (reproducibility)")
     ap.add_argument("--timeout", type=int, default=5, help="per-input timeout in seconds (default 5)")
     ap.add_argument("--rss-limit-mb", type=int, default=2048)
@@ -277,6 +299,14 @@ def main():
         names = args.targets
     if not names:
         die("no *_fuzzer harness in manifest (layers not added yet?)")
+    if args.seed_map:
+        if args.seed_dir:
+            die("use either --seed-map or --seed-dir")
+        try:
+            for name in names:
+                seed_dirs(manifest[name], args)
+        except (OSError, ValueError, TypeError) as exc:
+            die("invalid seed map: %s" % exc)
 
     run_id = args.run_id or dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir = Path(args.out).resolve() / run_id
