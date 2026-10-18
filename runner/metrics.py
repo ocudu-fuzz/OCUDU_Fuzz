@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Metrics collector (owner: R1) for R4's metrics definitions (eval/metrics-definitions.md).
+
+Reads runner output (results.jsonl, summary.json, coverage.json) and computes, per target and run:
+
+  metric            definition used here                                              source
+  valid_ratio       accepted / inputs reported by the harness (contract H10)          results.jsonl "valid"
+  exec_per_sec      cases / wall-clock seconds incl. restarts ("mutation·실행·판정 전체") results.jsonl
+  line/branch/func  llvm-cov %, MAC/RLC sources only                                  coverage.json
+  unique_crash      distinct stack_hash among findings (all / known / new)            results.jsonl
+  first_crash_s     seconds until the first finding (and first NEW finding)           results.jsonl "elapsed_s"
+  libfuzzer_cov     libFuzzer edge counter (whole binary, for reference only)         summary.json
+
+For an experiment (runner/experiment.py output) it also aggregates repetitions (mean, sample stdev, n) and the
+baseline delta = <arm> mean - baseline mean for every other arm (R4 "Baseline delta").
+Unique crashes are counted by stack_hash before minimization; minimization is the M3 step.
+
+Usage
+  python3 runner/metrics.py out/experiments/<name>-<stamp>     # experiment dir (experiment.json)
+  python3 runner/metrics.py out/runs/<run_id>                  # one runner run
+Writes metrics.json, metrics.csv and metrics.md next to the input.
+"""
+
+import csv
+import json
+import statistics
+import sys
+from pathlib import Path
+
+COLUMNS = ["valid_ratio", "exec_per_sec", "line_pct", "branch_pct", "func_pct", "unique_crash", "unique_crash_new",
+           "unique_crash_known", "first_crash_s", "first_new_crash_s", "cases", "libfuzzer_cov"]
+DELTA_COLUMNS = ["valid_ratio", "line_pct", "branch_pct", "func_pct", "unique_crash", "unique_crash_new"]
+FINDING_CLASSES = {"sanitizer", "abort", "leak", "timeout", "oom", "deadly_signal", "target_exited", "libfuzzer"}
+
+
+def run_metrics(run_dir):
+    """Per-target metrics of one runner run directory."""
+    run_dir = Path(run_dir)
+    records = {}
+    for line in (run_dir / "results.jsonl").read_text().splitlines():
+        if line.strip():
+            r = json.loads(line)
+            records.setdefault(r["target"], []).append(r)
+    summary = {s["target"]: s for s in json.loads((run_dir / "summary.json").read_text())}
+    cov_path = run_dir / "coverage.json"
+    coverage = json.loads(cov_path.read_text())["targets"] if cov_path.exists() else {}
+
+    out = {}
+    for target, recs in records.items():
+        recs.sort(key=lambda r: r["segment"])
+        findings = [r for r in recs if r["class"] in FINDING_CLASSES]
+        hashes = {r["stack_hash"] or r["kind"] for r in findings}
+        new = {r["stack_hash"] or r["kind"] for r in findings if not r["known"]}
+        known = {r["stack_hash"] or r["kind"] for r in findings if r["known"]}
+        vin = sum(r["valid"]["inputs"] for r in recs if r.get("valid"))
+        vacc = sum(r["valid"]["accepted"] for r in recs if r.get("valid"))
+        cases = recs[-1].get("cases_total") or sum(r["stats"].get("execs", 0) for r in recs)
+        wall = recs[-1].get("elapsed_s") or sum(r["duration_s"] for r in recs)
+        first = findings[0]["elapsed_s"] if findings else None
+        first_new = next((r["elapsed_s"] for r in findings if not r["known"]), None)
+        cov = coverage.get(target, {})
+        out[target] = {
+            "valid_ratio": round(vacc / vin, 4) if vin else None,
+            "exec_per_sec": int(cases / wall) if wall else None,
+            "line_pct": cov.get("lines", {}).get("percent"),
+            "branch_pct": cov.get("branches", {}).get("percent"),
+            "func_pct": cov.get("functions", {}).get("percent"),
+            "unique_crash": len(hashes),
+            "unique_crash_new": len(new),
+            "unique_crash_known": len(known),
+            "crash_events": len(findings),
+            "first_crash_s": first,
+            "first_new_crash_s": first_new,
+            "cases": cases,
+            "wall_s": round(wall, 2),
+            "libfuzzer_cov": summary.get(target, {}).get("cov"),
+            "new_findings": sorted({(r["stack_hash"], r["kind"], r["frames"][0] if r["frames"] else "")
+                                    for r in findings if not r["known"]}),
+        }
+    return out
+
+
+def agg(values):
+    vals = [v for v in values if v is not None]
+    if not vals:
+        return {"mean": None, "stdev": None, "n": 0}
+    return {"mean": round(statistics.mean(vals), 4),
+            "stdev": round(statistics.stdev(vals), 4) if len(vals) > 1 else 0.0, "n": len(vals)}
+
+
+def fmt(a, digits=2):
+    if a["mean"] is None:
+        return "–"
+    if a["n"] > 1:
+        return "%.*f ± %.*f" % (digits, a["mean"], digits, a["stdev"])
+    return "%.*f" % (digits, a["mean"])
+
+
+def experiment_metrics(exp_dir):
+    exp = json.loads((exp_dir / "experiment.json").read_text())
+    rows, per = [], {}
+    for run in exp["runs"]:
+        logical = {v: k for k, v in run["targets"].items()}
+        m = run_metrics(run["run_dir"])
+        for target, vals in m.items():
+            row = {"arm": run["arm"], "rep": run["rep"], "target": logical.get(target, target), "binary": target}
+            row.update(vals)
+            rows.append(row)
+            per.setdefault((run["arm"], row["target"]), []).append(row)
+    aggregated = {}
+    for (arm, target), rs in per.items():
+        aggregated.setdefault(arm, {})[target] = {c: agg([r[c] for r in rs]) for c in COLUMNS}
+    delta = {}
+    base = aggregated.get("baseline", {})
+    for arm, targets in aggregated.items():
+        if arm == "baseline":
+            continue
+        for target, vals in targets.items():
+            if target in base:
+                delta.setdefault(arm, {})[target] = {
+                    c: (round(vals[c]["mean"] - base[target][c]["mean"], 4)
+                        if vals[c]["mean"] is not None and base[target][c]["mean"] is not None else None)
+                    for c in DELTA_COLUMNS}
+    return {"experiment": exp["name"], "reps": exp["reps"], "rows": rows, "aggregated": aggregated, "delta": delta}
+
+
+def write_outputs(target_dir, result, rows):
+    (target_dir / "metrics.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
+    keys = ["arm", "rep", "target", "binary"] + COLUMNS + ["crash_events", "wall_s"]
+    with open(target_dir / "metrics.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore")
+        w.writeheader()
+        for r in rows:
+            w.writerow(r)
+
+
+def markdown_experiment(result):
+    lines = ["# %s — %d회 반복 (평균 ± 표준편차)" % (result["experiment"], result["reps"]), "",
+             "| arm | target | valid ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 첫 crash (s) |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    for arm, targets in result["aggregated"].items():
+        for target, a in sorted(targets.items()):
+            lines.append("| %s | `%s` | %s | %s | %s | %s | %s | %s (%s/%s) | %s |" % (
+                arm, target, fmt(a["valid_ratio"], 3), fmt(a["exec_per_sec"], 0), fmt(a["line_pct"], 1),
+                fmt(a["branch_pct"], 1), fmt(a["func_pct"], 1), fmt(a["unique_crash"], 1),
+                fmt(a["unique_crash_new"], 1), fmt(a["unique_crash_known"], 1), fmt(a["first_crash_s"], 2)))
+    if result["delta"]:
+        lines += ["", "## Baseline delta (arm 평균 − baseline 평균)", "",
+                  "| arm | target | valid ratio | line %p | branch %p | func %p | unique crash | new crash |",
+                  "|---|---|---|---|---|---|---|---|"]
+        for arm, targets in result["delta"].items():
+            for target, d in sorted(targets.items()):
+                lines.append("| %s | `%s` | %s |" % (arm, target, " | ".join(
+                    "–" if d[c] is None else "%+.3g" % d[c] for c in DELTA_COLUMNS)))
+    lines += ["", "unique crash = stack_hash 기준 (minimization 전). exec/s = 케이스 / 재시작 포함 wall-clock."]
+    return "\n".join(lines) + "\n"
+
+
+def markdown_run(name, metrics):
+    lines = ["# run %s" % name, "",
+             "| target | valid ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 첫 crash (s) | cases |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    for t, m in sorted(metrics.items()):
+        def v(x, d=1):
+            return "–" if x is None else ("%.*f" % (d, x) if isinstance(x, float) else str(x))
+        lines.append("| `%s` | %s | %s | %s | %s | %s | %d (%d/%d) | %s | %d |" % (
+            t, v(m["valid_ratio"], 3), v(m["exec_per_sec"]), v(m["line_pct"]), v(m["branch_pct"]), v(m["func_pct"]),
+            m["unique_crash"], m["unique_crash_new"], m["unique_crash_known"], v(m["first_crash_s"], 2), m["cases"]))
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        sys.exit(0 if len(sys.argv) == 2 else 2)
+    target_dir = Path(sys.argv[1]).resolve()
+    if (target_dir / "experiment.json").exists():
+        result = experiment_metrics(target_dir)
+        write_outputs(target_dir, result, result["rows"])
+        md = markdown_experiment(result)
+    elif (target_dir / "results.jsonl").exists():
+        metrics = run_metrics(target_dir)
+        rows = [{"arm": "-", "rep": 0, "target": t, "binary": t, **m} for t, m in metrics.items()]
+        result = {"run": target_dir.name, "targets": metrics}
+        write_outputs(target_dir, result, rows)
+        md = markdown_run(target_dir.name, metrics)
+    else:
+        sys.stderr.write("ERROR: %s has neither experiment.json nor results.jsonl\n" % target_dir)
+        sys.exit(2)
+    (target_dir / "metrics.md").write_text(md)
+    print(md)
+    print("metrics: %s/metrics.{json,csv,md}" % target_dir)
+
+
+if __name__ == "__main__":
+    main()
