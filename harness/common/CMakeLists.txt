@@ -19,10 +19,19 @@ set(OCUDU_FUZZ_BIN_DIR "${CMAKE_BINARY_DIR}/harnesses")
 
 # Sanitizer flags agreed in docs/contracts/harness-runner.md. The OCUDU libraries themselves are
 # already compiled with -fsanitize=fuzzer-no-link,address,undefined by scripts/build.sh.
-set(OCUDU_FUZZ_COMPILE_FLAGS
-    -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
-set(OCUDU_FUZZ_LINK_FLAGS
-    -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined)
+# OCUDU_FUZZ_MODE=coverage (BUILD_MODE=coverage): no sanitizers; the global flags carry
+# -fprofile-instr-generate -fcoverage-mapping and libFuzzer is only the input driver for corpus replay.
+set(OCUDU_FUZZ_MODE "fuzz" CACHE STRING "fuzz | coverage (set by scripts/build.sh)")
+if(OCUDU_FUZZ_MODE STREQUAL "coverage")
+    set(OCUDU_FUZZ_COMPILE_FLAGS -fno-omit-frame-pointer)
+    set(OCUDU_FUZZ_LINK_FLAGS -fsanitize=fuzzer)
+else()
+    set(OCUDU_FUZZ_COMPILE_FLAGS
+        -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+    set(OCUDU_FUZZ_LINK_FLAGS
+        -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined)
+endif()
+message(STATUS "OCUDU_Fuzz: mode=${OCUDU_FUZZ_MODE}")
 
 add_library(ocudu_fuzz_common INTERFACE)
 target_include_directories(ocudu_fuzz_common INTERFACE
