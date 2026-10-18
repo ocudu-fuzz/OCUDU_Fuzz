@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Crash classification for OCUDU_Fuzz harness runs (owner: R1).
+
+Implements the oracle side of docs/contracts/harness-runner.md:
+  exit code + libFuzzer/sanitizer log  ->  class, kind, top frames, stack_hash, known signature
+
+Usage
+  # classify an existing run log
+  python3 oracle/triage.py classify --log fuzzer.log --exit-code 86
+  # re-run one input against a harness and classify it (reproduction / dedup check)
+  python3 oracle/triage.py repro --binary build/fuzz/harnesses/<target> --input crash-<sha1>
+
+Both print one JSON object (the "triage" part of the run record).
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ORACLE_DIR = Path(__file__).resolve().parent
+SANITIZER_ENV = ORACLE_DIR / "sanitizer.env"
+KNOWN_SIGNATURES = ORACLE_DIR / "known_signatures.json"
+
+# Exit codes fixed by the contract (verified with harness/common/contract_probe).
+EXIT_OK = 0
+EXIT_SANITIZER = 86      # ASAN_OPTIONS / UBSAN_OPTIONS exitcode
+EXIT_LIBFUZZER = 77      # libFuzzer -error_exitcode: leak, deadly signal, fuzz target exited, ...
+EXIT_TIMEOUT = 70        # libFuzzer -timeout_exitcode
+EXIT_OOM = 71            # libFuzzer out-of-memory (rss / malloc limit), not configurable
+EXIT_WALL_TIMEOUT = 124  # runner killed the process (wall-clock limit)
+
+STACK_DEPTH = 3          # frames that make up a signature
+
+FRAME_RE = re.compile(r"^\s*#(\d+) 0x[0-9a-f]+ in (.+?) (/\S+?):(\d+)(?::\d+)?\s*$")
+FRAME_NOLINE_RE = re.compile(r"^\s*#(\d+) 0x[0-9a-f]+ in (.+?) (/\S+)\s*$")  # inlined frame without line info
+FRAME_NOSRC_RE = re.compile(r"^\s*#(\d+) 0x[0-9a-f]+ in (.+?) \((\S+?)\+0x[0-9a-f]+\)")
+SUMMARY_RE = re.compile(r"^SUMMARY: (\w+): (.+)$", re.M)
+UBSAN_RE = re.compile(r"runtime error: (.+)$", re.M)
+ARTIFACT_RE = re.compile(r"Test unit written to (\S+)")
+STATUS_RE = re.compile(r"^#(\d+)\s+\S+\s+cov: (\d+) ft: (\d+) corp: (\d+)/\S+.*?exec/s: (\d+)(?: rss: (\d+)Mb)?", re.M)
+STAT_RE = re.compile(r"^stat::(\w+):\s+(\d+)", re.M)
+
+# Frames that belong to the sanitizer / libFuzzer / libc runtime, never to the bug.
+RUNTIME_FUNC_PREFIXES = ("__asan", "__ubsan", "__lsan", "__sanitizer", "__interceptor", "__libc_", "fuzzer::",
+                         "___interceptor")
+RUNTIME_FUNCS = {"malloc", "calloc", "realloc", "free", "abort", "raise", "pthread_kill", "gsignal",
+                 "operator new", "operator new[]", "operator delete", "operator delete[]", "main", "_start"}
+RUNTIME_PATH_PARTS = ("compiler-rt", "/sanitizer_common/", "libc.so", "libstdc++", "/fuzzer/Fuzzer", "ld-linux")
+
+
+def load_sanitizer_env(path=SANITIZER_ENV):
+    env = {}
+    for line in Path(path).read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            env[key.strip()] = value.strip()
+    return env
+
+
+def _strip_params(func):
+    """'ns::f(int, char) const' -> 'ns::f'. Keeps '(anonymous namespace)' prefixes intact."""
+    func = re.sub(r"\s+const$", "", func.strip())
+    if not func.endswith(")"):
+        return func
+    depth = 0
+    for i in range(len(func) - 1, -1, -1):
+        if func[i] == ")":
+            depth += 1
+        elif func[i] == "(":
+            depth -= 1
+            if depth == 0:
+                return func[:i] if i > 0 else func
+    return func
+
+
+def _is_runtime(func, path):
+    name = _strip_params(func)
+    if name.startswith(RUNTIME_FUNC_PREFIXES) or name in RUNTIME_FUNCS:
+        return True
+    return any(part in path for part in RUNTIME_PATH_PARTS)
+
+
+def first_stack(log):
+    """Frames of the first stack trace in the report, as dicts {func, file, line}."""
+    frames, started = [], False
+    for line in log.splitlines():
+        m = FRAME_RE.match(line)
+        n = None if m else (FRAME_NOLINE_RE.match(line) or FRAME_NOSRC_RE.match(line))
+        if m or n:
+            idx = int((m or n).group(1))
+            if started and idx == 0:
+                break  # next stack (e.g. "allocated by thread T0 here")
+            started = True
+            if m:
+                frames.append({"func": m.group(2), "file": m.group(3), "line": int(m.group(4))})
+            else:
+                frames.append({"func": n.group(2), "file": n.group(3), "line": 0})
+        elif started and line.strip() and not line.startswith("    #"):
+            break
+    return frames
+
+
+def signature_frames(frames):
+    """Top STACK_DEPTH non-runtime frames above LLVMFuzzerTestOneInput, as 'func@file:line'."""
+    picked = []
+    for f in frames:
+        if _strip_params(f["func"]) == "LLVMFuzzerTestOneInput":
+            break
+        if _is_runtime(f["func"], f["file"]):
+            continue
+        picked.append(f)
+    if not picked:  # bug inside the harness function itself
+        picked = [f for f in frames if not _is_runtime(f["func"], f["file"])]
+    return ["%s@%s:%d" % (_strip_params(f["func"]), os.path.basename(f["file"]), f["line"])
+            for f in picked[:STACK_DEPTH]]
+
+
+def _slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def kind_of(log):
+    """Normalized bug kind, e.g. 'asan:heap-buffer-overflow', 'ubsan:member-call-on-null-pointer'."""
+    ub = UBSAN_RE.search(log)
+    summaries = SUMMARY_RE.findall(log)
+    if ub and any(tool == "UndefinedBehaviorSanitizer" for tool, _ in summaries):
+        msg = re.split(r":| of type | for type ", ub.group(1))[0]
+        msg = re.sub(r"\d+|'[^']*'", "", msg)
+        return "ubsan:" + _slug(msg)
+    for tool, rest in summaries:
+        if tool == "AddressSanitizer":
+            if "leaked in" in rest:
+                return "lsan:leak"
+            return "asan:" + _slug(rest.split()[0])
+        if tool == "libFuzzer":
+            return "libfuzzer:" + _slug(rest)
+    if "ERROR: LeakSanitizer" in log:
+        return "lsan:leak"
+    return None
+
+
+def classify(exit_code, log):
+    kind = kind_of(log)
+    warnings = []
+    if exit_code == EXIT_OK:
+        cls = "ok"
+    elif exit_code == EXIT_SANITIZER:
+        if kind == "lsan:leak":
+            cls = "leak"
+        elif kind == "asan:abrt":
+            cls = "abort"
+        else:
+            cls = "sanitizer"
+    elif exit_code == EXIT_LIBFUZZER:
+        cls = {"lsan:leak": "leak",
+               "libfuzzer:fuzz-target-exited": "target_exited",
+               "libfuzzer:deadly-signal": "deadly_signal"}.get(kind, "libfuzzer")
+    elif exit_code == EXIT_TIMEOUT:
+        cls = "timeout"
+    elif exit_code == EXIT_OOM:
+        cls = "oom"
+    elif exit_code in (EXIT_WALL_TIMEOUT, -9, 137):
+        cls = "wall_timeout"
+    else:
+        cls = "infra_error"
+        if kind and (kind.startswith("asan:") or kind.startswith("ubsan:")):
+            # Default sanitizer exitcode is 1: the run did not use oracle/sanitizer.env.
+            cls = "sanitizer"
+            warnings.append("contract_violation: sanitizer report with exit code %d (sanitizer.env not applied?)"
+                            % exit_code)
+    return cls, kind, warnings
+
+
+def stack_hash(kind, frames):
+    if not frames:
+        return None
+    return hashlib.sha1(("%s|%s" % (kind, "|".join(frames))).encode()).hexdigest()[:16]
+
+
+def load_known(path=KNOWN_SIGNATURES):
+    if not Path(path).exists():
+        return []
+    return json.loads(Path(path).read_text()).get("signatures", [])
+
+
+def match_known(frames, known):
+    """A known signature matches when its 'frame' (func@file:line, or func@file) is among the top frames.
+
+    The bug kind is deliberately ignored: with ASan+UBSan the same defect can be reported by either
+    sanitizer depending on build flags (see oracle/noise-baseline.md)."""
+    for sig in known:
+        for frame in frames:
+            if frame == sig["frame"] or frame.rsplit(":", 1)[0] == sig["frame"]:
+                return sig["id"]
+    return None
+
+
+def parse_stats(log):
+    stats = {}
+    statuses = STATUS_RE.findall(log)
+    if statuses:
+        execs, cov, ft, corp, eps, rss = statuses[-1]
+        stats.update(execs=int(execs), cov=int(cov), ft=int(ft), corpus=int(corp), exec_per_sec=int(eps))
+        if rss:
+            stats["rss_mb"] = int(rss)
+    final = dict((k, int(v)) for k, v in STAT_RE.findall(log))
+    if "number_of_executed_units" in final:
+        stats["execs"] = final["number_of_executed_units"]
+    if "average_exec_per_sec" in final:
+        stats["exec_per_sec"] = final["average_exec_per_sec"]
+    if "peak_rss_mb" in final:
+        stats["rss_mb"] = final["peak_rss_mb"]
+    if "new_units_added" in final:
+        stats["new_units"] = final["new_units_added"]
+    return stats
+
+
+def triage(exit_code, log, known=None):
+    cls, kind, warnings = classify(exit_code, log)
+    result = {"exit_code": exit_code, "class": cls, "kind": kind, "frames": [], "stack_hash": None,
+              "known": None, "artifact": None, "stats": parse_stats(log), "warnings": warnings}
+    if cls not in ("ok", "infra_error", "wall_timeout"):
+        frames = signature_frames(first_stack(log))
+        result["frames"] = frames
+        result["stack_hash"] = stack_hash(kind, frames)
+        result["known"] = match_known(frames, load_known() if known is None else known)
+    m = ARTIFACT_RE.search(log)
+    if m:
+        result["artifact"] = m.group(1)
+    return result
+
+
+def repro(binary, input_path, timeout_s=25):
+    env = dict(os.environ, **load_sanitizer_env())
+    cmd = [binary, "-runs=1", "-timeout=10", "-rss_limit_mb=2048",
+           "-error_exitcode=%d" % EXIT_LIBFUZZER, "-timeout_exitcode=%d" % EXIT_TIMEOUT, input_path]
+    try:
+        p = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout_s)
+        code, log = p.returncode, p.stdout.decode(errors="replace")
+    except subprocess.TimeoutExpired as e:
+        code, log = EXIT_WALL_TIMEOUT, (e.stdout or b"").decode(errors="replace")
+    out = triage(code, log)
+    out["input"] = input_path
+    with open(input_path, "rb") as f:
+        out["input_sha1"] = hashlib.sha1(f.read()).hexdigest()
+    return out, log
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("classify")
+    c.add_argument("--log", required=True)
+    c.add_argument("--exit-code", type=int, required=True)
+    r = sub.add_parser("repro")
+    r.add_argument("--binary", required=True)
+    r.add_argument("--input", required=True)
+    r.add_argument("--show-log", action="store_true")
+    args = ap.parse_args()
+
+    if args.cmd == "classify":
+        print(json.dumps(triage(args.exit_code, Path(args.log).read_text(errors="replace")), ensure_ascii=False))
+    else:
+        out, log = repro(args.binary, args.input)
+        if args.show_log:
+            sys.stderr.write(log)
+        print(json.dumps(out, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

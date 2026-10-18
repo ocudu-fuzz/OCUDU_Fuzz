@@ -1,0 +1,115 @@
+# 하니스 ↔ 러너 계약 (P4)
+
+| 항목 | 내용 |
+|---|---|
+| 사이 | R1(러너·오라클) ↔ R2(MAC 하니스) · R3(RLC 하니스) |
+| 버전 | v1 초안 — 2026-10-12, R1 제안 |
+| 상태 | 🟡 리뷰 중. R2·R3 승인 후 총괄이 decision-log P4 에 기록하면 확정 |
+| 구현 | `harness/common/` (빌드), `runner/run.py` (실행·기록), `oracle/` (분류), `runner/selftest.sh` (검증) |
+
+이 문서의 모든 종료코드·분류는 `harness/common/contract_probe` 로 **실측한 값**이고, `./runner/selftest.sh` 로 언제든 다시 확인할 수 있다.
+
+---
+
+## 1. 하니스가 지킬 것 (입력 주입 방식)
+
+| # | 규칙 | 이유 |
+|---|---|---|
+| H1 | 진입점은 `extern "C" int LLVMFuzzerTestOneInput(const uint8_t*, size_t)`. 1회 초기화(logger 끄기 등)는 `LLVMFuzzerInitialize` 에서 | libFuzzer 표준 |
+| H2 | **입력 1개 = PDU 1개의 raw bytes.** 앞에 selector·메타 바이트를 붙이지 않는다. SN 길이 같은 파라미터는 바이너리를 나눈다 (예: `rlc_um_data_sn6_fuzzer` / `_sn12_`) | 시드·크래시 입력이 그대로 실제 PDU 가 되어 재현·스키마 변형이 쉬움 |
+| H3 | 상태·설정(state/config) 주입은 `state-config-injection.md` (R4) 를 따른다. 그 전까지 MVP 는 상태 없는 파서 단독 (`unpack()` 등) | P4 현재 제안: MVP 입력 = unpack 단독 |
+| H4 | 입력마다 새 객체를 쓰고, 입력 사이에 프로토콜 상태를 남기지 않는다. 상태를 의도적으로 유지하는 하니스는 README 에 명시하고 따로 합의 | 재현성: 크래시 입력 하나로 다시 터져야 함 |
+| H5 | **항상 `return 0`.** 파싱 거부(`false`, `error_type`)는 정상 결과이며 크래시로 바꾸지 않는다 | 오라클은 sanitizer·signal 만 버그로 본다 |
+| H6 | 금지: `exit()`/`abort()` 직접 호출, 시그널 핸들러 설치, sanitizer 옵션 변경·출력 억제, 매 입력 로그 출력, 파일·네트워크 I/O, 입력 간 메모리 누적 | 분류가 깨지거나(`target_exited`, `leak`, `oom`) 속도 저하 |
+| H7 | **알려진 크래시를 피하는 skip 코드를 기본 빌드에 넣지 않는다.** 알려진 크래시는 오라클의 `oracle/known_signatures.json` 으로 표시·집계한다. 탐색용 skip 이 필요하면 컴파일 정의(예: `-DOCUDU_FUZZ_SKIP_KNOWN`)로 opt-in 하고 결과에 표기 | 하니스마다 skip 이 다르면 baseline 비교(R4)가 무의미해짐 |
+| H8 | 실행 파일 이름은 `<대상>_fuzzer`. 폴더에 `CMakeLists.txt` 를 두면 자동 등록(`harness/common/README.md`). `ocudu_fuzz_add_harness()` 사용 권장 | 러너가 manifest 로 타깃을 찾음 |
+| H9 | 시드는 `corpus/<layer>/<target>/` (타깃 공용이면 `corpus/<layer>/`), 파일당 1MB 이하 | 러너 seed 탐색 순서와 동일 |
+
+`LLVMFuzzerCustomMutator` (공통 mutation API, P5) 는 하니스 안에 둘 수 있다. 위 규칙과 충돌하지 않는다.
+
+## 2. 러너가 하니스를 실행하는 방식
+
+환경 변수는 `oracle/sanitizer.env` 를 그대로 적용한다 (손으로 재현할 때도 `set -a; source oracle/sanitizer.env; set +a`).
+
+| 설정 | 값 | 비고 |
+|---|---|---|
+| `ASAN_OPTIONS` | `exitcode=86:abort_on_error=0:handle_abort=1:detect_leaks=1:symbolize=1` | ASan·UBSan 은 런타임이 하나라 exitcode 를 같은 값으로 둬야 함 |
+| `UBSAN_OPTIONS` | `exitcode=86:halt_on_error=1:print_stacktrace=1:symbolize=1` | 빌드도 `-fno-sanitize-recover=undefined` |
+| libFuzzer | `-timeout=5 -rss_limit_mb=2048 -max_len=4096 -error_exitcode=77 -timeout_exitcode=70 -print_final_stats=1 -artifact_prefix=<run>/<target>/artifacts/ -seed=<n>` | `runner/run.py` 인자로 조정 가능 |
+| 시간 | `-max_total_time=<남은 시간>`, 러너는 +30초 뒤 강제 종료 | |
+| 크래시 후 | 같은 corpus 로 **재시작**해 시간 예산을 끝까지 쓴다. 크래시 입력은 artifacts 로 옮기고 corpus 에서 뺀다 | 크래시 하나로 캠페인이 끝나지 않게 |
+
+빌드는 `RelWithDebInfo` + `ASSERT_LEVEL=NONE` (배포 Release 와 같은 assert 동작) + `-fsanitize=fuzzer-no-link,address,undefined`.
+
+## 3. 종료코드 (실측)
+
+| 종료코드 | class | kind 예 | 무엇 |
+|---|---|---|---|
+| 0 | `ok` | — | 시간 예산을 끝까지 돌았거나 입력 정상 처리 |
+| 86 | `sanitizer` | `asan:heap-buffer-overflow`, `asan:segv`, `ubsan:signed-integer-overflow` | ASan/UBSan 리포트 (SEGV 포함) |
+| 86 | `abort` | `asan:abrt` | `abort()` — 실패한 `ocudu_assert` 포함 |
+| 77 | `leak` | `lsan:leak` | 메모리 누수 (libFuzzer 가 입력 단위로 검출) |
+| 77 | `target_exited` | `libfuzzer:fuzz-target-exited` | 하니스가 `exit()` 호출 → **하니스 버그 (H6 위반)** |
+| 77 | `deadly_signal` / `libfuzzer` | `libfuzzer:deadly-signal` | sanitizer 가 못 잡은 시그널 등 libFuzzer 자체 검출 |
+| 70 | `timeout` | `libfuzzer:timeout` | 입력 1개가 `-timeout` 초 초과 (무한 루프 후보) |
+| 71 | `oom` | `libfuzzer:out-of-memory` | `-rss_limit_mb` 초과 또는 그보다 큰 단일 malloc (libFuzzer 고정값) |
+| 124 | `wall_timeout` | — | 러너가 강제 종료 (하니스 멈춤) |
+| 그 외 | `infra_error` | — | 실행 실패, 잘못된 플래그 등. sanitizer 리포트인데 1 이 나오면 `contract_violation` 경고 (env 미적용) |
+
+`class` 는 종료코드로 정하고, 같은 종료코드 안의 세부 구분은 로그의 `SUMMARY:` / `runtime error:` 줄로 정한다.
+
+## 4. 로그 포맷
+
+### 4.1 원본 로그
+libFuzzer·sanitizer 출력(stdout+stderr)은 **가공하지 않고** `<run>/<target>/logs/segment-NNN.log` 에 저장한다. 오라클은 여기서 파싱한다.
+
+### 4.2 run record (`results.jsonl`, 한 줄 = 한 segment)
+
+```json
+{"schema": "ocudu-fuzz/run-record/v1", "run_id": "20261012-120000", "target": "mac_ul_sch_pdu_fuzzer",
+ "layer": "mac", "segment": 3, "mode": "coverage",
+ "ocudu_commit": "ef6f83ce1c0e…", "harness_commit": "…", "build_type": "RelWithDebInfo", "assert_level": "NONE",
+ "seed": 4, "seed_corpus": "corpus/mac/mac_ul_sch_pdu_fuzzer", "started_at": "2026-10-12T03:28:25+00:00",
+ "duration_s": 0.8, "log": "mac_ul_sch_pdu_fuzzer/logs/segment-003.log",
+ "exit_code": 86, "class": "sanitizer", "kind": "ubsan:member-call-on-null-pointer",
+ "frames": ["…byte_buffer_segment_byte_iterator_impl<unsigned char>::operator*@byte_buffer_segment_list.h:140",
+            "ocudu::byte_buffer_reader::operator*@byte_buffer.h:481", "ocudu::decode_lbsr@ul_bsr.cpp:89"],
+ "stack_hash": "df71831b104c7692", "known": "MAC-LBSR-A",
+ "artifact": "mac_ul_sch_pdu_fuzzer/artifacts/crash-3c1f…", "artifact_sha1": "3c1f…",
+ "stats": {"execs": 5210, "exec_per_sec": 6512, "cov": 214, "ft": 301, "corpus": 40, "rss_mb": 80},
+ "warnings": []}
+```
+
+| 필드 | 의미 |
+|---|---|
+| `class` / `kind` | §3 표 |
+| `frames` | 시그니처 프레임: sanitizer·libFuzzer·libc 프레임을 빼고 `LLVMFuzzerTestOneInput` 위의 상위 3개, `함수@파일:줄` |
+| `stack_hash` | `sha1(kind + "|" + frames)` 앞 16자. **crash dedup 기준 (M3)** |
+| `known` | `oracle/known_signatures.json` 에 있는 시그니처면 그 ID, 아니면 `null` (= 신규 후보) |
+| `stats` | libFuzzer 마지막 상태줄 + final stats. **R4 지표 수집기 입력** |
+
+### 4.3 기타 산출물
+- `run.json`: 빌드 정보·인자·호스트·sanitizer env
+- `summary.json`: 타깃별 execs, exec/s, cov/ft, 고유 finding(stack_hash 별 count, known 여부)
+- 러너 종료: `0` 신규 없음 · `1` 신규 후보 있음 · `2` 인프라/계약 위반
+
+크래시 입력과 로그는 `out/` (gitignore) 에만 둔다. 재현 케이스로 정리할 것만 `findings/` 규칙대로 옮긴다.
+
+## 5. 검증
+
+```bash
+./scripts/build.sh
+./runner/selftest.sh                       # 종료코드·분류 10종 계약 일치 확인
+python3 runner/run.py --targets all --time 30
+```
+
+2026-10-12 확인 결과: selftest 10/10 일치. R3 RLC 6개 + 임시 MAC 하니스로 30초 E2E 실행 → RLC 크래시 0,
+MAC 은 R2 findings 의 Sig A/B 가 재시작을 반복하며 각각 하나의 `stack_hash` 로 묶임.
+
+## 6. 미결 / 다음 결정
+
+- MAC `-max_len`: UL-SCH TB 는 4096B 보다 클 수 있음. 기본 4096 유지 여부 (R2)
+- random baseline 모드(R4 설계)의 libFuzzer 플래그 — `--mode random` 라벨과 함께 별도 정의 예정 (R1·R4)
+- 상태를 유지하는 하니스(H4 예외)를 허용할지 — state/config 계약(R4) 확정 후
+
+변경은 양쪽 동의 + decision-log 기록 후 이 문서 버전을 올린다.
