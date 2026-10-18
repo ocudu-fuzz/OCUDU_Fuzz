@@ -21,8 +21,26 @@ python3 runner/metrics.py out/runs/<run_id>                # 러너 실행 1회
 | Coverage | llvm-cov line/branch/function %, MAC/RLC 파일 한정 | `coverage.json` (`--coverage`) | `runner/coverage-baseline.md` |
 | Unique crash | finding 의 고유 `stack_hash` 수 (전체 / 신규 / known) | `results.jsonl` | **minimization 전**. tmin 은 M3 "크래시 최소화 + dedup" |
 | 첫 crash까지 걸린 시간 | 첫 finding 이 나온 segment 끝의 누적 시간 (전체 / 신규) | `elapsed_s` | 초 단위, 재시작 포함 |
+| 발견 여부·관측 시간 | 실행별 `crash_found`, `new_crash_found`, `wall_s` 및 발견/미발견 실행 수 | JSON rows·CSV·Markdown | 미발견을 포함한 최종 통계 처리 방식은 R4 결정 필요 |
 | Baseline delta | arm 평균 − baseline 평균 (valid ratio, coverage, unique crash) | 집계 | arm 이름이 `baseline` 인 쪽이 기준 |
 | 재현율 | (M6, 축2) | — | 아직 없음. `oracle/triage.py repro` 가 기반 |
+
+## 첫 crash 시간의 해석과 결정 필요 사항
+
+현재 반복 평균·표준편차는 **발견된 실행에 한해서만** 계산한다. 예를 들어 5회 중 1회만 10초에
+발견됐다면 평균은 10초, n=1이며 나머지 4회는 미발견이다. 이를 전체 5회에서 10초에 발견한 결과로
+해석하면 안 된다. 미발견 값을 0초나 예산값으로 대체하지 않는다.
+
+`metrics.json`의 `observations[arm][target]`에는 실제 실행 수, 전체/신규 finding 각각의 발견·미발견
+횟수와 관측 시간 요약이 있다. 각 실행의 실제 관측 시간은 rows 및 CSV의 `wall_s`, 발견 여부는
+`crash_found`·`new_crash_found`에 기록한다. Markdown에도 별도 관측 표와 위 해석을 표시한다.
+기존 첫 crash 평균 계산과 unique crash의 해시/종류 기반 중복 제거 규칙은 유지한다.
+
+**결정 필요 — R4:** 미발견 실행을 포함한 최종 비교 통계와 보고 형식을 확정해야 한다.
+현재 제공하는 관측 건수·시간은 그 결정을 위한 자료이며, 최종 통계 방법을 확정한 것이 아니다.
+
+스택이 없는 finding은 `stack_hash=null`을 보존하면서 정렬한다. timeout 등 스택이 없는 결과와
+심볼이 있는 sanitizer 결과가 섞여도 JSON/CSV/Markdown 생성을 중단하지 않는다.
 
 ## 시험 실행 결과 (예시, 2026-10-12)
 
