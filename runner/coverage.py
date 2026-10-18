@@ -99,6 +99,7 @@ def main():
     ap.add_argument("--run-dir", help="runner output dir; uses <run-dir>/<target>/corpus")
     ap.add_argument("--corpus-root", help="corpus for X under <dir>/X/ (or <dir>/<layer>/X/)")
     ap.add_argument("--targets", nargs="+", default=["all"])
+    ap.add_argument("--target-map", help="JSON mapping run target names to coverage binary names")
     ap.add_argument("--out", default=None, help="output dir (default: run-dir, else out/coverage)")
     ap.add_argument("--html", action="store_true", help="also write llvm-cov HTML per target")
     args = ap.parse_args()
@@ -108,18 +109,25 @@ def main():
     build_dir = Path(args.cov_build_dir).resolve()
     manifest, info = load_manifest(build_dir)
     ocudu = ROOT / "third_party" / "ocudu"
-    names = [n for n in manifest if n.endswith("_fuzzer")] if args.targets == ["all"] else args.targets
+    if args.targets != ["all"]:
+        names = args.targets
+    elif args.run_dir:
+        names = json.loads((Path(args.run_dir) / "run.json").read_text())["targets"]
+    else:
+        names = [n for n in manifest if n.endswith("_fuzzer")]
+    target_map = json.loads(Path(args.target_map).read_text()) if args.target_map else None
     out = Path(args.out or args.run_dir or ROOT / "out" / "coverage").resolve()
     out.mkdir(parents=True, exist_ok=True)
 
-    result = {"cov_build": info, "scope": SCOPES, "targets": {}}
+    result = {"cov_build": info, "scope": SCOPES, "requested_targets": names, "targets": {}, "errors": {}}
     for name in names:
-        if name not in manifest:
-            print("skip %s: not in coverage build" % name)
+        binary_name = target_map.get(name) if target_map is not None else name
+        if binary_name not in manifest:
+            result["errors"][name] = "not in coverage build: %s" % binary_name
             continue
-        layer = layer_of(name, manifest[name]["layer"])
+        layer = layer_of(binary_name, manifest[binary_name]["layer"])
         if layer is None:
-            print("skip %s: unknown layer" % name)
+            result["errors"][name] = "unknown layer"
             continue
         if args.run_dir:
             corpus = Path(args.run_dir) / name / "corpus"
@@ -128,31 +136,37 @@ def main():
             corpus = next((c for c in (base / name, base / layer / name, base / layer) if c.is_dir()), base / name)
         files = sorted(p for p in corpus.glob("*") if p.is_file()) if corpus.is_dir() else []
         if not files:
-            print("skip %s: empty corpus %s" % (name, corpus))
+            result["errors"][name] = "empty corpus: %s" % corpus
             continue
         with tempfile.TemporaryDirectory() as tmp:
             prof_dir = Path(tmp)
-            failures = replay(manifest[name]["path"], files, prof_dir)
+            failures = replay(manifest[binary_name]["path"], files, prof_dir)
             profdata = out / ("%s.profdata" % name)
             subprocess.run([str(LLVM_BIN / "llvm-profdata"), "merge", "-sparse", "-o", str(profdata)] +
                            [str(p) for p in prof_dir.glob("*.profraw")], check=True)
         source_dir = ocudu / SCOPES[layer]
-        totals, per_file = summarize(manifest[name]["path"], profdata, source_dir)
-        result["targets"][name] = {"layer": layer, "corpus": str(corpus), "inputs": len(files),
+        totals, per_file = summarize(manifest[binary_name]["path"], profdata, source_dir)
+        result["targets"][name] = {"layer": layer, "binary": binary_name, "corpus": str(corpus), "inputs": len(files),
                                    "crashing_chunks": failures, **totals, "files": per_file}
         if args.html:
             html_dir = out / "coverage_html" / name
             subprocess.run([str(LLVM_BIN / "llvm-cov"), "show", "-format=html", "-show-branches=count",
                             "-instr-profile=%s" % profdata, "-output-dir=%s" % html_dir,
-                            manifest[name]["path"], str(source_dir)], check=True, stdout=subprocess.DEVNULL)
+                            manifest[binary_name]["path"], str(source_dir)], check=True, stdout=subprocess.DEVNULL)
         t = result["targets"][name]
         print("%-28s inputs=%-6d line %5.1f%% (%d/%d)  branch %5.1f%% (%d/%d)  func %5.1f%% (%d/%d)" % (
             name, len(files), t["lines"]["percent"], t["lines"]["covered"], t["lines"]["count"],
             t["branches"]["percent"], t["branches"]["covered"], t["branches"]["count"],
             t["functions"]["percent"], t["functions"]["covered"], t["functions"]["count"]))
+    if not names:
+        result["errors"]["all"] = "no requested targets"
+    result["status"] = "failed" if result["errors"] else "completed"
     (out / "coverage.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
+    for name, error in result["errors"].items():
+        print("ERROR: %s: %s" % (name, error), file=sys.stderr)
     print("coverage: %s" % (out / "coverage.json"))
+    return 2 if result["errors"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
