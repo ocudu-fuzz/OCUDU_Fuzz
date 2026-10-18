@@ -22,7 +22,7 @@ size_t mutate(uint8_t* data, size_t size, size_t max_size, const Schema& schema,
 ## field-aware 연산자 — v1 필수 셋 (우선순위=스키마 priority/hotspot)
 1. length boundary (0, ±1, max)  ★MAC 1순위 (T2-1 5개 길이검사식)
 2. length/actual mismatch
-3. invalid enum (LCID reserved/미정의 예 53-56)
+3. invalid enum (LCID 예약/미정의 예 37-42·47; 53-56은 정의된 CE이므로 제외 — config_schema v0.2/#22, decision-log A6)
 4. reserved/flag flip (R/F 비트)
 5. count flood (subPDU 한도 4096 부근)
 6. truncation ("not enough bytes" 유도)
