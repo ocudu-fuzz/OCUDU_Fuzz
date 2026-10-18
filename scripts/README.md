@@ -9,7 +9,7 @@
 | `setup-hooks.sh` | clone 후 1회. main 직접 push 차단 hook |
 | `check-main.sh` | 주간 점검 |
 | `install_deps.sh` | OCUDU 빌드 의존성 + clang-18 / libFuzzer·ASan·UBSan 런타임 / llvm-18 설치 (Ubuntu 24.04) |
-| `build.sh` | 고정 OCUDU + 모든 하니스를 libFuzzer + ASan + UBSan 으로 빌드 → `build/fuzz/harnesses/` |
+| `build.sh` | 고정 OCUDU + 모든 하니스를 libFuzzer + ASan + UBSan 으로 빌드 → `build/fuzz/harnesses/`. `BUILD_MODE=coverage` 면 llvm-cov 측정용 → `build/coverage/` |
 
 처음 세팅:
 

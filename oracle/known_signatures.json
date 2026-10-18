@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "ocudu_commit": "ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d",
+  "note": "알려진 크래시 시그니처. 여기 있는 것은 러너 결과에서 known:<id> 로 표시되고 '신규 후보' 집계에서 빠진다. 취약점 단정 아님. 추가·삭제는 R1 PR + 발견자 리뷰.",
+  "signatures": [
+    {
+      "id": "MAC-LBSR-A",
+      "status": "후보",
+      "summary": "decode_lbsr: 빈/소진 payload 를 empty-check 없이 역참조 (byte_buffer_reader::operator*)",
+      "frames_all": ["ocudu::byte_buffer_reader::operator*@byte_buffer.h:481", "ocudu::decode_lbsr@ul_bsr.cpp:89"],
+      "observed_kinds": ["ubsan:member-call-on-null-pointer (ASan+UBSan 빌드)", "ASan 단독 빌드에서는 ASan 리포트 (R2 기록)"],
+      "source": "docs/roles/R2-mac/findings-w1w2.md Sig A"
+    },
+    {
+      "id": "MAC-LBSR-B",
+      "status": "후보",
+      "summary": "decode_lbsr: 소진된 payload 의 length() 계산 (byte_buffer_view::length)",
+      "frames_all": ["ocudu::byte_buffer_view::length@byte_buffer_view.h:54", "ocudu::decode_lbsr@ul_bsr.cpp"],
+      "observed_kinds": ["ubsan:member-call-on-null-pointer (ASan+UBSan 빌드)", "ASan 단독 빌드에서는 ASan 리포트 (R2 기록)"],
+      "source": "docs/roles/R2-mac/findings-w1w2.md Sig B"
+    }
+  ]
+}
