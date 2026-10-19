@@ -25,9 +25,10 @@
 - field-aware 변형 하니스는 별도 바이너리 `<target>_fa_fuzzer`로 둔다(하니스↔러너 계약 v1.1). 따라서 타깃 7개 × (기본 / field-aware) = **14개 바이너리**.
 - config 값의 출처: `schemas/config_schema.json` v0.2에서 `role: harness_config`인 항목(`mode`, `sn_length_um`, `sn_length_am`). 이 항목들은 `priority: null`이며 PDU 바이트 변형 대상이 아니다(mutation API #7의 연산자는 이 값을 건드리지 않는다).
 
-### 바이너리 이름 규칙 (제안)
-`<layer>_<mode><sn>_fuzzer` 예: `rlc_um6_fuzzer`, `rlc_am18_fuzzer`, `rlc_status12_fuzzer`, `mac_ul_fuzzer`.
-field-aware는 `_fa_fuzzer`. 실제 이름은 P4(R1·R2)와 맞춰 확정한다.
+### 바이너리 이름 규칙 (현재 R1 러너 기준)
+- 기본 변형 바이너리는 `<논리 타깃>_fuzzer`이다. 논리 타깃은 R1 러너 설정(`runner/experiments/m4-prelim.json`)의 이름을 따른다: `mac_ul_sch`(바이너리 `mac_ul_sch_pdu_fuzzer`), `rlc_um_data_sn6`, `rlc_um_data_sn12`, `rlc_am_data_sn12`, `rlc_am_data_sn18`, `rlc_am_status_sn12`, `rlc_am_status_sn18`.
+- field-aware 변형은 `<논리 타깃>_fa_fuzzer`이다(하니스↔러너 계약 v1.1). MAC의 field-aware 바이너리 이름은 R1·R2와 확정한다.
+- 최종 이름은 P4(R1·R2·R3)에서 확정한다. 이전 제안(`rlc_um6_fuzzer` 등)은 폐기한다.
 
 ## 국면 2: M5 (엔티티 레벨, state-aware) — 지금은 설계만, 적용은 M5
 
