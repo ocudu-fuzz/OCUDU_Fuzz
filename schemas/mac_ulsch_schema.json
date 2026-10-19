@@ -1,0 +1,247 @@
+{
+  "meta": {
+    "purpose": "MAC UL-SCH PDU machine-readable schema for fuzzing harness design (static recon input, not AEG)",
+    "target": "OCUDU gNB RAN software (not baseband)",
+    "threat_model": "malicious/malfunctioning UE -> gNB UL-SCH",
+    "repo": "https://gitlab.com/ocudu/ocudu.git",
+    "branch": "dev",
+    "head_commit": "ef6f83ce1c",
+    "source_files": [
+      "lib/mac/mac_ul/lcid_ul_sch.h",
+      "lib/mac/mac_ul/mac_ul_sch_pdu.cpp",
+      "include/ocudu/mac/mac_pdu_format.h"
+    ],
+    "bit_numbering_convention": "subheader.fields[*].bit_offset는 subheader 시작(octet1 MSB)부터 0-index, MSB-first, octet-major로 누적한 전역 비트 위치. 예: octet1 bit7(R)=0, octet1 bit6(F)=1, octet1 bits5-0(LCID)=2..7, octet2 MSB(L 시작)=8.",
+    "confirmation_legend": {
+      "확인됨": "코드 실제 내용으로 직접 확인함",
+      "확인 필요": "코드에 근거가 없어 표준 원문 대조 또는 추가 확인이 필요함 (추정으로 값을 채우지 않음)"
+    }
+  },
+
+  "subheader": {
+    "ref_top": "TS 38.321 §6.1.2 (사용자 확정 절번호)",
+    "fields": [
+      {
+        "name": "R",
+        "bit_offset": 0,
+        "bit_width": 1,
+        "constraint": "확인됨: 코드에서 전혀 읽거나 검증하지 않음. LCID 추출 시 0x3fU 마스크로 자동 배제되며, R 비트 자체를 대상으로 한 별도 읽기/검증 코드는 없음. 표준상 Reserved=0 요구를 코드가 강제하는지는 확인 필요.",
+        "ref": "TS 38.321 §6.1.2",
+        "code_ref": "lib/mac/mac_ul/mac_ul_sch_pdu.cpp:26 (0x3fU 마스크로 암묵적 배제; R을 명시적으로 다루는 코드 없음)",
+        "mutation_value": [0, 1]
+      },
+      {
+        "name": "F",
+        "bit_offset": 1,
+        "bit_width": 1,
+        "constraint": "확인됨: F=0이면 L필드 8비트(옥텟2, 1바이트), F=1이면 L필드 16비트(옥텟2-3, 2바이트)로 분기. mac_ul_sch_pdu.cpp:38의 길이검사식 임계값(2 vs 3)과 :47-51의 2바이트째 결합 로직을 직접 제어함.",
+        "ref": "TS 38.321 §6.1.2",
+        "code_ref": "lib/mac/mac_ul/mac_ul_sch_pdu.cpp:25 (F_bit = (*subpdu_reader & 0x40U) > 0;)",
+        "mutation_value": [0, 1]
+      },
+      {
+        "name": "LCID",
+        "bit_offset": 2,
+        "bit_width": 6,
+        "constraint": "확인됨: is_valid_lcid()를 만족해야 함(0, 1-32, 44, 52-63만 유효; 33-43, 45-51은 무효로 거부됨). 유효값 중에서도 has_length_field()/sizeof_ce() 분기가 값마다 달라짐 (lcid_table 참고).",
+        "ref": "TS 38.321 Table 6.2.1-2 (사용자 확정)",
+        "code_ref": "추출: lib/mac/mac_ul/mac_ul_sch_pdu.cpp:26 (lcid_val = *subpdu_reader & 0x3fU;); 유효성검사: mac_ul_sch_pdu.cpp:30; 판정로직: lib/mac/mac_ul/lcid_ul_sch.h:80-84 (is_valid_lcid)",
+        "mutation_value": [0, 1, 32, 33, 43, 44, 45, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63]
+      },
+      {
+        "name": "L",
+        "bit_offset": 8,
+        "bit_width": "8 (F=0, ≤255B) 또는 16 (F=1)",
+        "constraint": "확인됨: has_length_field()==true(is_sdu() 이거나 is_var_len_ce())인 LCID에서만 존재. 존재 시 subpdu_len >= header_length+sdu_length 조건을 만족해야 payload를 읽음(mac_ul_sch_pdu.cpp:54). CCCH/고정 CE/PADDING은 L필드 자체가 없음(has_length_field()==false).",
+        "ref": "TS 38.321 §6.1.2 (사용자 확정: F=0→8bit≤255B, F=1→16bit)",
+        "code_ref": "1바이트째: lib/mac/mac_ul/mac_ul_sch_pdu.cpp:43; 2바이트째(F=1): mac_ul_sch_pdu.cpp:49; 존재여부 판정: lib/mac/mac_ul/lcid_ul_sch.h:87-94 (has_length_field, is_var_len_ce); 임계값 256의 유사 근거: include/ocudu/mac/mac_pdu_format.h:12,16-22 (MAC_SDU_SUBHEADER_LENGTH_THRES=256, 단 DL-SCH SDU 문맥이며 UL-SCH subheader 파싱 코드가 직접 참조하는 상수는 아님 — 확인 필요)",
+        "mutation_value": [0, 1, 254, 255, 256, 65535]
+      }
+    ]
+  },
+
+  "lcid_table": [
+    {
+      "lcid": 0,
+      "name": "CCCH_SIZE_64",
+      "category": "CCCH",
+      "has_length_field": false,
+      "fixed_size_bytes": 8,
+      "code_ref": "enum: lib/mac/mac_ul/lcid_ul_sch.h:20; is_ccch(): lcid_ul_sch.h:66; has_length_field()=false 분기: lcid_ul_sch.h:90-92; sizeof_ce() case: lcid_ul_sch.h:112-113",
+      "ref": "TS 38.321 Table 6.2.1-2"
+    },
+    {
+      "lcid": "1-32",
+      "name": "LCID1 .. LCID32",
+      "category": "SDU",
+      "has_length_field": true,
+      "fixed_size_bytes": "가변 (L필드로 결정)",
+      "code_ref": "enum: lib/mac/mac_ul/lcid_ul_sch.h:23-25; is_sdu(): lcid_ul_sch.h:77; has_length_field()=true 경로: lcid_ul_sch.h:93",
+      "ref": "TS 38.321 Table 6.2.1-2"
+    },
+    {
+      "lcid": "33-43",
+      "name": "(미정의, 코드 상수 없음)",
+      "category": "reserved/invalid",
+      "has_length_field": "N/A (unpack():30에서 조기 거부됨)",
+      "fixed_size_bytes": "N/A",
+      "code_ref": "MIN_UNSUPPORTED=33: lib/mac/mac_ul/lcid_ul_sch.h:28; is_valid_lcid()=false 판정: lcid_ul_sch.h:80-84; 거부 지점: lib/mac/mac_ul/mac_ul_sch_pdu.cpp:30-32",
+      "ref": "확인 필요: 코드 주석(lcid_ul_sch.h:27 \"Reserved (37-42 and 47)\")이 이 범위 전체와 정확히 일치하는지 표준 원문 대조 필요"
+    },
+    {
+      "lcid": 44,
+      "name": "TIMING_ADVANCE_REPORT",
+      "category": "CE",
+      "has_length_field": false,
+      "fixed_size_bytes": 2,
+      "code_ref": "enum: lib/mac/mac_ul/lcid_ul_sch.h:32; is_valid_lcid() 특례: lcid_ul_sch.h:82; is_ce() 특례: lcid_ul_sch.h:73; sizeof_ce() case: lcid_ul_sch.h:121-122",
+      "ref": "TS 38.321 §6.1.3.56 (T2-1에서 코드 주석으로 기 확인)"
+    },
+    {
+      "lcid": "45-51",
+      "name": "(미정의, 코드 상수 없음)",
+      "category": "reserved/invalid",
+      "has_length_field": "N/A (unpack():30에서 조기 거부됨)",
+      "fixed_size_bytes": "N/A",
+      "code_ref": "MAX_UNSUPPORTED=51: lib/mac/mac_ul/lcid_ul_sch.h:29; is_valid_lcid()=false 판정: lcid_ul_sch.h:80-84; 거부 지점: mac_ul_sch_pdu.cpp:30-32",
+      "ref": "확인 필요: 위 33-43 항목과 동일 사유"
+    },
+    {
+      "lcid": 52,
+      "name": "CCCH_SIZE_48",
+      "category": "CCCH",
+      "has_length_field": false,
+      "fixed_size_bytes": 6,
+      "code_ref": "enum: lib/mac/mac_ul/lcid_ul_sch.h:35; is_ccch(): lcid_ul_sch.h:66; sizeof_ce() case: lcid_ul_sch.h:110-111",
+      "ref": "TS 38.321 Table 6.2.1-2"
+    },
+    {
+      "lcid": 53,
+      "name": "BIT_RATE_QUERY",
+      "category": "CE",
+      "has_length_field": false,
+      "fixed_size_bytes": "확인 필요: 코드는 default case로 0을 반환함(정확 옥텟수 role A 확정 대기)",
+      "code_ref": "enum: lib/mac/mac_ul/lcid_ul_sch.h:37; is_ce() 하한: lcid_ul_sch.h:73 (lcid_val>=BIT_RATE_QUERY); sizeof_ce() default case(0 반환): lcid_ul_sch.h:107-134 (case 없음, :131-134 default:break; return 0;)",
+      "ref": "TS 38.321 §6.1.3.20, \"확인 필요: 정확 옥텟수(role A 확정 대기)\" (사용자 확정 지시)"
+    },
+    {
+      "lcid": "54-56",
+      "name": "(미정의, 이름 있는 enum 상수 없음)",
+      "category": "CE (확인 필요: 표준 매핑 불명)",
+      "has_length_field": false,
+      "fixed_size_bytes": "확인 필요: sizeof_ce() default case로 0 반환 (BIT_RATE_QUERY와 동일 코드 경로)",
+      "code_ref": "is_valid_lcid()=true 판정(>MAX_UNSUPPORTED=51 조건만으로 통과): lib/mac/mac_ul/lcid_ul_sch.h:80-84; is_ce()=true 판정(>=BIT_RATE_QUERY=53 조건): lcid_ul_sch.h:69-74; sizeof_ce() default case: lcid_ul_sch.h:131-134. 주의: BIT_RATE_QUERY(53)와 SE_PHR(57) 사이 gap으로, 명명된 enum 상수가 전혀 없음 — 코드는 이를 유효한 CE로 수락하되 payload 0바이트로 처리함.",
+      "ref": "확인 필요: Table 6.2.1-2 상 이 세 코드포인트의 실제 정의 (T2-2에서 신규 발견, T2-1 노트의 BIT_RATE_QUERY 발견과 동일 계열)"
+    },
+    {
+      "lcid": 57,
+      "name": "SE_PHR",
+      "category": "CE",
+      "has_length_field": false,
+      "fixed_size_bytes": 2,
+      "code_ref": "enum: lib/mac/mac_ul/lcid_ul_sch.h:39; sizeof_ce() case: lcid_ul_sch.h:119-120",
+      "ref": "TS 38.321 §6.1.3.8 (T2-1에서 코드 주석 lib/mac/mac_ul/ul_phr.h:55로 기 확인)"
+    },
+    {
+      "lcid": 58,
+      "name": "CRNTI",
+      "category": "CE",
+      "has_length_field": false,
+      "fixed_size_bytes": 2,
+      "code_ref": "enum: lib/mac/mac_ul/lcid_ul_sch.h:40; sizeof_ce() case: lcid_ul_sch.h:114-115",
+      "ref": "TS 38.321 §6.1.3.2 (T2-1에서 코드 주석 mac_ul_sch_pdu.h:81로 기 확인)"
+    },
+    {
+      "lcid": 59,
+      "name": "SHORT_TRUNC_BSR",
+      "category": "CE",
+      "has_length_field": false,
+      "fixed_size_bytes": 1,
+      "code_ref": "enum: lib/mac/mac_ul/lcid_ul_sch.h:41; is_var_len_ce()=false(포함 안 됨): lcid_ul_sch.h:96-105; sizeof_ce() case(SHORT_BSR과 공유): lcid_ul_sch.h:116-118",
+      "ref": "TS 38.321 표 6.1.3.1-1/-2, §5.4.5, §6.1.3 (T2-1에서 코드 주석 ul_bsr.cpp:10,16,94,133으로 기 확인)"
+    },
+    {
+      "lcid": 60,
+      "name": "LONG_TRUNC_BSR",
+      "category": "CE",
+      "has_length_field": true,
+      "fixed_size_bytes": "가변 (is_var_len_ce()=true, L필드로 결정)",
+      "code_ref": "enum: lib/mac/mac_ul/lcid_ul_sch.h:42; is_var_len_ce() case: lcid_ul_sch.h:99",
+      "ref": "동일 BSR 절번호 (위 SHORT_TRUNC_BSR 항목 참고)"
+    },
+    {
+      "lcid": 61,
+      "name": "SHORT_BSR",
+      "category": "CE",
+      "has_length_field": false,
+      "fixed_size_bytes": 1,
+      "code_ref": "enum: lib/mac/mac_ul/lcid_ul_sch.h:43; sizeof_ce() case: lcid_ul_sch.h:116-118",
+      "ref": "동일 BSR 절번호"
+    },
+    {
+      "lcid": 62,
+      "name": "LONG_BSR",
+      "category": "CE",
+      "has_length_field": true,
+      "fixed_size_bytes": "가변 (is_var_len_ce()=true, L필드로 결정)",
+      "code_ref": "enum: lib/mac/mac_ul/lcid_ul_sch.h:44; is_var_len_ce() case: lcid_ul_sch.h:100",
+      "ref": "동일 BSR 절번호"
+    },
+    {
+      "lcid": 63,
+      "name": "PADDING",
+      "category": "padding",
+      "has_length_field": false,
+      "fixed_size_bytes": "가변: PDU 잔여 바이트 전체를 소비함 (고정 바이트 수 아님)",
+      "code_ref": "enum: lib/mac/mac_ul/lcid_ul_sch.h:45; 파싱 특수분기(별도 처리, sizeof_ce() 호출 안 함): lib/mac/mac_ul/mac_ul_sch_pdu.cpp:62-66 (payload_view = subpdu_reader.view(); subpdu_reader = {};); 참고: sizeof_ce()의 PADDING case(lcid_ul_sch.h:129-130, return 0)는 이 분기 구조상 실제로 도달되지 않는 것으로 확인됨(dead code)",
+      "ref": "사용자 확정: Padding = LCID 63"
+    }
+  ],
+
+  "mutation_hotspots": [
+    {
+      "expr_id": "length_prefix_availability_check",
+      "file_line": "lib/mac/mac_ul/mac_ul_sch_pdu.cpp:38",
+      "condition": "subpdu_len < (F_bit ? 3 : 2)",
+      "why": "F_bit 값에 따른 2 vs 3 임계값 분기. 이 부등식이 어긋나면 :43 또는 :49의 *subpdu_reader 역참조가 reader의 유효범위(it_end)를 넘어설 수 있음. byte_buffer_reader::operator*()는 내부 경계검사가 전혀 없음(include/ocudu/adt/byte_buffer.h:481, T2-1에서 확인) — 5개 검사식 중 unguarded dereference에 가장 직접 연결되는 지점.",
+      "priority": "High"
+    },
+    {
+      "expr_id": "variable_payload_availability_check",
+      "file_line": "lib/mac/mac_ul/mac_ul_sch_pdu.cpp:54",
+      "condition": "subpdu_len < header_length + sdu_length",
+      "why": "가변길이 SDU/CE(LCID 1-32, 60, 62)의 sdu_length는 UE가 직접 지정하는 L필드 값에서 유래(F=1 시 최대 65535). 이 체크가 뚫리면 :59의 split_and_advance(sdu_length)가 it_end를 넘는 view를 생성함. split_and_advance()도 경계검사 없음(byte_buffer.h:489-494, T2-1 확인) — 공격자 제어폭이 가장 넓은(0~65535) 지점이라 우선순위 최상.",
+      "priority": "High"
+    },
+    {
+      "expr_id": "fixed_ce_payload_availability_check",
+      "file_line": "lib/mac/mac_ul/mac_ul_sch_pdu.cpp:70",
+      "condition": "subpdu_len < header_length + sdu_length",
+      "why": "고정길이 CE(TIMING_ADVANCE_REPORT, CCCH, SE_PHR, CRNTI, SHORT_BSR 등)의 :75 split_and_advance(sdu_length) 호출을 가드. sdu_length는 sizeof_ce()의 고정값(0,1,2,6,8 중 하나)이라 공격자 제어폭은 좁으나, header_length(1~3)와의 합산 로직 오류 시 동일하게 OOB 경로로 이어짐.",
+      "priority": "Medium"
+    },
+    {
+      "expr_id": "lcid_validity_check",
+      "file_line": "lib/mac/mac_ul/mac_ul_sch_pdu.cpp:30",
+      "condition": "not lcid_val.is_valid_lcid()",
+      "why": "정의되지 않은/예약된 LCID(33-43, 45-51)를 이후 파싱 경로로 들여보내지 않는 유일한 게이트. 이 게이트를 통과하는 경계값(예: 53, 54-56)은 sizeof_ce()의 default 분기(0 반환)로 흘러가 표준 미확정 상태의 0-byte CE로 처리됨 — lcid_table 항목 lcid=53, lcid=54-56과 직결.",
+      "priority": "Medium"
+    },
+    {
+      "expr_id": "empty_subpdu_check",
+      "file_line": "lib/mac/mac_ul/mac_ul_sch_pdu.cpp:19",
+      "condition": "subpdu_len == 0",
+      "why": "이 체크가 없으면 :25-26의 *subpdu_reader 역참조가 길이 0인 reader에서 실행됨. 다만 상위 mac_ul_sch_pdu::unpack()의 while(not reader.empty()) 루프 조건(:89)이 이미 대부분의 경우 이 상태 진입 자체를 막고 있어(정상 흐름상 도달하기 어려움), 다른 4개보다 상대적으로 우선순위를 낮게 책정함 — 단, subpdu.unpack()이 독립적으로(예: 향후 하니스가 subPDU 단위로 직접) 호출되는 경로에서는 최우선 가드가 됨.",
+      "priority": "Low-Medium"
+    }
+  ],
+
+  "notes": [
+    "divergence 후보 1: BIT_RATE_QUERY(LCID 53) 및 이름 없는 코드포인트(54-56)가 sizeof_ce()의 default case(0 반환, lib/mac/mac_ul/lcid_ul_sch.h:107-134)로 처리되어 payload 0바이트의 '유효한' CE로 파싱됨. 표준상 실제 payload 크기와 일치하는지 확인 필요(role A 확정 대기). T2-1에서 BIT_RATE_QUERY만 발견했으나, T2-2 재검토 중 54-56도 동일 코드경로임을 추가 확인함 (확인됨: 코드 동작 자체 / 확인 필요: 표준 정합성).",
+    "divergence 후보 2: R 비트(옥텟1 bit7)는 코드에서 전혀 읽거나 검증하지 않음. 정상 UE라면 R=0이겠으나, 위협모델(악성/오작동 UE)에서는 R=1인 입력도 도달 가능하며 파싱 결과에 아무 영향이 없음 — divergence라기보다 '검증 부재' 사실로 기록함 (확인됨).",
+    "코드 구조 노트: sizeof_ce()의 PADDING case(lcid_ul_sch.h:129-130, return 0)는 mac_ul_sch_pdu.cpp:86-106의 unpack() 흐름에서 실제로 호출되지 않는 dead code로 확인됨 — PADDING은 :62에서 별도 분기 처리되어 sizeof_ce() 호출 이전에 분기가 끝남 (확인됨).",
+    "가독성 노트: mac_ul_sch_subpdu::unpack()의 지역변수 subpdu_len(mac_ul_sch_pdu.cpp:18)은 이름과 달리 '이 subPDU의 길이'가 아니라 reader.length() == PDU 끝까지 남은 전체 바이트 수를 의미함(T2-1 확인). 기능적으로는 상한선 체크로 올바르게 동작하나 명명이 오해 소지가 있음을 기록.",
+    "확인 필요: lcid_ul_sch.h:27 주석 \"Reserved (37-42 and 47)\"이 실제 MIN_UNSUPPORTED(33)~MAX_UNSUPPORTED(51) 전체 범위(33-43, 45-51)와 정확히 어떻게 대응하는지(전부 'Reserved'인지, 일부는 'features not implemented'인지) 표준 원문 대조 없이는 단정 불가.",
+    "확인 필요: include/ocudu/mac/mac_pdu_format.h:16의 \"TS38.321, Section 6.1\" 인용 및 MAC_SDU_SUBHEADER_LENGTH_THRES=256 상수는 DL-SCH MAC SDU 크기 산정 함수(get_mac_sdu_subheader_size 등)에서 쓰이는 것으로 확인되며, UL-SCH subheader 파싱 코드(mac_ul_sch_pdu.cpp)가 이 상수 자체를 직접 참조하지는 않음(코드상 값은 리터럴 2/3로 하드코딩: :38 (F_bit?3:2)). 두 값이 표준상 동일 규정에서 유래하는지는 확인 필요."
+  ]
+}
