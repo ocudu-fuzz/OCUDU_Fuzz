@@ -1,0 +1,1327 @@
+{
+  "format": "r3-rlc-field-catalog",
+  "format_version": 1,
+  "status": "R3 W2 proposal; shared mutation adapter not yet agreed",
+  "owner": "R3",
+  "artifact_id": "A-03",
+  "source_revision": "ef6f83ce1c",
+  "source_url": "https://gitlab.com/ocudu/ocudu/-/tree/ef6f83ce1c",
+  "normative_source": {
+    "title": "3GPP TS 38.322 / ETSI TS 138 322",
+    "version": "18.2.0",
+    "url": "https://www.etsi.org/deliver/etsi_ts/138300_138399/138322/18.02.00_60/ts_138322v180200p.pdf",
+    "clauses": [
+      "6.2.2.3",
+      "6.2.2.4",
+      "6.2.2.5",
+      "6.2.3"
+    ]
+  },
+  "encoding": {
+    "byte_order": "network",
+    "bit_numbering": "MSB0",
+    "bit_offset_origin": "PDU start unless a repeated block states otherwise",
+    "data_type": "raw RLC PDU; no mode/SN selector prefix"
+  },
+  "config_contract": {
+    "out_of_band": [
+      "mode",
+      "pdu_kind",
+      "sn_bits"
+    ],
+    "profiles": [
+      "um6",
+      "um12",
+      "am_data12",
+      "am_data18",
+      "am_status12",
+      "am_status18"
+    ],
+    "not_parser_configuration": [
+      "RRC state",
+      "reassembly state",
+      "SI",
+      "P"
+    ],
+    "config_schema_owner": "R4",
+    "config_schema_action": "R3 field definitions are referenced by R4; do not replace config_schema.json"
+  },
+  "si_values": {
+    "0": "full_sdu",
+    "1": "first_segment",
+    "2": "last_segment",
+    "3": "middle_segment"
+  },
+  "profiles": [
+    {
+      "id": "um6",
+      "mode": "UM",
+      "pdu_kind": "data",
+      "sn_bits": 6,
+      "entrypoint": "rlc_um_read_data_pdu_header",
+      "source": "lib/rlc/rlc_um_pdu.h:58",
+      "spec_clause": "6.2.2.3",
+      "minimum_payload_bytes": 1,
+      "variants": [
+        {
+          "select": {
+            "SI": 0
+          },
+          "header_bytes": 1,
+          "payload_offset_bytes": 1,
+          "fields": [
+            {
+              "name": "SI",
+              "bit_offset": 0,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 0
+            },
+            {
+              "name": "R",
+              "bit_offset": 2,
+              "bit_width": 6,
+              "kind": "reserved",
+              "transmit_value": 0,
+              "receiver_rule": "ignore"
+            }
+          ]
+        },
+        {
+          "select": {
+            "SI": 1
+          },
+          "header_bytes": 1,
+          "payload_offset_bytes": 1,
+          "fields": [
+            {
+              "name": "SI",
+              "bit_offset": 0,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 1
+            },
+            {
+              "name": "SN",
+              "bit_offset": 2,
+              "bit_width": 6,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 63
+            }
+          ]
+        },
+        {
+          "select": {
+            "SI": 2
+          },
+          "header_bytes": 3,
+          "payload_offset_bytes": 3,
+          "fields": [
+            {
+              "name": "SI",
+              "bit_offset": 0,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 2
+            },
+            {
+              "name": "SN",
+              "bit_offset": 2,
+              "bit_width": 6,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 63
+            },
+            {
+              "name": "SO",
+              "bit_offset": 8,
+              "bit_width": 16,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 65535
+            }
+          ]
+        },
+        {
+          "select": {
+            "SI": 3
+          },
+          "header_bytes": 3,
+          "payload_offset_bytes": 3,
+          "fields": [
+            {
+              "name": "SI",
+              "bit_offset": 0,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 3
+            },
+            {
+              "name": "SN",
+              "bit_offset": 2,
+              "bit_width": 6,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 63
+            },
+            {
+              "name": "SO",
+              "bit_offset": 8,
+              "bit_width": 16,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 65535
+            }
+          ]
+        }
+      ],
+      "minimum_payload_bytes_scope": "nominal seed policy; does not predict OCUDU parser acceptance"
+    },
+    {
+      "id": "um12",
+      "mode": "UM",
+      "pdu_kind": "data",
+      "sn_bits": 12,
+      "entrypoint": "rlc_um_read_data_pdu_header",
+      "source": "lib/rlc/rlc_um_pdu.h:58",
+      "spec_clause": "6.2.2.3",
+      "minimum_payload_bytes": 1,
+      "variants": [
+        {
+          "select": {
+            "SI": 0
+          },
+          "header_bytes": 1,
+          "payload_offset_bytes": 1,
+          "fields": [
+            {
+              "name": "SI",
+              "bit_offset": 0,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 0
+            },
+            {
+              "name": "R",
+              "bit_offset": 2,
+              "bit_width": 6,
+              "kind": "reserved",
+              "transmit_value": 0,
+              "receiver_rule": "ignore"
+            }
+          ]
+        },
+        {
+          "select": {
+            "SI": 1
+          },
+          "header_bytes": 2,
+          "payload_offset_bytes": 2,
+          "fields": [
+            {
+              "name": "SI",
+              "bit_offset": 0,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 1
+            },
+            {
+              "name": "R",
+              "bit_offset": 2,
+              "bit_width": 2,
+              "kind": "reserved",
+              "transmit_value": 0,
+              "receiver_rule": "ignore"
+            },
+            {
+              "name": "SN",
+              "bit_offset": 4,
+              "bit_width": 12,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 4095
+            }
+          ]
+        },
+        {
+          "select": {
+            "SI": 2
+          },
+          "header_bytes": 4,
+          "payload_offset_bytes": 4,
+          "fields": [
+            {
+              "name": "SI",
+              "bit_offset": 0,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 2
+            },
+            {
+              "name": "R",
+              "bit_offset": 2,
+              "bit_width": 2,
+              "kind": "reserved",
+              "transmit_value": 0,
+              "receiver_rule": "ignore"
+            },
+            {
+              "name": "SN",
+              "bit_offset": 4,
+              "bit_width": 12,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 4095
+            },
+            {
+              "name": "SO",
+              "bit_offset": 16,
+              "bit_width": 16,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 65535
+            }
+          ]
+        },
+        {
+          "select": {
+            "SI": 3
+          },
+          "header_bytes": 4,
+          "payload_offset_bytes": 4,
+          "fields": [
+            {
+              "name": "SI",
+              "bit_offset": 0,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 3
+            },
+            {
+              "name": "R",
+              "bit_offset": 2,
+              "bit_width": 2,
+              "kind": "reserved",
+              "transmit_value": 0,
+              "receiver_rule": "ignore"
+            },
+            {
+              "name": "SN",
+              "bit_offset": 4,
+              "bit_width": 12,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 4095
+            },
+            {
+              "name": "SO",
+              "bit_offset": 16,
+              "bit_width": 16,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 65535
+            }
+          ]
+        }
+      ],
+      "minimum_payload_bytes_scope": "nominal seed policy; does not predict OCUDU parser acceptance"
+    },
+    {
+      "id": "am_data12",
+      "mode": "AM",
+      "pdu_kind": "data",
+      "sn_bits": 12,
+      "entrypoint": "rlc_am_read_data_pdu_header",
+      "source": "lib/rlc/rlc_am_pdu.h:175",
+      "spec_clause": "6.2.2.4",
+      "minimum_payload_bytes": 1,
+      "variants": [
+        {
+          "select": {
+            "SI": 0
+          },
+          "header_bytes": 2,
+          "payload_offset_bytes": 2,
+          "fields": [
+            {
+              "name": "D/C",
+              "bit_offset": 0,
+              "bit_width": 1,
+              "kind": "enum",
+              "value": 1
+            },
+            {
+              "name": "P",
+              "bit_offset": 1,
+              "bit_width": 1,
+              "kind": "flag"
+            },
+            {
+              "name": "SI",
+              "bit_offset": 2,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 0
+            },
+            {
+              "name": "SN",
+              "bit_offset": 4,
+              "bit_width": 12,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 4095
+            }
+          ]
+        },
+        {
+          "select": {
+            "SI": 1
+          },
+          "header_bytes": 2,
+          "payload_offset_bytes": 2,
+          "fields": [
+            {
+              "name": "D/C",
+              "bit_offset": 0,
+              "bit_width": 1,
+              "kind": "enum",
+              "value": 1
+            },
+            {
+              "name": "P",
+              "bit_offset": 1,
+              "bit_width": 1,
+              "kind": "flag"
+            },
+            {
+              "name": "SI",
+              "bit_offset": 2,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 1
+            },
+            {
+              "name": "SN",
+              "bit_offset": 4,
+              "bit_width": 12,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 4095
+            }
+          ]
+        },
+        {
+          "select": {
+            "SI": 2
+          },
+          "header_bytes": 4,
+          "payload_offset_bytes": 4,
+          "fields": [
+            {
+              "name": "D/C",
+              "bit_offset": 0,
+              "bit_width": 1,
+              "kind": "enum",
+              "value": 1
+            },
+            {
+              "name": "P",
+              "bit_offset": 1,
+              "bit_width": 1,
+              "kind": "flag"
+            },
+            {
+              "name": "SI",
+              "bit_offset": 2,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 2
+            },
+            {
+              "name": "SN",
+              "bit_offset": 4,
+              "bit_width": 12,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 4095
+            },
+            {
+              "name": "SO",
+              "bit_offset": 16,
+              "bit_width": 16,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 65535
+            }
+          ]
+        },
+        {
+          "select": {
+            "SI": 3
+          },
+          "header_bytes": 4,
+          "payload_offset_bytes": 4,
+          "fields": [
+            {
+              "name": "D/C",
+              "bit_offset": 0,
+              "bit_width": 1,
+              "kind": "enum",
+              "value": 1
+            },
+            {
+              "name": "P",
+              "bit_offset": 1,
+              "bit_width": 1,
+              "kind": "flag"
+            },
+            {
+              "name": "SI",
+              "bit_offset": 2,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 3
+            },
+            {
+              "name": "SN",
+              "bit_offset": 4,
+              "bit_width": 12,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 4095
+            },
+            {
+              "name": "SO",
+              "bit_offset": 16,
+              "bit_width": 16,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 65535
+            }
+          ]
+        }
+      ],
+      "minimum_payload_bytes_scope": "nominal seed policy; does not predict OCUDU parser acceptance"
+    },
+    {
+      "id": "am_data18",
+      "mode": "AM",
+      "pdu_kind": "data",
+      "sn_bits": 18,
+      "entrypoint": "rlc_am_read_data_pdu_header",
+      "source": "lib/rlc/rlc_am_pdu.h:175",
+      "spec_clause": "6.2.2.4",
+      "minimum_payload_bytes": 1,
+      "variants": [
+        {
+          "select": {
+            "SI": 0
+          },
+          "header_bytes": 3,
+          "payload_offset_bytes": 3,
+          "fields": [
+            {
+              "name": "D/C",
+              "bit_offset": 0,
+              "bit_width": 1,
+              "kind": "enum",
+              "value": 1
+            },
+            {
+              "name": "P",
+              "bit_offset": 1,
+              "bit_width": 1,
+              "kind": "flag"
+            },
+            {
+              "name": "SI",
+              "bit_offset": 2,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 0
+            },
+            {
+              "name": "R",
+              "bit_offset": 4,
+              "bit_width": 2,
+              "kind": "reserved",
+              "transmit_value": 0,
+              "receiver_rule": "ignore"
+            },
+            {
+              "name": "SN",
+              "bit_offset": 6,
+              "bit_width": 18,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 262143
+            }
+          ]
+        },
+        {
+          "select": {
+            "SI": 1
+          },
+          "header_bytes": 3,
+          "payload_offset_bytes": 3,
+          "fields": [
+            {
+              "name": "D/C",
+              "bit_offset": 0,
+              "bit_width": 1,
+              "kind": "enum",
+              "value": 1
+            },
+            {
+              "name": "P",
+              "bit_offset": 1,
+              "bit_width": 1,
+              "kind": "flag"
+            },
+            {
+              "name": "SI",
+              "bit_offset": 2,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 1
+            },
+            {
+              "name": "R",
+              "bit_offset": 4,
+              "bit_width": 2,
+              "kind": "reserved",
+              "transmit_value": 0,
+              "receiver_rule": "ignore"
+            },
+            {
+              "name": "SN",
+              "bit_offset": 6,
+              "bit_width": 18,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 262143
+            }
+          ]
+        },
+        {
+          "select": {
+            "SI": 2
+          },
+          "header_bytes": 5,
+          "payload_offset_bytes": 5,
+          "fields": [
+            {
+              "name": "D/C",
+              "bit_offset": 0,
+              "bit_width": 1,
+              "kind": "enum",
+              "value": 1
+            },
+            {
+              "name": "P",
+              "bit_offset": 1,
+              "bit_width": 1,
+              "kind": "flag"
+            },
+            {
+              "name": "SI",
+              "bit_offset": 2,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 2
+            },
+            {
+              "name": "R",
+              "bit_offset": 4,
+              "bit_width": 2,
+              "kind": "reserved",
+              "transmit_value": 0,
+              "receiver_rule": "ignore"
+            },
+            {
+              "name": "SN",
+              "bit_offset": 6,
+              "bit_width": 18,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 262143
+            },
+            {
+              "name": "SO",
+              "bit_offset": 24,
+              "bit_width": 16,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 65535
+            }
+          ]
+        },
+        {
+          "select": {
+            "SI": 3
+          },
+          "header_bytes": 5,
+          "payload_offset_bytes": 5,
+          "fields": [
+            {
+              "name": "D/C",
+              "bit_offset": 0,
+              "bit_width": 1,
+              "kind": "enum",
+              "value": 1
+            },
+            {
+              "name": "P",
+              "bit_offset": 1,
+              "bit_width": 1,
+              "kind": "flag"
+            },
+            {
+              "name": "SI",
+              "bit_offset": 2,
+              "bit_width": 2,
+              "kind": "enum",
+              "value": 3
+            },
+            {
+              "name": "R",
+              "bit_offset": 4,
+              "bit_width": 2,
+              "kind": "reserved",
+              "transmit_value": 0,
+              "receiver_rule": "ignore"
+            },
+            {
+              "name": "SN",
+              "bit_offset": 6,
+              "bit_width": 18,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 262143
+            },
+            {
+              "name": "SO",
+              "bit_offset": 24,
+              "bit_width": 16,
+              "kind": "uint",
+              "minimum": 0,
+              "maximum": 65535
+            }
+          ]
+        }
+      ],
+      "minimum_payload_bytes_scope": "nominal seed policy; does not predict OCUDU parser acceptance"
+    },
+    {
+      "id": "am_status12",
+      "mode": "AM",
+      "pdu_kind": "status",
+      "sn_bits": 12,
+      "entrypoint": "rlc_am_status_pdu::unpack",
+      "source": "lib/rlc/rlc_am_pdu.cpp:398",
+      "spec_clause": "6.2.2.5",
+      "header_bytes": 3,
+      "fields": [
+        {
+          "name": "D/C",
+          "bit_offset": 0,
+          "bit_width": 1,
+          "kind": "enum",
+          "value": 0
+        },
+        {
+          "name": "CPT",
+          "bit_offset": 1,
+          "bit_width": 3,
+          "kind": "enum",
+          "value": 0
+        },
+        {
+          "name": "ACK_SN",
+          "bit_offset": 4,
+          "bit_width": 12,
+          "kind": "uint",
+          "minimum": 0,
+          "maximum": 4095
+        },
+        {
+          "name": "E1",
+          "bit_offset": 16,
+          "bit_width": 1,
+          "kind": "flag"
+        },
+        {
+          "name": "R",
+          "bit_offset": 17,
+          "bit_width": 7,
+          "kind": "reserved",
+          "transmit_value": 0,
+          "receiver_rule": "ignore"
+        }
+      ],
+      "nacks": {
+        "first_offset_bytes": 3,
+        "first_present_when": {
+          "E1": 1
+        },
+        "next_present_when": {
+          "E1": 1
+        },
+        "offset_origin": "current_nack_start",
+        "variants": [
+          {
+            "select": {
+              "E2": 0,
+              "E3": 0
+            },
+            "bytes": 2,
+            "fields": [
+              {
+                "name": "NACK_SN",
+                "bit_offset": 0,
+                "bit_width": 12,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 4095
+              },
+              {
+                "name": "E1",
+                "bit_offset": 12,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E2",
+                "bit_offset": 13,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E3",
+                "bit_offset": 14,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "R",
+                "bit_offset": 15,
+                "bit_width": 1,
+                "kind": "reserved",
+                "transmit_value": 0,
+                "receiver_rule": "ignore"
+              }
+            ]
+          },
+          {
+            "select": {
+              "E2": 0,
+              "E3": 1
+            },
+            "bytes": 3,
+            "fields": [
+              {
+                "name": "NACK_SN",
+                "bit_offset": 0,
+                "bit_width": 12,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 4095
+              },
+              {
+                "name": "E1",
+                "bit_offset": 12,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E2",
+                "bit_offset": 13,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E3",
+                "bit_offset": 14,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "R",
+                "bit_offset": 15,
+                "bit_width": 1,
+                "kind": "reserved",
+                "transmit_value": 0,
+                "receiver_rule": "ignore"
+              },
+              {
+                "name": "NACK_range",
+                "bit_offset": 16,
+                "bit_width": 8,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 255
+              }
+            ]
+          },
+          {
+            "select": {
+              "E2": 1,
+              "E3": 0
+            },
+            "bytes": 6,
+            "fields": [
+              {
+                "name": "NACK_SN",
+                "bit_offset": 0,
+                "bit_width": 12,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 4095
+              },
+              {
+                "name": "E1",
+                "bit_offset": 12,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E2",
+                "bit_offset": 13,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E3",
+                "bit_offset": 14,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "R",
+                "bit_offset": 15,
+                "bit_width": 1,
+                "kind": "reserved",
+                "transmit_value": 0,
+                "receiver_rule": "ignore"
+              },
+              {
+                "name": "SOstart",
+                "bit_offset": 16,
+                "bit_width": 16,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "name": "SOend",
+                "bit_offset": 32,
+                "bit_width": 16,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            ]
+          },
+          {
+            "select": {
+              "E2": 1,
+              "E3": 1
+            },
+            "bytes": 7,
+            "fields": [
+              {
+                "name": "NACK_SN",
+                "bit_offset": 0,
+                "bit_width": 12,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 4095
+              },
+              {
+                "name": "E1",
+                "bit_offset": 12,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E2",
+                "bit_offset": 13,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E3",
+                "bit_offset": 14,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "R",
+                "bit_offset": 15,
+                "bit_width": 1,
+                "kind": "reserved",
+                "transmit_value": 0,
+                "receiver_rule": "ignore"
+              },
+              {
+                "name": "SOstart",
+                "bit_offset": 16,
+                "bit_width": 16,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "name": "SOend",
+                "bit_offset": 32,
+                "bit_width": 16,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "name": "NACK_range",
+                "bit_offset": 48,
+                "bit_width": 8,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 255
+              }
+            ]
+          }
+        ]
+      },
+      "trailing_data_field": false
+    },
+    {
+      "id": "am_status18",
+      "mode": "AM",
+      "pdu_kind": "status",
+      "sn_bits": 18,
+      "entrypoint": "rlc_am_status_pdu::unpack",
+      "source": "lib/rlc/rlc_am_pdu.cpp:398",
+      "spec_clause": "6.2.2.5",
+      "header_bytes": 3,
+      "fields": [
+        {
+          "name": "D/C",
+          "bit_offset": 0,
+          "bit_width": 1,
+          "kind": "enum",
+          "value": 0
+        },
+        {
+          "name": "CPT",
+          "bit_offset": 1,
+          "bit_width": 3,
+          "kind": "enum",
+          "value": 0
+        },
+        {
+          "name": "ACK_SN",
+          "bit_offset": 4,
+          "bit_width": 18,
+          "kind": "uint",
+          "minimum": 0,
+          "maximum": 262143
+        },
+        {
+          "name": "E1",
+          "bit_offset": 22,
+          "bit_width": 1,
+          "kind": "flag"
+        },
+        {
+          "name": "R",
+          "bit_offset": 23,
+          "bit_width": 1,
+          "kind": "reserved",
+          "transmit_value": 0,
+          "receiver_rule": "ignore"
+        }
+      ],
+      "nacks": {
+        "first_offset_bytes": 3,
+        "first_present_when": {
+          "E1": 1
+        },
+        "next_present_when": {
+          "E1": 1
+        },
+        "offset_origin": "current_nack_start",
+        "variants": [
+          {
+            "select": {
+              "E2": 0,
+              "E3": 0
+            },
+            "bytes": 3,
+            "fields": [
+              {
+                "name": "NACK_SN",
+                "bit_offset": 0,
+                "bit_width": 18,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 262143
+              },
+              {
+                "name": "E1",
+                "bit_offset": 18,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E2",
+                "bit_offset": 19,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E3",
+                "bit_offset": 20,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "R",
+                "bit_offset": 21,
+                "bit_width": 3,
+                "kind": "reserved",
+                "transmit_value": 0,
+                "receiver_rule": "ignore"
+              }
+            ]
+          },
+          {
+            "select": {
+              "E2": 0,
+              "E3": 1
+            },
+            "bytes": 4,
+            "fields": [
+              {
+                "name": "NACK_SN",
+                "bit_offset": 0,
+                "bit_width": 18,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 262143
+              },
+              {
+                "name": "E1",
+                "bit_offset": 18,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E2",
+                "bit_offset": 19,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E3",
+                "bit_offset": 20,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "R",
+                "bit_offset": 21,
+                "bit_width": 3,
+                "kind": "reserved",
+                "transmit_value": 0,
+                "receiver_rule": "ignore"
+              },
+              {
+                "name": "NACK_range",
+                "bit_offset": 24,
+                "bit_width": 8,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 255
+              }
+            ]
+          },
+          {
+            "select": {
+              "E2": 1,
+              "E3": 0
+            },
+            "bytes": 7,
+            "fields": [
+              {
+                "name": "NACK_SN",
+                "bit_offset": 0,
+                "bit_width": 18,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 262143
+              },
+              {
+                "name": "E1",
+                "bit_offset": 18,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E2",
+                "bit_offset": 19,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E3",
+                "bit_offset": 20,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "R",
+                "bit_offset": 21,
+                "bit_width": 3,
+                "kind": "reserved",
+                "transmit_value": 0,
+                "receiver_rule": "ignore"
+              },
+              {
+                "name": "SOstart",
+                "bit_offset": 24,
+                "bit_width": 16,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "name": "SOend",
+                "bit_offset": 40,
+                "bit_width": 16,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            ]
+          },
+          {
+            "select": {
+              "E2": 1,
+              "E3": 1
+            },
+            "bytes": 8,
+            "fields": [
+              {
+                "name": "NACK_SN",
+                "bit_offset": 0,
+                "bit_width": 18,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 262143
+              },
+              {
+                "name": "E1",
+                "bit_offset": 18,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E2",
+                "bit_offset": 19,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "E3",
+                "bit_offset": 20,
+                "bit_width": 1,
+                "kind": "flag"
+              },
+              {
+                "name": "R",
+                "bit_offset": 21,
+                "bit_width": 3,
+                "kind": "reserved",
+                "transmit_value": 0,
+                "receiver_rule": "ignore"
+              },
+              {
+                "name": "SOstart",
+                "bit_offset": 24,
+                "bit_width": 16,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "name": "SOend",
+                "bit_offset": 40,
+                "bit_width": 16,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "name": "NACK_range",
+                "bit_offset": 56,
+                "bit_width": 8,
+                "kind": "uint",
+                "minimum": 0,
+                "maximum": 255
+              }
+            ]
+          }
+        ]
+      },
+      "trailing_data_field": false
+    }
+  ],
+  "semantic_notes": [
+    "UM SI=0 has neither SN nor SO; its header is one octet for both configured SN lengths.",
+    "AM data always has SN, and SO exists exactly for SI=2 or SI=3.",
+    "R is transmitted as zero and ignored by a conforming receiver (TS 38.322 section 6.2.3.8). Pinned OCUDU checks some R bits; parser acceptance is not the same as standard validity.",
+    "Both AM SN lengths 12 and 18 are standardized. Neither is classified as non-standard.",
+    "STATUS has no data field. E1 controls a NACK chain; E2 adds two SO fields, E3 adds one NACK range octet after the SO fields.",
+    "SOend=65535 is a sentinel meaning the missing portion continues through the last byte of the SDU. With E3, the NACK range counts SDUs including NACK_SN, with sequence-number wrap modulo 2**sn_bits.",
+    "NACK_range wire width permits zero; the schema does not declare that value semantically valid. Use 1..255 for nominal range seeds, and zero as a negative/boundary probe.",
+    "Field representability, parser return status, and full protocol validity are separate. This catalog describes the wire layout; it is not a full semantic validator.",
+    "A standalone state-free parser cannot establish UE reachability, retransmission/window validity, or a memory-corruption vulnerability."
+  ],
+  "mutation_boundaries": {
+    "SN": {
+      "6": [
+        0,
+        1,
+        62,
+        63
+      ],
+      "12": [
+        0,
+        1,
+        4094,
+        4095
+      ],
+      "18": [
+        0,
+        1,
+        262142,
+        262143
+      ]
+    },
+    "SO": [
+      0,
+      1,
+      65534,
+      65535
+    ],
+    "NACK_range": [
+      0,
+      1,
+      2,
+      254,
+      255
+    ],
+    "truncation": "zero bytes; before/inside/after every selected header and extension boundary",
+    "overflow": "max+1 is not representable; use explicit raw-wire or truncation probes, never silently mask and label it as encoded overflow"
+  }
+}
