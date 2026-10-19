@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Batch runner for OCUDU_Fuzz libFuzzer harnesses (owner: R1).
+
+Runs every selected harness for a fixed time budget, restarts it after each finding so one crash does
+not end the campaign, and writes the run records defined in docs/contracts/harness-runner.md.
+
+Examples
+  python3 runner/run.py --targets all --time 600
+  python3 runner/run.py --targets rlc_um_data_sn6_fuzzer rlc_am_status_sn18_fuzzer --time 60 --parallel 2
+  python3 runner/run.py --targets all --time 30 --seed-dir /tmp/seeds   # seeds: <dir>/<target>/
+
+Output (default out/runs/<run_id>/, never committed)
+  run.json            run metadata (build_info, arguments, host)
+  results.jsonl       one record per harness segment (contract "run record")
+  summary.json        per-target aggregate: execs, exec/s, coverage, unique findings
+  <target>/corpus/    working corpus      <target>/artifacts/  crash-*/leak-*/timeout-*/oom-*
+  <target>/logs/      raw libFuzzer + sanitizer output per segment
+
+Exit status: 0 = no new finding, 1 = at least one finding not in oracle/known_signatures.json,
+             2 = infrastructure error (missing binary, contract violation, ...).
+"""
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import platform
+import shutil
+import struct
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "oracle"))
+import triage  # noqa: E402
+
+RECORD_SCHEMA = "ocudu-fuzz/run-record/v1"
+FINDING_CLASSES = {"sanitizer", "abort", "leak", "timeout", "oom", "deadly_signal", "target_exited", "libfuzzer"}
+EXIT_INFRA = 2
+MAX_STARTUP_CRASHES = 5     # same finding before libFuzzer INITED, N times in a row -> stop (no progress)
+
+
+def die(msg):
+    """Infrastructure / usage error: exit 2 so it is never mistaken for 'new finding' (exit 1)."""
+    sys.stderr.write("ERROR: %s\n" % msg)
+    sys.exit(EXIT_INFRA)
+
+
+def load_manifest(build_dir):
+    manifest = build_dir / "harnesses" / "manifest.tsv"
+    if not manifest.exists():
+        die("%s not found. Run ./scripts/build.sh first." % manifest)
+    rows = {}
+    for line in manifest.read_text().splitlines()[1:]:
+        if line.strip():
+            name, layer, path = line.split("\t")
+            rows[name] = {"name": name, "layer": layer, "path": path}
+    return rows
+
+
+def load_build_info(build_dir):
+    info = {}
+    path = build_dir / "harnesses" / "build_info.txt"
+    if path.exists():
+        for line in path.read_text().splitlines():
+            if "=" in line:
+                k, v = line.split("=", 1)
+                info[k] = v
+    return info
+
+
+def seed_dirs(target, args):
+    """Seed lookup order: --seed-dir/<target>, corpus/<layer>/<target>, corpus/<layer>."""
+    if getattr(args, "seed_map", None) is not None:
+        # Experiment snapshots are authoritative, including intentionally empty corpora.
+        mapping = json.loads(Path(args.seed_map).read_text())
+        if not isinstance(mapping, dict):
+            raise ValueError("seed map must be a JSON object")
+        if target["name"] not in mapping:
+            raise ValueError("seed map has no entry for %s" % target["name"])
+        source = Path(mapping[target["name"]])
+        if not source.is_dir():
+            raise ValueError("seed directory does not exist: %s" % source)
+        return source
+    candidates = []
+    if args.seed_dir:
+        candidates.append(Path(args.seed_dir) / target["name"])
+    layer = target["layer"].split(":")[-1]
+    candidates += [ROOT / "corpus" / layer / target["name"], ROOT / "corpus" / layer]
+    for c in candidates:
+        if c.is_dir() and any(p.is_file() for p in c.iterdir()):
+            return c
+    return None
+
+
+def corpus_manifest(directory):
+    """Fingerprint initial files by name and bytes, independent of their directory."""
+    files = [{"name": p.name, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+             for p in sorted(Path(directory).iterdir()) if p.is_file()]
+    encoded = json.dumps(files, sort_keys=True, separators=(",", ":")).encode()
+    return {"sha256": hashlib.sha256(encoded).hexdigest(), "files": files}
+
+
+def sha1_file(path):
+    with open(path, "rb") as f:
+        return hashlib.sha1(f.read()).hexdigest()
+
+
+def drop_from_corpus(corpus, artifact_sha1):
+    """libFuzzer names corpus files by sha1; remove a crashing entry so the next segment can start."""
+    victim = corpus / artifact_sha1
+    if victim.exists():
+        victim.unlink()
+        return True
+    for p in corpus.iterdir():
+        if p.is_file() and sha1_file(p) == artifact_sha1:
+            p.unlink()
+            return True
+    return False
+
+
+def read_valid(path):
+    """Harness-reported parser acceptance (contract H10): two little-endian uint64 {inputs, accepted}.
+    None when the harness does not call ocudu_fuzz::count_input()."""
+    try:
+        raw = Path(path).read_bytes()
+    except OSError:
+        return None
+    if len(raw) != 16:
+        return None
+    inputs, accepted = struct.unpack("<QQ", raw)
+    if inputs == 0:
+        return None
+    return {"inputs": inputs, "accepted": accepted, "ratio": round(accepted / inputs, 4)}
+
+
+def run_target(target, args, run_dir, run_meta, env):
+    name = target["name"]
+    tdir = run_dir / name
+    corpus, artifacts, logs = tdir / "corpus", tdir / "artifacts", tdir / "logs"
+    for d in (corpus, artifacts, logs):
+        d.mkdir(parents=True, exist_ok=True)
+    seeds = seed_dirs(target, args)
+    if seeds:
+        for p in seeds.iterdir():
+            if p.is_file():
+                shutil.copy(p, corpus / p.name)
+    initial_sha256 = corpus_manifest(corpus)["sha256"]
+
+    t_start = time.monotonic()
+    records, deadline, segment = [], t_start + args.time, 0
+    startup_crashes, last_hash, cases_done = 0, None, 0
+    while True:
+        remaining = int(deadline - time.monotonic())
+        if remaining < 1:
+            break
+        budget = []
+        if args.runs:
+            cases_left = args.runs - cases_done
+            if cases_left < 1:
+                break
+            budget = ["-runs=%d" % cases_left]
+        log_path = logs / ("segment-%03d.log" % segment)
+        stats_path = logs / ("segment-%03d.valid.bin" % segment)
+        cmd = [target["path"], str(corpus),
+               "-max_total_time=%d" % remaining] + budget + [
+               "-timeout=%d" % args.timeout,
+               "-rss_limit_mb=%d" % args.rss_limit_mb,
+               "-max_len=%d" % args.max_len,
+               "-error_exitcode=%d" % triage.EXIT_LIBFUZZER,
+               "-timeout_exitcode=%d" % triage.EXIT_TIMEOUT,
+               "-artifact_prefix=%s/" % artifacts,
+               "-print_final_stats=1",
+               "-seed=%d" % (args.seed + segment)] + args.libfuzzer_arg
+        started = dt.datetime.now(dt.timezone.utc)
+        t0 = time.monotonic()
+        seg_env = dict(env, OCUDU_FUZZ_STATS_FILE=str(stats_path))
+        with open(log_path, "wb") as log_file:
+            try:
+                p = subprocess.run(cmd, env=seg_env, stdout=log_file, stderr=subprocess.STDOUT,
+                                   timeout=remaining + args.grace)
+                code = p.returncode
+            except subprocess.TimeoutExpired:
+                code = triage.EXIT_WALL_TIMEOUT
+            except OSError as exc:
+                log_file.write(("runner launch failed: %s\n" % exc).encode())
+                code = EXIT_INFRA
+        duration = time.monotonic() - t0
+        log = log_path.read_text(errors="replace")
+        result = triage.triage(code, log)
+        if result["class"] == "wall_timeout":
+            result["warnings"].append("incomplete_run: process exceeded wall-clock limit or was killed")
+        valid = read_valid(stats_path)
+        seg_cases = max(result["stats"].get("execs", 0), valid["inputs"] if valid else 0)
+        cases_done += seg_cases
+
+        record = {"schema": RECORD_SCHEMA, "run_id": run_meta["run_id"], "target": name,
+                  "layer": target["layer"], "segment": segment, "mode": args.mode,
+                  "ocudu_commit": run_meta["build_info"].get("ocudu_commit"),
+                  "harness_commit": run_meta["build_info"].get("ocudu_fuzz_commit"),
+                  "build_type": run_meta["build_info"].get("build_type"),
+                  "assert_level": run_meta["build_info"].get("assert_level"),
+                  "seed": args.seed + segment, "seed_corpus": str(seeds) if seeds else None,
+                  "seed_corpus_sha256": initial_sha256,
+                  "started_at": started.isoformat(timespec="seconds"), "duration_s": round(duration, 2),
+                  "elapsed_s": round(time.monotonic() - t_start, 2), "cases_total": cases_done,
+                  "log": str(log_path.relative_to(run_dir))}
+        record.update(result)
+        record["valid"] = valid
+        if record["artifact"]:
+            art = Path(record["artifact"])
+            if art.exists():
+                record["artifact_sha1"] = sha1_file(art)
+                record["artifact"] = str(art.relative_to(run_dir)) if art.is_relative_to(run_dir) else str(art)
+                drop_from_corpus(corpus, record["artifact_sha1"])
+        records.append(record)
+        segment += 1
+
+        if record["class"] in ("ok", "infra_error", "wall_timeout"):
+            break
+        # Stop if the harness crashes while loading the corpus (before "INITED") on the same stack again and
+        # again: removing the artifact from the corpus did not help, so restarting makes no progress.
+        # Shallow bugs found again right after INITED are fine: they only cost a restart.
+        if "INITED" not in log and record["stack_hash"] == last_hash:
+            startup_crashes += 1
+            if startup_crashes >= MAX_STARTUP_CRASHES:
+                record["warnings"].append("stopped: same finding %d times in a row at startup" % startup_crashes)
+                break
+        else:
+            startup_crashes = 0
+        last_hash = record["stack_hash"]
+    return records
+
+
+def summarize(name, records):
+    findings = {}
+    for r in records:
+        if r["class"] in FINDING_CLASSES:
+            key = r["stack_hash"] or r["kind"]
+            f = findings.setdefault(key, {"stack_hash": r["stack_hash"], "class": r["class"], "kind": r["kind"],
+                                          "known": r["known"], "frames": r["frames"], "count": 0,
+                                          "first_artifact": r.get("artifact")})
+            f["count"] += 1
+    execs = sum(r["stats"].get("execs", 0) for r in records)
+    secs = sum(r["duration_s"] for r in records)
+    last = next((r["stats"] for r in reversed(records) if r["stats"].get("cov") is not None), {})
+    vin = sum(r["valid"]["inputs"] for r in records if r.get("valid"))
+    vacc = sum(r["valid"]["accepted"] for r in records if r.get("valid"))
+    first = next((r for r in records if r["class"] in FINDING_CLASSES), None)
+    first_new = next((r for r in records if r["class"] in FINDING_CLASSES and not r["known"]), None)
+    return {"target": name, "segments": len(records), "duration_s": round(secs, 1), "execs": execs,
+            "exec_per_sec": int(execs / secs) if secs else 0, "cov": last.get("cov"), "ft": last.get("ft"),
+            "corpus": last.get("corpus"), "infra_errors": sum(r["class"] == "infra_error" for r in records),
+            "cases": records[-1]["cases_total"] if records else 0,
+            "valid_ratio": round(vacc / vin, 4) if vin else None, "valid_inputs": vin,
+            "first_finding_s": first["elapsed_s"] if first else None,
+            "first_new_finding_s": first_new["elapsed_s"] if first_new else None,
+            "warnings": sorted({w for r in records for w in r["warnings"]}),
+            "findings": sorted(findings.values(), key=lambda f: -f["count"])}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--build-dir", default=str(ROOT / "build" / "fuzz"))
+    ap.add_argument("--targets", nargs="+", default=["all"], help="harness names, or 'all' (*_fuzzer only)")
+    ap.add_argument("--time", type=int, default=None,
+                    help="seconds per target (default 600; with --runs the default is no time limit)")
+    ap.add_argument("--runs", type=int, default=0,
+                    help="case budget per target = libFuzzer executions incl. seeds, kept across restarts (R4 '케이스 수')")
+    ap.add_argument("--parallel", type=int, default=0, help="targets run at once (default: nproc/2)")
+    ap.add_argument("--out", default=str(ROOT / "out" / "runs"))
+    ap.add_argument("--run-id", default=None)
+    ap.add_argument("--seed-dir", default=None, help="seed root; seeds for X are read from <dir>/X/")
+    ap.add_argument("--seed-map", help="JSON mapping binary names to exact seed directories; no fallback")
+    ap.add_argument("--seed", type=int, default=1, help="libFuzzer -seed of segment 0 (reproducibility)")
+    ap.add_argument("--timeout", type=int, default=5, help="per-input timeout in seconds (default 5)")
+    ap.add_argument("--rss-limit-mb", type=int, default=2048)
+    ap.add_argument("--max-len", type=int, default=4096)
+    ap.add_argument("--grace", type=int, default=30, help="extra wall-clock seconds before the runner kills")
+    ap.add_argument("--mode", default="coverage",
+                    help="arm label stored in records: baseline (libFuzzer default mutation), field-aware, coverage, ...")
+    ap.add_argument("--libfuzzer-arg", action="append", default=[], help="extra libFuzzer flag, repeatable")
+    args = ap.parse_args()
+    if args.time is None:
+        args.time = 7 * 24 * 3600 if args.runs else 600
+
+    build_dir = Path(args.build_dir).resolve()
+    manifest = load_manifest(build_dir)
+    if args.targets == ["all"]:
+        names = [n for n in manifest if n.endswith("_fuzzer")]
+    else:
+        missing = [n for n in args.targets if n not in manifest]
+        if missing:
+            die("unknown target(s): %s. Known: %s" % (" ".join(missing), " ".join(manifest)))
+        names = args.targets
+    if not names:
+        die("no *_fuzzer harness in manifest (layers not added yet?)")
+    if args.seed_map:
+        if args.seed_dir:
+            die("use either --seed-map or --seed-dir")
+        try:
+            for name in names:
+                seed_dirs(manifest[name], args)
+        except (OSError, ValueError, TypeError) as exc:
+            die("invalid seed map: %s" % exc)
+
+    run_id = args.run_id or dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    run_dir = Path(args.out).resolve() / run_id
+    run_dir.mkdir(parents=True, exist_ok=False)
+    env = dict(os.environ, **triage.load_sanitizer_env())
+    run_meta = {"run_id": run_id, "started_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                "build_info": load_build_info(build_dir), "targets": names, "args": vars(args),
+                "host": {"node": platform.node(), "cpus": os.cpu_count()},
+                "sanitizer_env": triage.load_sanitizer_env()}
+    (run_dir / "run.json").write_text(json.dumps(run_meta, indent=2, ensure_ascii=False))
+
+    parallel = args.parallel or max(1, min(len(names), (os.cpu_count() or 2) // 2))
+    print("run %s: %d target(s) x %ds, parallel=%d -> %s" % (run_id, len(names), args.time, parallel, run_dir))
+    with ThreadPoolExecutor(max_workers=parallel) as pool:
+        results = dict(zip(names, pool.map(lambda n: run_target(manifest[n], args, run_dir, run_meta, env), names)))
+
+    summaries = []
+    with open(run_dir / "results.jsonl", "w") as f:
+        for name in names:
+            for r in results[name]:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+            summaries.append(summarize(name, results[name]))
+    (run_dir / "summary.json").write_text(json.dumps(summaries, indent=2, ensure_ascii=False))
+
+    new_findings = infra = False
+    for s in summaries:
+        flag = ""
+        if (not s["segments"] or s["infra_errors"]
+                or any(w.startswith(("contract_violation", "incomplete_run", "stopped:"))
+                       for w in s["warnings"])):
+            infra, flag = True, "  !! infra/contract"
+        valid = "-" if s["valid_ratio"] is None else "%.3f" % s["valid_ratio"]
+        print("%-28s execs=%-10d exec/s=%-7d cov=%-5s valid=%-6s findings=%d%s" %
+              (s["target"], s["execs"], s["exec_per_sec"], s["cov"], valid, len(s["findings"]), flag))
+        for fnd in s["findings"]:
+            tag = "known:" + fnd["known"] if fnd["known"] else "NEW candidate"
+            new_findings |= not fnd["known"]
+            print("    [%s] %s %s x%d  %s" % (tag, fnd["class"], fnd["kind"], fnd["count"],
+                                            fnd["frames"][0] if fnd["frames"] else ""))
+    print("records: %s" % (run_dir / "results.jsonl"))
+    sys.exit(EXIT_INFRA if infra else (1 if new_findings else 0))
+
+
+if __name__ == "__main__":
+    main()
