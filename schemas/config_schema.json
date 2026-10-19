@@ -174,7 +174,7 @@
           "si_codes": {"00": "unsegmented (full SDU)", "01": "first_segment", "10": "last_segment", "11": "middle_segment"},
           "si_codes_source": "R3 handoff(2026-10-10). TS 38.322 원문 대조는 R4 정독 시 확인. UM full SDU에서는 같은 비트 위치가 SN이 아니라 reserved이므로 SI 전이 시 필드 의미가 바뀜",
           "priority": 3,
-          "reason": "SI와 SO(segment offset)의 결합 — 구조 유지형 변형(연산자 7, #7 코멘트) 대상. 비트 코드값은 TS 38.322 원문 대조 후 R3 레이아웃 스키마에 기록",
+          "reason": "SI와 SO(segment offset)의 결합 — 구조 유지형 변형(RLC 확장 연산자 후보, #34 Q1) 대상. 비트 코드값은 TS 38.322 원문 대조 후 R3 레이아웃 스키마에 기록",
           "note": "'reassembling'은 엔티티 상태라 M5 대상(파서 레벨 필드 아님)"
         },
         {
