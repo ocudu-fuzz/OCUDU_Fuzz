@@ -55,7 +55,7 @@
   "bit_offset": 4,
   "bit_width": 12,
   "kind": "uint",
-  "priority": 100
+  "priority": 3
 }
 ```
 
