@@ -11,14 +11,17 @@ static constexpr auto sn_size = ocudu::rlc_am_sn_size::size18bits;
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
-  auto pdu = r3_fuzz::make_pdu(data, size);
+  auto pdu = ocudu_fuzz::make_byte_buffer(data, size);
   if (!pdu) {
+    ocudu_fuzz::count_input(false);
     return 0;
   }
   // A new container per input prevents ACK/NACK state leaking across runs.
   ocudu::rlc_am_status_pdu status(sn_size);
-  if (status.unpack(pdu.value())) {
-    r3_fuzz::observe((uint64_t(status.ack_sn) << 32U) | status.get_nacks().size());
+  const bool accepted = status.unpack(pdu.value());
+  ocudu_fuzz::count_input(accepted);
+  if (accepted) {
+    ocudu_fuzz::observe((uint64_t(status.ack_sn) << 32U) | status.get_nacks().size());
   }
   return 0;
 }

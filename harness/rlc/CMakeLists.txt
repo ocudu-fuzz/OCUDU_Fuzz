@@ -1,5 +1,5 @@
-# R3-owned integration fragment. R1 registers this directory AFTER the pinned
-# OCUDU support/logging targets. This file does not modify the upstream tree.
+# R3-owned integration fragment, registered by harness/common after OCUDU.
+# Shared helpers select fuzz or coverage flags; the upstream tree stays unchanged.
 cmake_minimum_required(VERSION 3.16)
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
@@ -10,42 +10,27 @@ set(R3_OCUDU_SOURCE_DIR "" CACHE PATH "OCUDU source checkout pinned to ef6f83ce1
 if(NOT EXISTS "${R3_OCUDU_SOURCE_DIR}/lib/rlc/rlc_am_pdu.cpp")
   message(FATAL_ERROR "Set R3_OCUDU_SOURCE_DIR to the pinned OCUDU source directory")
 endif()
-foreach(required_target ocudu_support ocudulog)
+foreach(required_target ocudu_fuzz_common ocudu_support ocudulog)
   if(NOT TARGET ${required_target})
     message(FATAL_ERROR
-      "R1 integration required: add this directory after OCUDU target ${required_target}")
+      "R1 integration required: register this directory through harness/common after ${required_target}")
   endif()
 endforeach()
-if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  message(FATAL_ERROR "These local libFuzzer targets require a Clang compiler with libFuzzer")
+if(NOT COMMAND ocudu_fuzz_add_harness)
+  message(FATAL_ERROR "R1 integration required: ocudu_fuzz_add_harness must be available")
 endif()
 
 # Instrument the actual out-of-line STATUS parser, not just the wrapper.
 # Do not link ocudu_rlc as well: that library also defines these parser symbols.
 add_library(r3_rlc_status_parser STATIC
   "${R3_OCUDU_SOURCE_DIR}/lib/rlc/rlc_am_pdu.cpp")
-target_include_directories(r3_rlc_status_parser PUBLIC
-  "${R3_OCUDU_SOURCE_DIR}" "${R3_OCUDU_SOURCE_DIR}/include"
-  "${R3_OCUDU_SOURCE_DIR}/external" "${R3_OCUDU_SOURCE_DIR}/external/fmt/include")
-target_link_libraries(r3_rlc_status_parser PUBLIC ocudu_support ocudulog)
-target_compile_features(r3_rlc_status_parser PUBLIC cxx_std_17)
-target_compile_options(r3_rlc_status_parser PRIVATE
-  -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=undefined
-  -fno-omit-frame-pointer)
+target_link_libraries(r3_rlc_status_parser PUBLIC ocudu_fuzz_common)
+target_compile_options(r3_rlc_status_parser PRIVATE ${OCUDU_FUZZ_COMPILE_FLAGS})
 
 function(r3_add_rlc_fuzzer target source sn_bits)
-  add_executable(${target} ${source})
-  target_compile_definitions(${target} PRIVATE R3_RLC_SN_BITS=${sn_bits})
-  target_compile_features(${target} PRIVATE cxx_std_17)
-  target_include_directories(${target} PRIVATE
-    "${R3_OCUDU_SOURCE_DIR}" "${R3_OCUDU_SOURCE_DIR}/include"
-    "${R3_OCUDU_SOURCE_DIR}/external" "${R3_OCUDU_SOURCE_DIR}/external/fmt/include")
-  target_compile_options(${target} PRIVATE
-    -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=undefined
-    -fno-omit-frame-pointer)
-  target_link_options(${target} PRIVATE
-    -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined)
-  target_link_libraries(${target} PRIVATE ocudu_support ocudulog)
+  ocudu_fuzz_add_harness(${target}
+    SOURCES ${source}
+    DEFINITIONS R3_RLC_SN_BITS=${sn_bits})
 endfunction()
 
 r3_add_rlc_fuzzer(rlc_um_data_sn6_fuzzer rlc_um_data_fuzzer.cpp 6)

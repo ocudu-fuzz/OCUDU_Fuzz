@@ -23,6 +23,7 @@ def main():
         (upstream / "lib/rlc/rlc_am_pdu.cpp", 12),
     ]
     command = [args.compiler, "-std=c++17", "-fsyntax-only", "-Wall", "-Wextra", "-Werror"]
+    command.extend(["-I", str(harness.parent / "common/include")])
     # Treat third-party headers as system headers so their existing unused
     # parameter / missing-initializer warnings do not mask harness diagnostics.
     for relative in ("", "include", "external", "external/fmt/include"):
