@@ -71,163 +71,87 @@
       ]
     },
     "RLC": {
-      "owner": "R3",
-      "ownership_decision": "D10 (2026-10-13): RLC entry=R3; config 완성=R4",
-      "source_revision": "ef6f83ce1c",
       "field_catalog": "schemas/rlc_pdu_schema.json",
       "field_catalog_format_version": 1,
-      "input_format": "raw_rlc_pdu",
-      "config_axes": {
-        "mode": {
-          "type": "enum",
-          "values": [
-            "UM",
-            "AM"
-          ],
-          "source": "out_of_band"
+      "source_revision": "ef6f83ce1c",
+      "profile_bindings": {
+        "um6": {
+          "target": "rlc_um_data_sn6_fuzzer",
+          "entrypoint": "rlc_um_read_data_pdu_header",
+          "source": "lib/rlc/rlc_um_pdu.h:58"
         },
-        "pdu_kind": {
-          "type": "enum",
-          "values": [
-            "data",
-            "status"
-          ],
-          "source": "out_of_band"
+        "um12": {
+          "target": "rlc_um_data_sn12_fuzzer",
+          "entrypoint": "rlc_um_read_data_pdu_header",
+          "source": "lib/rlc/rlc_um_pdu.h:58"
         },
-        "sn_bits": {
-          "type": "enum",
-          "values_by_mode": {
-            "UM": [
-              6,
-              12
-            ],
-            "AM": [
-              12,
-              18
-            ]
-          },
-          "source": "out_of_band",
-          "standard_reference": "TS 38.322 V18.2.0 §§6.2.2.3-6.2.2.5; UM 6/12 및 AM 12/18은 모두 표준 옵션임"
+        "am_data12": {
+          "target": "rlc_am_data_sn12_fuzzer",
+          "entrypoint": "rlc_am_read_data_pdu_header",
+          "source": "lib/rlc/rlc_am_pdu.h:175"
+        },
+        "am_data18": {
+          "target": "rlc_am_data_sn18_fuzzer",
+          "entrypoint": "rlc_am_read_data_pdu_header",
+          "source": "lib/rlc/rlc_am_pdu.h:175"
+        },
+        "am_status12": {
+          "target": "rlc_am_status_sn12_fuzzer",
+          "entrypoint": "rlc_am_status_pdu::unpack",
+          "source": "lib/rlc/rlc_am_pdu.cpp:398"
+        },
+        "am_status18": {
+          "target": "rlc_am_status_sn18_fuzzer",
+          "entrypoint": "rlc_am_status_pdu::unpack",
+          "source": "lib/rlc/rlc_am_pdu.cpp:398"
         }
-      },
-      "injection": {
-        "implementation": "fixed_binary_per_profile",
-        "selector_prefix_bytes": 0,
-        "note": "mode/pdu_kind/sn_bits는 아래 6개 profile로만 조합함. SN 폭은 PDU 안에 없으며 각 바이너리에서 고정함. TM은 현재 파서 하니스 범위에 포함하지 않음.",
-        "team_decision_status": "A4 OPEN / D13 보류: 현재 구현은 전략 B이며 팀 결정 확정은 decision-log.md 소관임"
       },
       "entry_point_confirmed": {
-        "UM_data": "rlc_um_read_data_pdu_header(view, sn_size, &header) — lib/rlc/rlc_um_pdu.h:58",
-        "AM_data": "rlc_am_read_data_pdu_header(view, sn_size, &header) — lib/rlc/rlc_am_pdu.h:175",
+        "UM_data": "rlc_um_read_data_pdu_header(view, sn_size, &header) — lib/rlc/rlc_um_pdu.h:57",
+        "AM_data": "rlc_am_read_data_pdu_header(view, sn_size, &header) — lib/rlc/rlc_am_pdu.cpp:174",
         "AM_status": "rlc_am_status_pdu(sn_size) 생성 후 status.unpack(view) — lib/rlc/rlc_am_pdu.cpp:13,398",
-        "source": "OCUDU ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d, 2026-10-19 확인"
+        "source": "R3 커밋 751460751eeb36935cfe7c06504ca33c276cb08e 기준 확인, 2026-09-27"
       },
-      "profiles": [
-        {
-          "id": "um6",
-          "mode": "UM",
-          "pdu_kind": "data",
-          "sn_bits": 6,
-          "entrypoint": "rlc_um_read_data_pdu_header",
-          "source": "lib/rlc/rlc_um_pdu.h:58",
-          "target": "rlc_um_data_sn6_fuzzer"
-        },
-        {
-          "id": "um12",
-          "mode": "UM",
-          "pdu_kind": "data",
-          "sn_bits": 12,
-          "entrypoint": "rlc_um_read_data_pdu_header",
-          "source": "lib/rlc/rlc_um_pdu.h:58",
-          "target": "rlc_um_data_sn12_fuzzer"
-        },
-        {
-          "id": "am_data12",
-          "mode": "AM",
-          "pdu_kind": "data",
-          "sn_bits": 12,
-          "entrypoint": "rlc_am_read_data_pdu_header",
-          "source": "lib/rlc/rlc_am_pdu.h:175",
-          "target": "rlc_am_data_sn12_fuzzer"
-        },
-        {
-          "id": "am_data18",
-          "mode": "AM",
-          "pdu_kind": "data",
-          "sn_bits": 18,
-          "entrypoint": "rlc_am_read_data_pdu_header",
-          "source": "lib/rlc/rlc_am_pdu.h:175",
-          "target": "rlc_am_data_sn18_fuzzer"
-        },
-        {
-          "id": "am_status12",
-          "mode": "AM",
-          "pdu_kind": "status",
-          "sn_bits": 12,
-          "entrypoint": "rlc_am_status_pdu::unpack",
-          "source": "lib/rlc/rlc_am_pdu.cpp:398",
-          "target": "rlc_am_status_sn12_fuzzer"
-        },
-        {
-          "id": "am_status18",
-          "mode": "AM",
-          "pdu_kind": "status",
-          "sn_bits": 18,
-          "entrypoint": "rlc_am_status_pdu::unpack",
-          "source": "lib/rlc/rlc_am_pdu.cpp:398",
-          "target": "rlc_am_status_sn18_fuzzer"
-        }
-      ],
+      "note_stateless": "R1·R3 공통 확인: 세 함수 모두 소켓·타이머·RRC 상태 무의존 순수 파서. 재조립·윈도 로직은 엔티티(rlc_rx_am_entity/rlc_rx_um_entity)에 있고 파서 바깥. → state 모델은 M1~M4 파서 레벨 하니스에는 적용되지 않고, M5 엔티티 레벨 확장에서만 쓰임.",
       "fields": [
         {
-          "name": "SI",
+          "name": "mode",
           "type": "enum",
-          "bit_width": 2,
-          "location": "wire",
-          "values": {
-            "0": "full_sdu",
-            "1": "first_segment",
-            "2": "last_segment",
-            "3": "middle_segment"
-          },
-          "applies_to": [
-            "um6",
-            "um12",
-            "am_data12",
-            "am_data18"
-          ],
+          "values": ["TM", "UM", "AM"],
           "mutation_priority": "high",
-          "note": "PDU의 세그먼트 위치 표시임. parser config나 재조립 버퍼 상태가 아님. SI=0인 UM에는 SN/SO가 없고 SI=2/3일 때만 SO가 존재함."
+          "reason": "모드별 헤더 구조 상이 → 파서 분기 자체가 다름"
         },
         {
-          "name": "P",
+          "name": "sn_length_um",
+          "type": "enum",
+          "bit_width_options": [6, 12],
+          "rrc_ie": "SN-FieldLengthUM",
+          "mutation_priority": "high",
+          "verified": "TS 38.322 원문 대조 완료"
+        },
+        {
+          "name": "sn_length_am",
+          "type": "enum",
+          "bit_width_options": [12, 18],
+          "rrc_ie": "SN-FieldLengthAM (ENUMERATED {size12, size18})",
+          "mutation_priority": "medium",
+          "reason": "18-bit는 상용 비표준 설정 → 코드 커버리지 낮은 경로",
+          "verified": "TS 38.322 원문 대조 완료",
+          "note": "PDU 자체엔 SN폭 표시 없음 — 파서가 RRC 설정을 미리 알아야 헤더 해석 가능. 하니스가 이 설정값을 별도로 주입해야 함 (contracts/state-config-injection.md 참조)"
+        },
+        {
+          "name": "segmentation_state",
+          "type": "enum",
+          "values": ["unsegmented", "first_segment", "middle_segment", "last_segment", "reassembling"],
+          "mutation_priority": "high",
+          "reason": "재조립 버퍼 상태 의존 → 메모리 손상 후보지"
+        },
+        {
+          "name": "poll_bit",
           "type": "bit",
-          "bit_width": 1,
-          "location": "wire",
-          "values": [
-            0,
-            1
-          ],
-          "applies_to": [
-            "am_data12",
-            "am_data18"
-          ],
-          "mutation_priority": "low",
-          "note": "AM data의 poll bit임. UM 및 AM STATUS에는 이 필드가 없음."
+          "mutation_priority": "low"
         }
-      ],
-      "field_rules_reference": "SI/P 외 SN, SO, R, D/C, CPT, ACK_SN, NACK_SN, E1/E2/E3, SOstart/SOend, NACK_range의 비트 위치·조건부 길이는 field_catalog의 같은 profile ID를 참조함.",
-      "entity_state": {
-        "scope": "out_of_scope_for_parser_harness",
-        "examples": [
-          "reassembling",
-          "receive_window",
-          "timers"
-        ],
-        "note": "재조립·윈도·타이머는 RLC 엔티티 단계의 상태임. 단일 PDU parser 하니스에 상태 context를 주입하거나 SI enum에 reassembling을 추가하지 않음."
-      },
-      "note_stateless": "프로토콜 상태 관점에서 UM/AM header 및 STATUS 파서는 재조립·소켓·타이머·RRC context 없이 호출함. 각 input마다 객체를 새로 생성하며 parsed false는 정상 reject임. 실제 UE↔gNB E2E 및 엔티티 상태 검증과 구분함.",
-      "acceptance_metric": "H10 count_input(accepted)를 input callback당 1회 기록함. accepted는 파서 반환값이며 표준 적합성·상태 도달률을 뜻하지 않음. 버퍼 생성 실패도 rejected 1회로 집계함."
+      ]
     }
   },
   "boundary_values_common": {

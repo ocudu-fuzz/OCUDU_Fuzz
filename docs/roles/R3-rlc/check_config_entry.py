@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Check R3 config bindings and preservation of every non-RLC config byte.
+"""Check additive RLC bindings and clean integration with R4 PR #22.
 
-The default baseline is main immediately after PR #12. Override --base-ref only
-when intentionally reviewing this change against another approved baseline.
-Use --ocudu-source to verify entrypoint source locations in a pinned checkout.
+The pinned refs are main after PR #12 and PR #22's reviewed head. Both Git
+objects must exist locally; this checker never fetches or changes a branch.
+Use --r4-ref for a newly reviewed R4 head and --ocudu-source for source checks.
 """
 
 import argparse
@@ -12,12 +12,15 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[3]
 BASELINE = "7de2baa770cefec962cc797efd204ade2da10de3"
+R4_REF = "98d44b39218a546a6f82cb31049b6931361c7d83"
 CONFIG_PATH = "schemas/config_schema.json"
+ADDED_KEYS = {"field_catalog", "field_catalog_format_version", "source_revision", "profile_bindings"}
 EXPECTED = {
     "um6": ("UM", "data", 6, "rlc_um_data_sn6_fuzzer"),
     "um12": ("UM", "data", 12, "rlc_um_data_sn12_fuzzer"),
@@ -28,97 +31,128 @@ EXPECTED = {
 }
 
 
-def outside_rlc(text):
-    """Remove only the existing layers.RLC JSON value, preserving other bytes."""
-    matches = list(re.finditer(r'^    "RLC": ', text, re.M))
-    if len(matches) != 1:
-        raise ValueError("Expected exactly one layers.RLC entry at its established indentation")
-    start = matches[0].end()
-    value, length = json.JSONDecoder().raw_decode(text[start:])
-    if value != json.loads(text)["layers"]["RLC"]:
-        raise ValueError("Matched RLC value does not equal layers.RLC")
-    return text[:start], text[start + length:]
+def without_additions(text):
+    """Remove only our four members, leaving all existing bytes untouched."""
+    rlc_match = re.search(r'^    "RLC": ', text, re.M)
+    if rlc_match is None:
+        raise ValueError("Missing layers.RLC at its established indentation")
+    rlc, length = json.JSONDecoder().raw_decode(text[rlc_match.end():])
+    rlc_end = rlc_match.end() + length
+    spans = []
+    for key in ADDED_KEYS:
+        matches = list(re.finditer(r'^      "' + re.escape(key) + r'": ', text, re.M))
+        matches = [m for m in matches if rlc_match.end() <= m.start() < rlc_end]
+        if len(matches) != 1:
+            raise ValueError("Expected one additive RLC member: " + key)
+        match = matches[0]
+        value, used = json.JSONDecoder().raw_decode(text[match.end():])
+        end = match.end() + used
+        if value != rlc[key] or text[end:end + 2] != ",\n":
+            raise ValueError("Unexpected additive RLC member encoding: " + key)
+        spans.append((match.start(), end + 2))
+    for start, end in sorted(spans, reverse=True):
+        text = text[:start] + text[end:]
+    return text
+
+
+def git_text(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True)
 
 
 class ConfigEntryChecks(unittest.TestCase):
-    def test_non_rlc_content_is_byte_for_byte_unchanged(self):
-        self.assertEqual(outside_rlc(self.current_text), outside_rlc(self.baseline_text))
-        current, baseline = copy.deepcopy(self.config), json.loads(self.baseline_text)
-        del current["layers"]["RLC"]
-        del baseline["layers"]["RLC"]
-        self.assertEqual(current, baseline)
+    def test_all_existing_main_content_is_byte_for_byte_unchanged(self):
+        self.assertEqual(without_additions(self.current_text), self.baseline_text)
+        current = copy.deepcopy(self.config)
+        for key in ADDED_KEYS:
+            del current["layers"]["RLC"][key]
+        self.assertEqual(current, json.loads(self.baseline_text))
 
-    def test_all_six_profiles_match_catalog_and_real_cmake_targets(self):
-        profiles = self.rlc["profiles"]
-        self.assertEqual(len(profiles), len(EXPECTED))
-        self.assertEqual({p["id"] for p in profiles}, set(EXPECTED))
+    def test_bindings_match_catalog_and_real_cmake_targets(self):
+        bindings = self.rlc["profile_bindings"]
+        self.assertEqual(set(bindings), set(EXPECTED))
         catalog = {p["id"]: p for p in self.catalog["profiles"]}
         cmake = (ROOT / "harness/rlc/CMakeLists.txt").read_text()
-        for profile in profiles:
-            with self.subTest(profile=profile["id"]):
-                self.assertEqual(tuple(profile[k] for k in ("mode", "pdu_kind", "sn_bits", "target")),
-                                 EXPECTED[profile["id"]])
-                for key in ("mode", "pdu_kind", "sn_bits", "entrypoint", "source"):
-                    self.assertEqual(profile[key], catalog[profile["id"]][key])
-                self.assertRegex(cmake, rf"r3_add_rlc_fuzzer\({profile['target']}\s+\S+\s+{profile['sn_bits']}\)")
+        for profile_id, binding in bindings.items():
+            with self.subTest(profile=profile_id):
+                self.assertEqual(set(binding), {"target", "entrypoint", "source"})
+                self.assertEqual(binding["target"], EXPECTED[profile_id][3])
+                self.assertEqual(tuple(catalog[profile_id][k] for k in ("mode", "pdu_kind", "sn_bits")),
+                                 EXPECTED[profile_id][:3])
+                for key in ("entrypoint", "source"):
+                    self.assertEqual(binding[key], catalog[profile_id][key])
+                self.assertRegex(cmake, rf"r3_add_rlc_fuzzer\({binding['target']}\s+\S+\s+{EXPECTED[profile_id][2]}\)")
 
     def test_catalog_reference_and_revision_are_consistent(self):
         self.assertEqual(self.rlc["field_catalog"], "schemas/rlc_pdu_schema.json")
         self.assertEqual(self.rlc["field_catalog_format_version"], self.catalog["format_version"])
         self.assertEqual(self.rlc["source_revision"], self.catalog["source_revision"])
-        self.assertEqual(self.rlc["owner"], "R3")
-        self.assertIn("D10", self.rlc["ownership_decision"])
+        existing_keys = set(json.loads(self.baseline_text)["layers"]["RLC"])
+        self.assertEqual(set(self.rlc) - existing_keys, ADDED_KEYS)
 
-    def test_config_is_external_and_standard_sn_options_are_retained(self):
-        axes = self.rlc["config_axes"]
-        self.assertEqual(set(axes), {"mode", "pdu_kind", "sn_bits"})
-        self.assertEqual(axes["mode"]["values"], ["UM", "AM"])
-        self.assertEqual(axes["pdu_kind"]["values"], ["data", "status"])
-        self.assertEqual(axes["sn_bits"]["values_by_mode"], {"UM": [6, 12], "AM": [12, 18]})
-        self.assertTrue(all(axis["source"] == "out_of_band" for axis in axes.values()))
-        self.assertEqual(self.rlc["input_format"], "raw_rlc_pdu")
-        self.assertEqual(self.rlc["injection"]["selector_prefix_bytes"], 0)
-        self.assertEqual(self.rlc["injection"]["implementation"], "fixed_binary_per_profile")
+    def check_merge_order(self, r4_first):
+        ours, theirs = (self.r4_text, self.current_text) if r4_first else (self.current_text, self.r4_text)
+        with tempfile.TemporaryDirectory(prefix="r3-config-merge-") as folder:
+            paths = [Path(folder) / name for name in ("ours.json", "base.json", "theirs.json")]
+            for path, contents in zip(paths, (ours, self.merge_base_text, theirs)):
+                path.write_text(contents)
+            result = subprocess.run(["git", "merge-file", "-p", *map(str, paths)],
+                                    capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout[:1000])
+        self.assertEqual(without_additions(result.stdout), self.r4_text)
+        merged = json.loads(result.stdout)
+        rlc = merged["layers"]["RLC"]
+        for key in ADDED_KEYS:
+            self.assertEqual(rlc[key], self.rlc[key])
+        profiles = {p["id"]: p for p in rlc["valid_profiles"]}
+        self.assertEqual(len(rlc["valid_profiles"]), len(EXPECTED))
+        self.assertEqual(set(profiles), set(rlc["profile_bindings"]))
+        for profile_id, profile in profiles.items():
+            self.assertEqual(tuple(profile[k] for k in ("mode", "pdu_kind", "sn_bits")),
+                             EXPECTED[profile_id][:3])
+        # Preserve all R4 fields, text, priorities, roles, boundaries and MAC data.
+        for key in ADDED_KEYS:
+            del rlc[key]
+        self.assertEqual(merged, json.loads(self.r4_text))
 
-    def test_wire_segmentation_and_poll_do_not_become_entity_state(self):
-        fields = {field["name"]: field for field in self.rlc["fields"]}
-        self.assertEqual(set(fields), {"SI", "P"})
-        self.assertEqual(fields["SI"]["values"], self.catalog["si_values"])
-        self.assertEqual(fields["SI"]["bit_width"], 2)
-        self.assertEqual(set(fields["SI"]["applies_to"]), {"um6", "um12", "am_data12", "am_data18"})
-        self.assertEqual(fields["P"]["applies_to"], ["am_data12", "am_data18"])
-        self.assertEqual(fields["P"]["values"], [0, 1])
-        self.assertTrue(all(field["location"] == "wire" for field in fields.values()))
-        self.assertNotIn("reassembling", fields["SI"]["values"].values())
-        self.assertEqual(self.rlc["entity_state"]["scope"], "out_of_scope_for_parser_harness")
-        self.assertIn("reassembling", self.rlc["entity_state"]["examples"])
+    def test_three_way_merge_r3_then_r4_preserves_every_r4_value(self):
+        self.check_merge_order(r4_first=False)
+
+    def test_three_way_merge_r4_then_r3_preserves_every_r4_value(self):
+        self.check_merge_order(r4_first=True)
 
     def test_entrypoint_locations_in_pinned_source(self):
         if self.ocudu_source is None:
             self.skipTest("Use --ocudu-source for a pinned OCUDU checkout")
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.ocudu_source, text=True).strip()
         self.assertTrue(revision.startswith(self.rlc["source_revision"]), revision)
-        for profile in self.rlc["profiles"]:
-            with self.subTest(profile=profile["id"]):
-                filename, line = profile["source"].rsplit(":", 1)
+        for profile_id, binding in self.rlc["profile_bindings"].items():
+            with self.subTest(profile=profile_id):
+                filename, line = binding["source"].rsplit(":", 1)
                 source_line = (self.ocudu_source / filename).read_text().splitlines()[int(line) - 1]
-                self.assertIn(profile["entrypoint"], source_line)
-        self.assertIn("lib/rlc/rlc_am_pdu.h:175", self.rlc["entry_point_confirmed"]["AM_data"])
+                self.assertIn(binding["entrypoint"], source_line)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-ref", default=BASELINE)
+    parser.add_argument("--r4-ref", default=R4_REF)
     parser.add_argument("--ocudu-source", type=Path)
     args = parser.parse_args()
-    ConfigEntryChecks.current_text = (ROOT / CONFIG_PATH).read_text()
-    ConfigEntryChecks.baseline_text = subprocess.check_output(
-        ["git", "show", args.base_ref + ":" + CONFIG_PATH], cwd=ROOT, text=True)
-    ConfigEntryChecks.config = json.loads(ConfigEntryChecks.current_text)
-    ConfigEntryChecks.rlc = ConfigEntryChecks.config["layers"]["RLC"]
-    ConfigEntryChecks.catalog = json.loads((ROOT / "schemas/rlc_pdu_schema.json").read_text())
-    ConfigEntryChecks.ocudu_source = args.ocudu_source.resolve() if args.ocudu_source else None
-    result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(ConfigEntryChecks))
+    checks = ConfigEntryChecks
+    checks.current_text = (ROOT / CONFIG_PATH).read_text()
+    try:
+        checks.baseline_text = git_text("show", args.base_ref + ":" + CONFIG_PATH)
+        checks.r4_text = git_text("show", args.r4_ref + ":" + CONFIG_PATH)
+        merge_base = git_text("merge-base", args.base_ref, args.r4_ref).strip()
+        checks.merge_base_text = git_text("show", merge_base + ":" + CONFIG_PATH)
+    except subprocess.CalledProcessError as exc:
+        parser.error(f"Cannot read reviewed Git refs; make both commits available locally: {exc}")
+    checks.config = json.loads(checks.current_text)
+    checks.rlc = checks.config["layers"]["RLC"]
+    checks.catalog = json.loads((ROOT / "schemas/rlc_pdu_schema.json").read_text())
+    checks.ocudu_source = args.ocudu_source.resolve() if args.ocudu_source else None
+    print(f"main baseline={args.base_ref}; R4={args.r4_ref}; merge base={merge_base}", flush=True)
+    result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(checks))
     return 0 if result.wasSuccessful() else 1
 
 
