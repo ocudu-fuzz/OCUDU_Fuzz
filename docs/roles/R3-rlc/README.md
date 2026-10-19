@@ -2,15 +2,15 @@
 
 담당: R3 (@wjdalswl) · 작성 기준: 2026-10-10 · OCUDU: `dev@ef6f83ce1c`
 
-W1(10/05)·W2(10/12) R3 범위에 해당하는 문서·필드 스키마·파서 하니스 초안을 준비했다. W3의 실제 libFuzzer E2E, R1 Linux 빌드 등록, R4 공통 계약 반영은 이 작업의 완료 항목이 아니다.
+W1(10/05)·W2(10/12) R3 범위에 해당하는 문서·필드 스키마·파서 하니스 초안을 준비했다. 2026-10-19 후속 작업으로 P4 v1.1·H10 연결과 Linux libFuzzer/ASan/UBSan 실행·coverage 검증을 완료했다. 상세 결과는 [리뷰 대응 검증 기록](review-validation-2026-10-19.md)에 기록했다. 공통 mutation 엔진·RLC resolver 및 FA 타깃 연결은 후속 작업이다.
 
 | 주차 / 할 일 | 산출물 | 상태 |
 |---|---|---|
 | W1 진입점 인수(R1 후보의 코드 확인) | [entrypoints.md](entrypoints.md) | UM data / AM data / AM STATUS 확인 |
 | W1 TS 38.322 핵심 절 정독 | [ts-38.322-notes.md](ts-38.322-notes.md) | 공식 ETSI V18.2.0 기준 절·비트 배치·경계 정리 |
 | W2 RLC 필드 스키마(A-03) | [rlc_pdu_schema.json](../../../schemas/rlc_pdu_schema.json), [인계안](config-entry-handoff.md) | 6 profile 작성·독립 벡터 검증; R4 config 반영 대기 |
-| W2 mutation API RLC 적용 검토 | [mutation-api-review.md](mutation-api-review.md) | 초안 적용점·미비 계약 검토 완료; 공통 API 확정 대기 |
-| W2 UM/AM 하니스 착수(A-05) | [harness/rlc](../../../harness/rlc/README.md) | 6 고정 SN target 소스·R3 CMake fragment 작성; 실행 통합 대기 |
+| W2 mutation API RLC 적용 검토 | [mutation-api-review.md](mutation-api-review.md) | API 적용 검토 완료; P5 문서 병합, 공통 엔진·resolver 연결은 후속 |
+| W2 UM/AM 하니스 착수(A-05) | [harness/rlc](../../../harness/rlc/README.md) | 6 고정 SN target·공통 CMake/H10 연동; Linux 실행·coverage 검증 완료 |
 
 ## 먼저 읽을 자료
 
@@ -40,4 +40,4 @@ python3 docs/roles/R3-rlc/check_schema.py
 
 ## 소유권과 변경 경계
 
-기존 파일 변경은 R3의 이 README와 `harness/rlc/README.md`에 한정한다. 신규 파일도 `docs/roles/R3-rlc/`, `harness/rlc/`, OWNERS의 A-03 경로인 `schemas/rlc_*.json`만 사용한다. 공용 mutation 엔진, R1 인프라, R2 MAC, R4 config/eval, 공식 `docs/milestones.md`·`docs/decision-log.md`는 수정하지 않는다. 다른 브랜치 문서는 읽기만 했으며 합의·병합으로 간주하지 않는다.
+기존 파일 변경은 R3의 이 README와 `harness/rlc/README.md`에 한정한다. 신규 파일도 `docs/roles/R3-rlc/`, `harness/rlc/`, OWNERS의 A-03 경로인 `schemas/rlc_*.json`만 사용한다. 공용 mutation 엔진, R1 인프라, R2 MAC, R4 config/eval, 공식 `docs/milestones.md`·`docs/decision-log.md`는 수정하지 않는다. P4/P5 상태는 최신 main의 decision-log를 따른다.
