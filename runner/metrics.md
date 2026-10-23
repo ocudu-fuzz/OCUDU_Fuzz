@@ -30,7 +30,12 @@ python3 runner/metrics.py out/runs/<run_id>                # 러너 실행 1회
 
 ## 첫 crash 시간의 해석과 결정 필요 사항
 
-현재 반복 평균·표준편차는 **발견된 실행에 한해서만** 계산한다. 예를 들어 5회 중 1회만 10초에
+**보고 형식 (R4 `eval/metrics-definitions.md` 제안, R1 동의).** Markdown 은 첫 신규 crash(`first_new_crash_s`, known 제외)를
+"발견 k/n(run 수) · 발견된 실행의 중앙값"으로 보여 주고 평균·표준편차는 쓰지 않는다. known 포함 `first_crash_s` 는 참고 열(중앙값)이다.
+JSON `observations[arm][target]` 에 `first_new_crash_median_s`·`first_crash_median_s` 가 있고, `aggregated` 의 평균·표준편차(발견된 실행만)는
+이전처럼 남아 있다. 최종 통계 방법(R4 결정)은 아래 그대로 미정이다.
+
+현재 JSON `aggregated` 의 반복 평균·표준편차는 **발견된 실행에 한해서만** 계산한다. 예를 들어 5회 중 1회만 10초에
 발견됐다면 평균은 10초, n=1이며 나머지 4회는 미발견이다. 이를 전체 5회에서 10초에 발견한 결과로
 해석하면 안 된다. 미발견 값을 0초나 예산값으로 대체하지 않는다.
 

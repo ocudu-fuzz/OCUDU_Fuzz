@@ -233,6 +233,24 @@ class MetricsTests(unittest.TestCase):
         self.assertNotIn("fallback_ratio", result["delta"]["field-aware"]["status12"])   # not a delta column
         self.assertIn("fallback ratio", (self.base / "metrics.md").read_text())
 
+    def test_first_new_crash_is_reported_as_found_k_of_n_and_median(self):
+        records = [self.record(finding=True, elapsed=10), self.record(finding=True, elapsed=30),
+                   self.record(finding=True, known="KNOWN", elapsed=2), self.record(), self.record()]
+        result = metrics.experiment_metrics(self.experiment_directory(records))
+        obs = result["observations"]["baseline"]["status12"]
+        self.assertEqual(obs["first_new_crash"], {"found": 2, "not_found": 3})
+        self.assertEqual(obs["first_new_crash_median_s"], 20)           # runs 10 and 30; known-only run excluded
+        self.assertEqual(obs["first_crash_median_s"], 10)               # reference: known included (2, 10, 30)
+        markdown = metrics.markdown_experiment(result)
+        self.assertIn("첫 신규 crash: 발견 k/n · 중앙값 (s)", markdown)
+        self.assertIn("| 2/5 · 20.00 | 10.00 |", markdown)
+
+    def test_no_discovery_gives_blank_median_not_zero(self):
+        result = metrics.experiment_metrics(self.experiment_directory([self.record(), self.record()]))
+        obs = result["observations"]["baseline"]["status12"]
+        self.assertEqual((obs["first_new_crash_median_s"], obs["first_crash_median_s"]), (None, None))
+        self.assertIn("| 0/2 · – | – |", metrics.markdown_experiment(result))
+
     def test_cli_writes_outcomes_and_observation_time_to_csv(self):
         self.experiment_directory([self.record(finding=True, elapsed=10), self.record()])
         p = subprocess.run([sys.executable, str(ROOT / "runner/metrics.py"), str(self.base)],

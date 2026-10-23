@@ -124,6 +124,11 @@ def agg(values):
             "stdev": round(statistics.stdev(vals), 4) if len(vals) > 1 else 0.0, "n": len(vals)}
 
 
+def median_of(values):
+    vals = [v for v in values if v is not None]
+    return round(statistics.median(vals), 4) if vals else None
+
+
 def fmt(a, digits=2):
     if a["mean"] is None:
         return "–"
@@ -156,6 +161,10 @@ def experiment_metrics(exp_dir):
             "runs": total,
             "first_crash": {"found": found, "not_found": total - found},
             "first_new_crash": {"found": new_found, "not_found": total - new_found},
+            # R4 report format (eval/metrics-definitions.md): "found k/n" + median of the runs that found one, no mean/sd.
+            # first_new_crash_s (known excluded) is the main value, first_crash_s (known included) is for reference.
+            "first_new_crash_median_s": median_of([r["first_new_crash_s"] for r in rs]),
+            "first_crash_median_s": median_of([r["first_crash_s"] for r in rs]),
             "wall_s": agg([r["wall_s"] for r in rs]),
         }
     truncated = sorted({(r["arm"], r["target"]) for r in rows if r.get("truncated")})
@@ -198,15 +207,19 @@ TRUNC = " ⚠절단"  # marks (arm, target) cells that include a campaign trunca
 def markdown_experiment(result):
     cut_cells = {(t["arm"], t["target"]) for t in result.get("truncated", [])}
     lines = ["# %s — %d회 반복 (평균 ± 표준편차)" % (result["experiment"], result["reps"]), "",
-             "| arm | target | valid ratio | fallback ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 발견된 실행의 첫 crash (s) |",
-             "|---|---|---|---|---|---|---|---|---|---|"]
+             "| arm | target | valid ratio | fallback ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 첫 신규 crash: 발견 k/n · 중앙값 (s) | 첫 crash (known 포함, 참고) 중앙값 (s) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
     for arm, targets in result["aggregated"].items():
         for target, a in sorted(targets.items()):
-            lines.append("| %s | `%s`%s | %s | %s | %s | %s | %s | %s | %s (%s/%s) | %s |" % (
+            obs = result["observations"][arm][target]
+            med = lambda x: "–" if x is None else "%.2f" % x  # noqa: E731
+            lines.append("| %s | `%s`%s | %s | %s | %s | %s | %s | %s | %s (%s/%s) | %d/%d · %s | %s |" % (
                 arm, target, TRUNC if (arm, target) in cut_cells else "", fmt(a["valid_ratio"], 3), fmt(a["fallback_ratio"], 3),
                 fmt(a["exec_per_sec"], 0), fmt(a["line_pct"], 1),
                 fmt(a["branch_pct"], 1), fmt(a["func_pct"], 1), fmt(a["unique_crash"], 1),
-                fmt(a["unique_crash_new"], 1), fmt(a["unique_crash_known"], 1), fmt(a["first_crash_s"], 2)))
+                fmt(a["unique_crash_new"], 1), fmt(a["unique_crash_known"], 1),
+                obs["first_new_crash"]["found"], obs["runs"], med(obs["first_new_crash_median_s"]),
+                med(obs["first_crash_median_s"])))
     seeds = sorted({(r["rep"], r["seed"]) for r in result["rows"] if r.get("seed") is not None})
     if seeds:
         lines += ["", "## 재현 정보", "",
@@ -235,7 +248,8 @@ def markdown_experiment(result):
                   "값이라 다른 실행과 비교할 수 없다. 표의 해당 (arm, target) 에 ⚠절단 표시. 또 `crash 발견` 횟수에는 포함되지만",
                   "`첫 crash` 평균의 n 에는 빠지므로 두 값이 어긋날 수 있다.", ""]
         lines += ["- %s rep%s `%s`: %s" % (r["arm"], r["rep"], r["target"], r["timing_invalid"]) for r in cut]
-    lines += ["", "첫 crash 평균·표준편차는 발견된 실행만의 값이다. 미발견 실행은 0초나 예산값으로 대체하지 않는다.",
+    lines += ["", "첫 신규 crash(known 제외)는 \"발견 k/n(run 수)\"와 발견된 실행의 **중앙값**으로 보고한다 (평균·표준편차·유의성 검정 없음, R4 제안·R1 동의).",
+              "`first_crash_s`(known 포함)는 참고용이며 JSON `aggregated` 에는 이전처럼 평균·표준편차(발견된 실행만)가 남아 있다. 미발견 실행은 0초나 예산값으로 대체하지 않는다.",
               "각 실행의 관측 시간은 rows/CSV의 wall_s에 남긴다. 미발견을 포함한 최종 통계 처리 방식은 R4 결정 필요."]
     if result["delta"]:
         lines += ["", "## Baseline delta (arm 평균 − baseline 평균)", "",
