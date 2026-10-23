@@ -41,7 +41,12 @@ python3 runner/metrics.py out/runs/<run_id>                # 러너 실행 1회
 
 `timing_valid: false` 인 record(리포트 도중 강제 종료, 계약 §3.1)는 finding·unique crash 로는 집계하지만
 발견 시각을 알 수 없으므로 `first_crash_s`·`first_new_crash_s`·`exec_per_sec` 에 쓰지 않는다. 그 실행의 값은 빈칸이고
-`timing_invalid` 열과 Markdown "시간 지표 제외" 절에 사유가 남는다.
+`timing_invalid` 열과 Markdown "절단된 캠페인" 절에 사유가 남는다.
+**시간 지표뿐 아니라 그 실행 전체가 크래시 시점에서 멈춘 절단 캠페인**이므로 cases·coverage·valid ratio·unique crash 도
+다른 실행과 비교할 수 없다 (`--allow-salvaged` 로 실험을 끝까지 돌렸더라도 비교 통계에 쓰지 말 것). Markdown 표와
+delta 의 해당 (arm, target) 에 ⚠절단을 붙이고 `metrics.json` 에는 `truncated` 목록과 delta 의 `truncated` 플래그를 둔다.
+`observations` 의 `crash 발견` 횟수에는 이 실행이 들어가지만 `first_crash_s` 평균의 `n` 에는 빠지므로 두 값이 어긋날 수 있다.
+CSV 의 `first_crash_s` 가 빈칸이어도 `crash_found=True` 이면 "미발견"이 아니다 (표시 도구는 `crash_found` 를 같이 볼 것).
 
 스택이 없는 finding은 `stack_hash=null`을 보존하면서 정렬한다. timeout 등 스택이 없는 결과와
 심볼이 있는 sanitizer 결과가 섞여도 JSON/CSV/Markdown 생성을 중단하지 않는다.

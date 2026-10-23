@@ -256,12 +256,13 @@ def summarize(name, records):
     first = next((r for r in records if r["class"] in FINDING_CLASSES), None)
     first_new = next((r for r in records if r["class"] in FINDING_CLASSES and not r["known"]), None)
     timing_valid = all(r.get("timing_valid", True) for r in records)
+    salvaged_codes = sorted({r["exit_code"] for r in records if not r.get("timing_valid", True)})
 
     def finding_time(r):
         return r["elapsed_s"] if r and r.get("timing_valid", True) else None
     return {"target": name, "segments": len(records), "duration_s": round(secs, 1), "execs": execs,
             "exec_per_sec": (int(execs / secs) if secs else 0) if timing_valid else None,
-            "timing_valid": timing_valid, "cov": last.get("cov"), "ft": last.get("ft"),
+            "timing_valid": timing_valid, "salvaged_exit_codes": salvaged_codes, "cov": last.get("cov"), "ft": last.get("ft"),
             "corpus": last.get("corpus"), "infra_errors": sum(r["class"] == "infra_error" for r in records),
             "cases": records[-1]["cases_total"] if records else 0,
             "valid_ratio": round(vacc / vin, 4) if vin else None, "valid_inputs": vin,
@@ -347,9 +348,13 @@ def main():
                        for w in s["warnings"])):
             infra, flag = True, "  !! infra/contract"
         if not s["timing_valid"]:
-            # Classified from a report cut off by the wall-clock kill (contract §3.1): the campaign of this target
-            # ended at deadline+grace without restart, and its time metrics are not valid.
-            flag += "  ~ report cut off by kill: campaign ended, time metrics invalid"
+            # Classified from a report cut off by a kill (contract §3.1). Exit 124 = the runner's wall-clock kill at
+            # deadline+grace: the campaign of this target stalled at the crash and ended there (no restart). -9/137
+            # = killed before that (e.g. OOM killer): the run restarts like after any finding.
+            if triage.EXIT_WALL_TIMEOUT in s["salvaged_exit_codes"]:
+                flag += "  ~ report cut off, killed at deadline+grace: campaign ended, results truncated, time metrics invalid"
+            else:
+                flag += "  ~ report cut off by kill (-9/137): time metrics invalid"
         valid = "-" if s["valid_ratio"] is None else "%.3f" % s["valid_ratio"]
         eps = "-" if s["exec_per_sec"] is None else s["exec_per_sec"]
         print("%-28s execs=%-10d exec/s=%-7s cov=%-5s valid=%-6s findings=%d%s" %

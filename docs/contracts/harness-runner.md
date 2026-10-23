@@ -80,15 +80,15 @@ R1 Docker(네이티브 커널)에서는 재현되지 않는다 (selftest 10/10).
 | 종료코드 124 / -9 / 137 이고, 로그의 **완결된 줄 맨 앞**에 리포트 헤더가 있음: `[==<pid>==]ERROR: AddressSanitizer:` · `…LeakSanitizer:` · `…UndefinedBehaviorSanitizer:` · `…libFuzzer:` · `<파일>:<줄>[:<열>]: runtime error:` (`<unknown>` / `(<모듈>+0x<오프셋>)` 위치 포함) | 헤더로 `kind` 를 정하고, `class` 는 그 kind 가 원래 받을 값 (`sanitizer`/`abort`/`leak`/`timeout`/`oom`/`target_exited`/`deadly_signal`/`libfuzzer`, §3 표와 같은 구분). `exit_code` 는 **124 그대로** 기록. 경고 `report_despite_kill: exit <n> after '<헤더 줄>'`, record `timing_valid: false` |
 | 헤더 없음 (진짜 멈춤) | 지금처럼 `wall_timeout` + `incomplete_run` 경고, 러너 종료 2 |
 
-헤더가 여러 개면 로그에서 먼저 나온 것을 쓴다 (예: ASan 헤더 뒤에 libFuzzer timeout 이 와도 ASan).
+헤더가 여러 개면 로그에서 먼저 나온 것을 쓴다 (예: ASan 헤더 뒤에 libFuzzer timeout 이 와도 ASan). 로그에 `SUMMARY:` 줄이 있어도 **선택된 헤더와 같은 도구의 것일 때만** kind 에 쓴다 (ASan 헤더가 잘렸는데 뒤에 `SUMMARY: libFuzzer: timeout` 이 있으면 무시).
 
-- `kind`: `SUMMARY:` 줄이 있으면 기존 규칙, 없으면 헤더 줄에서 정규화한다 (`heap-buffer-overflow on address …` → `asan:heap-buffer-overflow`, `timeout after 11 seconds` → `libfuzzer:timeout`). 주요 kind 는 완결 리포트와 같다. 첫 단어가 SUMMARY 와 다른 ASan 헤더(`attempting double-free` → `double-free`, `calloc parameters overflow` → `calloc-overflow`, `invalid alignment requested in aligned_alloc` → `invalid-aligned-alloc-alignment`, `specified RSS limit exceeded` → `rss-limit-exceeded` 등, `oracle/triage.py` `ASAN_HEADER_KINDS`)는 compiler-rt 문구 기준으로 맞췄지만, R1 Docker 에서 실측한 것은 selftest 종류(heap-buffer-overflow, UAF, SEGV, ABRT, leak, UBSan, libFuzzer timeout/oom/exit) 뿐이다.
+- `kind`: `SUMMARY:` 줄이 있으면 기존 규칙, 없으면 헤더 줄에서 정규화한다 (`heap-buffer-overflow on address …` → `asan:heap-buffer-overflow`, `timeout after 11 seconds` → `libfuzzer:timeout`). 주요 kind 는 완결 리포트와 같다. 첫 단어가 SUMMARY 와 다른 ASan 헤더(`attempting double-free` → `double-free`, `calloc parameters overflow` → `calloc-overflow`, `invalid alignment requested in aligned_alloc` → `invalid-aligned-alloc-alignment`, `specified RSS limit exceeded` → `rss-limit-exceeded` 등, `oracle/triage.py` `ASAN_HEADER_KINDS`)는 compiler-rt 문구 기준으로 맞췄고, libFuzzer 의 `fuzz target overwrites its const input` 은 SUMMARY 문구가 달라(`overwrites-const-input`) R1 Docker 의 libFuzzer 18 로 실측해 `libfuzzer:overwrites-const-input` 으로 맞췄다. 그 밖에 R1 Docker 에서 실측한 것은 selftest 종류(heap-buffer-overflow, UAF, SEGV, ABRT, leak, UBSan, libFuzzer timeout/oom/exit) 뿐이다.
 - `frames` / `stack_hash`: 잘리지 않은 줄의 프레임만 쓴다 (마지막 줄이 개행 없이 끊겼으면 버림). 시그니처가 완성된 경우(프레임 3개 이상 또는 `LLVMFuzzerTestOneInput` 까지 출력)에만 `stack_hash` 를 계산하고 — 이 경우 같은 버그의 완결 리포트와 해시가 같다 — 아니면 `stack_hash = null`. 그러면 스택 없는 finding 처럼 `stack_hash or kind` 로 dedup·집계된다 (`runner/metrics.py` `run_metrics`, `runner/run.py` `summarize`).
 - `known`: 남은 프레임으로 `known_signatures.json` 매칭. WSL2 에서는 리포트가 스택 전에 끊기므로 사실상 프레임이 없고, **알려진 MAC-LBSR-A/B 도 매번 신규 후보(`known: null`)로 집계될 것으로 예상된다** (해결은 이 개정 범위 밖).
-- 러너(`run.py`): 이 record 는 finding 이라 `incomplete_run` 을 붙이지 않는다. 그래서 **WSL2 에서 크래시가 난 실행의 러너 종료코드는 기존 2(인프라)에서 0/1(신규 없음/신규 후보)로 바뀐다.** 다만 프로세스는 `-max_total_time` 이 아니라 러너의 deadline+grace 에 죽으므로 **그 타깃의 캠페인은 그 segment 의 첫 finding 에서 끝나고 재시작하지 않는다.** 크래시 입력 파일(`artifact`)이 안 남을 수 있다 (libFuzzer 가 리포트 뒤에 씀). 케이스 예산(`--runs`)만 주면 기본 시간 한도가 7일이라 그만큼 기다린다.
-- 시간 지표: record `timing_valid: false` — `elapsed_s`/`duration_s` 는 kill 시각이지 발견 시각이 아니다. `summary.json` 의 `first_finding_s`·`first_new_finding_s`·`exec_per_sec` 와 `metrics.py` 의 `first_crash_s`·`first_new_crash_s`·`exec_per_sec` 는 그 record 를 쓰지 않고 빈칸(`null`)으로 두며, `metrics.py` 는 `timing_invalid` 에 사유를 적는다. finding 개수·unique crash 는 그대로 집계한다.
-- 비교 실험(`experiment.py`): 이런 run 이 하나라도 있으면 **기본으로 실험을 `failed` 처리**한다. `--allow-salvaged` 를 줄 때만 계속하고 `experiment.json` 에 `allow_salvaged: true` 와 run 별 `salvaged_targets` 를 남긴다. 비교 실험은 이 현상이 없는 환경(Docker/네이티브 Linux)에서 돌린다.
-- `./runner/selftest.sh`: 기본은 strict(종료코드까지 비교). `/proc/version` 에 `microsoft` 가 있으면(WSL) 자동으로, 아니면 `SELFTEST_ALLOW_CUT=1` 일 때 "cut 허용" 모드 — 종료코드 124 + 이 경고 + class·kind 일치를 `OK*` 로 통과. 어느 모드였는지 출력한다.
+- 러너(`run.py`): 이 record 는 finding 이라 `incomplete_run` 을 붙이지 않는다. 그래서 **WSL2 에서 크래시가 난 실행의 러너 종료코드는 기존 2(인프라)에서 0/1(신규 없음/신규 후보)로 바뀐다.** 다만 종료코드 124 는 프로세스가 `-max_total_time` 이 아니라 러너의 deadline+grace 에 죽은 경우이므로 **그 타깃의 캠페인은 크래시 시점에 멈췄다가 그 deadline+grace 에 kill 되어 거기서 끝나고 재시작하지 않는다.** (-9/137 은 deadline 전에 죽었으면 일반 finding 처럼 재시작한다. deadline 직전의 느린 리포트도 같은 경고를 받을 수 있다.) 크래시 입력 파일(`artifact`)이 안 남을 수 있다 (libFuzzer 가 리포트 뒤에 씀). 케이스 예산(`--runs`)만 주면 기본 시간 한도가 7일이라 그만큼 기다린다.
+- 시간 지표: record `timing_valid: false` — `elapsed_s`/`duration_s` 는 kill 시각이지 발견 시각이 아니다. `summary.json` 의 `first_finding_s`·`first_new_finding_s`·`exec_per_sec` 와 `metrics.py` 의 `first_crash_s`·`first_new_crash_s`·`exec_per_sec` 는 그 record 를 쓰지 않고 빈칸(`null`)으로 두며, `metrics.py` 는 `timing_invalid` 에 사유를 적는다. finding 개수·unique crash 는 그대로 집계한다. 단 그 실행은 크래시 시점에서 멈춘 **절단 캠페인**이라 cases·coverage·valid ratio·unique crash 도 다른 실행과 비교할 수 없다 (`metrics.py` 가 해당 (arm, target) 에 ⚠절단 표시).
+- 비교 실험(`experiment.py`): 이런 run 이 하나라도 있으면 **기본으로 실험을 `failed` 처리**한다. `--allow-salvaged` 를 줄 때만 계속하고 `experiment.json` 에 `allow_salvaged: true` 와 run 별 `salvaged_targets` 를 남긴다 — 이 결과는 **비교 통계에 쓰지 않는다**. 비교 실험은 이 현상이 없는 환경(Docker/네이티브 Linux)에서 돌린다.
+- `./runner/selftest.sh`: 기본은 strict(종료코드까지 비교). `/proc/version` 에 `microsoft` 가 있으면(WSL) 자동으로, 아니면 `SELFTEST_ALLOW_CUT=1` 일 때 "cut 허용" 모드 — 종료코드 124 + 이 경고 + class·kind 일치를 `OK*` 로 통과. `SELFTEST_ALLOW_CUT=0` 이면 WSL 에서도 strict. 어느 모드였는지 출력(실패 줄 포함)하고, cut 허용으로 통과하면 "이 호스트에서는 종료코드 계약 미검증" 을 출력한다 — runner/oracle 변경의 최종 확인은 Docker/네이티브 Linux 의 strict 결과로 한다.
 - 참고: 하니스를 `sanitizer.env` 없이 직접 실행하면 sanitizer 기본 exitcode 1 이 나온다 (R2 가 본 exit=1). `run.py`·`triage.py repro`·`selftest.sh` 는 env 를 적용한다 (§2).
 
 ## 4. 로그 포맷
@@ -111,7 +111,7 @@ libFuzzer·sanitizer 출력(stdout+stderr)은 **가공하지 않고** `<run>/<ta
  "artifact": "mac_ul_sch_pdu_fuzzer/artifacts/crash-3c1f…", "artifact_sha1": "3c1f…",
  "stats": {"execs": 5210, "exec_per_sec": 6512, "cov": 214, "ft": 301, "corpus": 40, "rss_mb": 80},
  "valid": {"inputs": 5210, "accepted": 1630, "ratio": 0.3129},
- "warnings": []}
+ "timing_valid": true, "warnings": []}
 ```
 
 | 필드 | 의미 |
@@ -122,11 +122,12 @@ libFuzzer·sanitizer 출력(stdout+stderr)은 **가공하지 않고** `<run>/<ta
 | `known` | `oracle/known_signatures.json` 에 있는 시그니처면 그 ID, 아니면 `null` (= 신규 후보) |
 | `stats` | libFuzzer 마지막 상태줄 + final stats. **R4 지표 수집기 입력** |
 | `valid` | H10 카운터. `null` = 하니스가 보고하지 않음 |
-| `elapsed_s` / `cases_total` | 타깃 시작부터 이 segment 끝까지 누적 시간·케이스 → "첫 crash까지 걸린 시간" |
+| `elapsed_s` / `cases_total` | 타깃 시작부터 이 segment 끝까지 누적 시간·케이스 → "첫 crash까지 걸린 시간". **예외: `timing_valid: false` 이면 kill 시각이라 발견 시각이 아니다** |
+| `timing_valid` | **v1.2 제안(§3.1).** `false` = 리포트 도중 kill 로 구제된 finding (경고 `report_despite_kill`): `elapsed_s`/`duration_s` 가 크래시 시각이 아니므로 시간 지표에 쓰지 않는다. 없거나 `true` = 정상. `run.py` 가 항상 기록 (v1.1 record 에는 없을 수 있음) |
 
 ### 4.3 기타 산출물
 - `run.json`: 빌드 정보·인자·호스트·sanitizer env
-- `summary.json`: 타깃별 execs, exec/s, cov/ft, 고유 finding(stack_hash 별 count, known 여부)
+- `summary.json`: 타깃별 execs, exec/s, cov/ft, 고유 finding(stack_hash 별 count, known 여부). **v1.2 제안: `timing_valid: false` record 가 있는 타깃은 `exec_per_sec`·`first_finding_s`·`first_new_finding_s` 가 `null` 이 될 수 있다** (소비 코드는 `null` 을 처리해야 함: `oracle/noise_baseline.py`, `runner/metrics.py` 는 처리함). `salvaged_exit_codes`(예: `[124]`)와 `timing_valid` 도 기록
 - 러너 종료: `0` 신규 없음 · `1` 신규 후보 있음 · `2` 인프라/계약 위반
 
 크래시 입력과 로그는 `out/` (gitignore) 에만 둔다. 재현 케이스로 정리할 것만 `findings/` 규칙대로 옮긴다.

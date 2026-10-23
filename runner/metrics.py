@@ -133,6 +133,7 @@ def experiment_metrics(exp_dir):
             "first_new_crash": {"found": new_found, "not_found": total - new_found},
             "wall_s": agg([r["wall_s"] for r in rs]),
         }
+    truncated = sorted({(r["arm"], r["target"]) for r in rows if r.get("timing_invalid")})
     delta = {}
     base = aggregated.get("baseline", {})
     for arm, targets in aggregated.items():
@@ -144,8 +145,10 @@ def experiment_metrics(exp_dir):
                     c: (round(vals[c]["mean"] - base[target][c]["mean"], 4)
                         if vals[c]["mean"] is not None and base[target][c]["mean"] is not None else None)
                     for c in DELTA_COLUMNS}
+                delta[arm][target]["truncated"] = (arm, target) in truncated or ("baseline", target) in truncated
     return {"experiment": exp["name"], "reps": exp["reps"], "rows": rows,
-            "aggregated": aggregated, "observations": observations, "delta": delta}
+            "aggregated": aggregated, "observations": observations, "delta": delta,
+            "truncated": [{"arm": arm, "target": target} for arm, target in truncated]}
 
 
 def write_outputs(target_dir, result, rows):
@@ -159,14 +162,18 @@ def write_outputs(target_dir, result, rows):
             w.writerow(r)
 
 
+TRUNC = " ⚠절단"  # marks (arm, target) cells that include a campaign truncated by a kill (contract §3.1)
+
+
 def markdown_experiment(result):
+    cut_cells = {(t["arm"], t["target"]) for t in result.get("truncated", [])}
     lines = ["# %s — %d회 반복 (평균 ± 표준편차)" % (result["experiment"], result["reps"]), "",
              "| arm | target | valid ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 발견된 실행의 첫 crash (s) |",
              "|---|---|---|---|---|---|---|---|---|"]
     for arm, targets in result["aggregated"].items():
         for target, a in sorted(targets.items()):
-            lines.append("| %s | `%s` | %s | %s | %s | %s | %s | %s (%s/%s) | %s |" % (
-                arm, target, fmt(a["valid_ratio"], 3), fmt(a["exec_per_sec"], 0), fmt(a["line_pct"], 1),
+            lines.append("| %s | `%s`%s | %s | %s | %s | %s | %s | %s (%s/%s) | %s |" % (
+                arm, target, TRUNC if (arm, target) in cut_cells else "", fmt(a["valid_ratio"], 3), fmt(a["exec_per_sec"], 0), fmt(a["line_pct"], 1),
                 fmt(a["branch_pct"], 1), fmt(a["func_pct"], 1), fmt(a["unique_crash"], 1),
                 fmt(a["unique_crash_new"], 1), fmt(a["unique_crash_known"], 1), fmt(a["first_crash_s"], 2)))
     lines += ["", "## 발견 여부와 관측 시간", "",
@@ -174,13 +181,16 @@ def markdown_experiment(result):
               "|---|---|---|---|---|---|"]
     for arm, targets in result["observations"].items():
         for target, obs in sorted(targets.items()):
-            lines.append("| %s | `%s` | %d | %d / %d | %d / %d | %s |" % (
-                arm, target, obs["runs"], obs["first_crash"]["found"], obs["first_crash"]["not_found"],
+            lines.append("| %s | `%s`%s | %d | %d / %d | %d / %d | %s |" % (
+                arm, target, TRUNC if (arm, target) in cut_cells else "", obs["runs"], obs["first_crash"]["found"], obs["first_crash"]["not_found"],
                 obs["first_new_crash"]["found"], obs["first_new_crash"]["not_found"], fmt(obs["wall_s"])))
     cut = [r for r in result["rows"] if r.get("timing_invalid")]
     if cut:
-        lines += ["", "## 시간 지표 제외 (리포트 도중 강제 종료, 계약 §3.1)", "",
-                  "아래 실행은 finding 은 집계했지만 발견 시각을 알 수 없어 첫 crash 시간·exec/s 평균에서 뺐다.", ""]
+        lines += ["", "## ⚠ 절단된 캠페인 (리포트 도중 강제 종료, 계약 §3.1) — 비교 통계에 쓰지 말 것", "",
+                  "아래 실행은 크래시 시점에 프로세스가 멈춰 deadline+grace 에 kill 된 **절단 캠페인**이다. finding 은 집계했지만",
+                  "발견 시각을 알 수 없어 첫 crash 시간·exec/s 평균에서 뺐고, cases·coverage·valid ratio·unique crash 도 그 시점까지만의",
+                  "값이라 다른 실행과 비교할 수 없다. 표의 해당 (arm, target) 에 ⚠절단 표시. 또 `crash 발견` 횟수에는 포함되지만",
+                  "`첫 crash` 평균의 n 에는 빠지므로 두 값이 어긋날 수 있다.", ""]
         lines += ["- %s rep%s `%s`: %s" % (r["arm"], r["rep"], r["target"], r["timing_invalid"]) for r in cut]
     lines += ["", "첫 crash 평균·표준편차는 발견된 실행만의 값이다. 미발견 실행은 0초나 예산값으로 대체하지 않는다.",
               "각 실행의 관측 시간은 rows/CSV의 wall_s에 남긴다. 미발견을 포함한 최종 통계 처리 방식은 R4 결정 필요."]
@@ -190,7 +200,7 @@ def markdown_experiment(result):
                   "|---|---|---|---|---|---|---|---|"]
         for arm, targets in result["delta"].items():
             for target, d in sorted(targets.items()):
-                lines.append("| %s | `%s` | %s |" % (arm, target, " | ".join(
+                lines.append("| %s | `%s`%s | %s |" % (arm, target, TRUNC if d.get("truncated") else "", " | ".join(
                     "–" if d[c] is None else "%+.3g" % d[c] for c in DELTA_COLUMNS)))
     lines += ["", "unique crash = stack_hash 기준 (minimization 전). exec/s = 케이스 / 재시작 포함 wall-clock."]
     return "\n".join(lines) + "\n"

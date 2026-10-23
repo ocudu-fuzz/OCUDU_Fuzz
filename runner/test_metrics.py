@@ -106,7 +106,20 @@ class MetricsTests(unittest.TestCase):
                                                                        self.cut(630)]))
         self.assertEqual(result["aggregated"]["baseline"]["status12"]["first_crash_s"], {"mean": 10, "stdev": 0.0, "n": 1})
         self.assertEqual(result["observations"]["baseline"]["status12"]["first_crash"], {"found": 2, "not_found": 0})
-        self.assertIn("시간 지표 제외", metrics.markdown_experiment(result))
+        self.assertIn("절단된 캠페인", metrics.markdown_experiment(result))
+
+    def test_truncated_campaigns_are_flagged_in_metrics_and_markdown(self):
+        result = metrics.experiment_metrics(self.experiment_directory([self.record(finding=True, elapsed=10),
+                                                                       self.cut(630)]))
+        self.assertEqual(result["truncated"], [{"arm": "baseline", "target": "status12"}])
+        markdown = metrics.markdown_experiment(result)
+        self.assertIn("`status12` ⚠절단", markdown)
+        self.assertIn("비교 통계에 쓰지 말 것", markdown)
+        self.base = self.base / "clean"
+        self.base.mkdir()
+        clean = metrics.experiment_metrics(self.experiment_directory([self.record(finding=True, elapsed=10)]))
+        self.assertEqual(clean["truncated"], [])
+        self.assertNotIn("⚠절단", metrics.markdown_experiment(clean))
 
     def test_records_without_the_field_stay_valid(self):
         result = metrics.run_metrics(self.run_directory("old", [self.record(finding=True, elapsed=7)]))["rlc_status_fuzzer"]

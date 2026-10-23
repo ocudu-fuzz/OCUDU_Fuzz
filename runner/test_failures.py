@@ -44,7 +44,7 @@ class FailureTests(unittest.TestCase):
         self.binary.write_text(self.CUT_REPORT)
         p=self.runner()
         self.assertEqual(p.returncode,1,p.stdout+p.stderr)  # new finding, not an infrastructure error
-        self.assertIn('report cut off by kill',p.stdout)
+        self.assertIn('killed at deadline+grace',p.stdout)  # exit 124: campaign ended at the kill
         r=json.loads((self.base/'runs/test/results.jsonl').read_text().splitlines()[0])
         self.assertEqual((r['exit_code'],r['class'],r['kind'],r['stack_hash'],r['timing_valid']),
                          (124,'sanitizer','asan:heap-buffer-overflow',None,False))
@@ -60,6 +60,20 @@ class FailureTests(unittest.TestCase):
         self.assertEqual((t['first_crash_s'],t['first_new_crash_s'],t['exec_per_sec']),(None,None,None))
         self.assertIn('report_despite_kill',t['timing_invalid'])
         self.assertEqual(t['new_findings'],[[None,'asan:heap-buffer-overflow','']])
+    def test_summary_lists_the_salvaged_exit_code(self):
+        self.binary.write_text(self.CUT_REPORT)
+        self.runner()
+        s=json.loads((self.base/'runs/test/summary.json').read_text())[0]
+        self.assertEqual(s['salvaged_exit_codes'],[124])
+    def test_kill_before_deadline_is_not_reported_as_campaign_end(self):
+        # -9 (e.g. OOM killer) before the deadline: the runner restarts as for any finding; do not claim the campaign ended
+        self.binary.write_text(self.CUT_REPORT.replace('import time\n','import time\nprint("#2 INITED cov: 1 ft: 1 corp: 1/1b exec/s: 0 rss: 30Mb")\n')
+                               .replace('time.sleep(10)','import os,signal; os.kill(os.getpid(),signal.SIGKILL)'))
+        p=self.runner()
+        self.assertIn('report cut off by kill (-9/137)',p.stdout)
+        self.assertNotIn('campaign ended',p.stdout)
+        s=json.loads((self.base/'runs/test/summary.json').read_text())[0]
+        self.assertEqual(s['salvaged_exit_codes'],[-9])
     def test_normal_run_has_valid_timing(self):
         p=self.runner()
         self.assertEqual(p.returncode,0,p.stderr)
@@ -90,7 +104,7 @@ class FailureTests(unittest.TestCase):
         self.assertEqual(index['runs'][0]['salvaged_targets'],['mock_fuzzer'])
         metrics=json.loads(next((self.base/'exp').glob('*/metrics.json')).read_text())
         self.assertIsNone(metrics['rows'][0]['first_crash_s'])
-        self.assertIn('시간 지표 제외',next((self.base/'exp').glob('*/metrics.md')).read_text())
+        self.assertIn('절단된 캠페인',next((self.base/'exp').glob('*/metrics.md')).read_text())
     def test_normal_run(self):
         p=self.runner()
         self.assertEqual(p.returncode,0,p.stderr)

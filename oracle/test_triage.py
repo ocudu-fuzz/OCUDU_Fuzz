@@ -192,6 +192,31 @@ class WallTimeoutSalvageTests(unittest.TestCase):
                 self.assertEqual(r["kind"], "asan:" + kind)
 
 
+    def test_summary_of_another_tool_does_not_replace_the_selected_header(self):
+        log = START + ASAN_HEAD + "SUMMARY: libFuzzer: timeout\n"
+        r = triage.triage(124, log, known=[])
+        self.assertEqual((r["class"], r["kind"]), ("sanitizer", "asan:heap-buffer-overflow"))
+        log = START + CUT_HEADERS["T"][0] + "SUMMARY: AddressSanitizer: heap-buffer-overflow /x.cpp:1 in f()\n"
+        r = triage.triage(124, log, known=[])
+        self.assertEqual((r["class"], r["kind"]), ("timeout", "libfuzzer:timeout"))
+
+    def test_same_tool_summary_is_used_after_the_header(self):
+        # header says 'heap-buffer-overflow', the later ASan SUMMARY refines nothing but must agree
+        log = START + ASAN_HEAD + "SUMMARY: AddressSanitizer: heap-buffer-overflow /x.cpp:1 in f()\n"
+        self.assertEqual(triage.triage(124, log, known=[])["kind"], "asan:heap-buffer-overflow")
+        leak = START + CUT_HEADERS["L"][0] + "SUMMARY: AddressSanitizer: 64 byte(s) leaked in 1 allocation(s).\n"
+        r = triage.triage(124, leak, known=[])
+        self.assertEqual((r["class"], r["kind"]), ("leak", "lsan:leak"))
+
+    def test_libfuzzer_const_input_header_matches_its_summary_kind(self):
+        # real libFuzzer 18: "ERROR: libFuzzer: fuzz target overwrites its const input" / "SUMMARY: libFuzzer: overwrites-const-input"
+        header = "==14497== ERROR: libFuzzer: fuzz target overwrites its const input\n"
+        full = triage.triage(77, START + header + "SUMMARY: libFuzzer: overwrites-const-input\n", known=[])
+        cut = triage.triage(124, START + header, known=[])
+        self.assertEqual(full["kind"], "libfuzzer:overwrites-const-input")
+        self.assertEqual((cut["class"], cut["kind"]), ("libfuzzer", full["kind"]))
+
+
 class TrueTimeoutTests(unittest.TestCase):
     """No report header -> stays wall_timeout (no misclassification)."""
 
@@ -223,7 +248,9 @@ class TrueTimeoutTests(unittest.TestCase):
                 self.assertEqual(r["warnings"], [])
 
     def test_ubsan_location_forms(self):
-        for prefix in ("/src/x.cpp:3:7", "/src/x.cpp:3", "<unknown>", "(libfoo.so+0x1234)"):
+        for prefix in ("/src/x.cpp:3:7", "/src/x.cpp:3", "<unknown>", "(libfoo.so+0x1234)",
+                       "/home/user name/my src/x.cpp:3:7", "src/x.cpp:3:7", "./x.cpp:3", "../lib/x.cpp:30:2",
+                       "C:/proj/x.cpp:3:7"):
             with self.subTest(prefix=prefix):
                 r = triage.triage(124, START + "%s: runtime error: signed integer overflow: 1 + 2\n" % prefix, known=[])
                 self.assertEqual(r["kind"], "ubsan:signed-integer-overflow")

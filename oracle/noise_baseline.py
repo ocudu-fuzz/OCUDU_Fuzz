@@ -51,6 +51,18 @@ def replay(binary, seeds, env):
             "cov": int(m.group(1)) if m else None, "ft": int(m.group(2)) if m else None}
 
 
+def table_row(name, seed, summary, known, minutes, new_count):
+    """Markdown row for one target. summary["exec_per_sec"] is None when the run was killed after a cut-off report
+    (record timing_valid=false, contract §3.1), so it is printed as '-' (and marked) instead of %d-formatted."""
+    eps = "-" if summary["exec_per_sec"] is None else "%d" % summary["exec_per_sec"]
+    if summary.get("timing_valid") is False:
+        eps += " (시간 무효)"
+    return "| `%s` | %d | %s | %s | %d | %s | %s | %d (%.1f/분) | %d |" % (
+        name, seed["seeds"], "있음" if seed["seed_reports"] else "0",
+        "O" if seed["deterministic"] else "**X**", summary["execs"], eps, summary["cov"],
+        known, known / minutes, new_count)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build-dir", default=str(ROOT / "build" / "fuzz"))
@@ -104,10 +116,7 @@ def main():
         known = sum(f["count"] for f in s["findings"] if f["known"])
         new = [f for f in s["findings"] if not f["known"]]
         result["targets"][n] = {"seed": seed_info[n], "fuzz": s}
-        rows.append("| `%s` | %d | %s | %s | %d | %d | %s | %d (%.1f/분) | %d |" % (
-            n, seed_info[n]["seeds"], "있음" if seed_info[n]["seed_reports"] else "0",
-            "O" if seed_info[n]["deterministic"] else "**X**", s["execs"], s["exec_per_sec"], s["cov"],
-            known, known / minutes, len(new)))
+        rows.append(table_row(n, seed_info[n], s, known, minutes, len(new)))
     (out / "noise_baseline.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
 
     print("\n| 타깃 | 시드 수 | 시드 리포트 | 재실행 결정성 | execs | exec/s | cov | known 크래시 | 신규 후보(고유) |")

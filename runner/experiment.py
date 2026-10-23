@@ -27,9 +27,11 @@ Usage
 
 Output: <out>/<name>-<stamp>/{experiment.json, <arm>/rep<k>/ (runner output), metrics.*}
 Arms run one after another (never concurrently) so exec/s is not polluted (R4 "동일 머신 단독 실행").
-A run with a finding classified from a report cut off by the wall-clock kill (warning report_despite_kill, contract
-§3.1, seen on WSL2) fails the experiment: that target's campaign ended at the kill and its time metrics are invalid.
---allow-salvaged keeps going and records it in experiment.json.
+A run with a finding classified from a report cut off by a kill (warning report_despite_kill, contract §3.1, seen on
+WSL2) fails the experiment: the process stalled at the crash and was killed at deadline+grace, so that target's
+campaign is truncated (cases, coverage, valid ratio, unique crashes too, not only time metrics).
+--allow-salvaged keeps going, records it in experiment.json and marks those targets in metrics; such runs must not
+be used in comparison statistics.
 """
 
 import argparse
@@ -114,8 +116,9 @@ def main():
     ap.add_argument("--parallel", type=int, default=0, help="targets at once within an arm (default: runner)")
     ap.add_argument("--coverage", action="store_true", help="replay each rep's corpus on the coverage build")
     ap.add_argument("--allow-salvaged", action="store_true",
-                    help="do not fail on findings salvaged from a killed process (contract §3.1); time metrics of "
-                         "those runs stay empty")
+                    help="do not fail on findings salvaged from a killed process (contract §3.1). Those runs are "
+                         "truncated campaigns (time metrics empty; cases, coverage, valid ratio and unique crashes "
+                         "also stop at the crash): do not use them in comparison statistics")
     args = ap.parse_args()
 
     cfg = json.loads(Path(args.config).read_text())
@@ -189,9 +192,10 @@ def main():
             if salvaged:
                 entry["salvaged_targets"] = salvaged
                 if not args.allow_salvaged:
-                    fail("%s rep%d: finding(s) classified from a report cut off by the wall-clock kill (%s, "
-                         "contract §3.1) in %s; the campaign of those targets ended at the kill and their time "
-                         "metrics are invalid. Run on a host without the hang, or pass --allow-salvaged"
+                    fail("%s rep%d: finding(s) classified from a report cut off by a kill (%s, contract §3.1) in %s; "
+                         "the process stalled at the crash and was killed at deadline+grace (or a slow report "
+                         "close to the deadline), so the campaign is truncated and its metrics are not comparable. "
+                         "Run on a host without the hang, or pass --allow-salvaged"
                          % (arm, k, runner.triage.SALVAGE_WARNING, ", ".join(salvaged)))
             if args.coverage:
                 target_map = run_dir / "coverage-map.json"
