@@ -102,4 +102,59 @@ inline void count_input(bool accepted)
   slots[1] += accepted ? 1 : 0;
 }
 
+namespace detail {
+
+/// PROPOSED (contract H11, v1.2 proposal; name and call site are a team decision, R2): two uint64 counters
+/// {mutate calls, fallbacks} in a MAP_SHARED file mapping, separate from the H10 file above (whose 16-byte layout and
+/// env variable are unchanged). Same mechanism as input_counter, other environment variable.
+struct mutation_counter {
+  uint64_t* slots = nullptr; // [0] = mutate calls, [1] = calls that fell back to libFuzzer's default mutation
+  uint64_t  local[2]{};
+  bool      init = false;
+
+  void open_from_env()
+  {
+    init             = true;
+    const char* path = std::getenv("OCUDU_FUZZ_MUTATION_STATS_FILE");
+    if (path == nullptr) {
+      return;
+    }
+    int fd = ::open(path, O_RDWR | O_CREAT, 0644);
+    if (fd < 0) {
+      return;
+    }
+    if (::ftruncate(fd, sizeof(local)) == 0) {
+      void* p = ::mmap(nullptr, sizeof(local), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+      if (p != MAP_FAILED) {
+        slots = static_cast<uint64_t*>(p);
+      }
+    }
+    ::close(fd);
+  }
+};
+
+inline mutation_counter& mutations()
+{
+  static mutation_counter c;
+  return c;
+}
+
+} // namespace detail
+
+/// PROPOSED API (contract H11, v1.2 proposal): a field-aware mutator reports every mutate() call; `fallback` = the
+/// call could not apply a field mutation and used libFuzzer's default mutation instead (R4 "fallback ratio").
+/// Nothing in this repository calls it yet: the call belongs to the R2/R3 mutator. Does not touch count_input().
+/// The runner turns the counts into metrics.csv `fallback_ratio` (file named by OCUDU_FUZZ_MUTATION_STATS_FILE:
+/// two little-endian uint64 {calls, fallback}). Without that variable the counts stay in memory only.
+inline void count_mutation(bool fallback)
+{
+  detail::mutation_counter& c = detail::mutations();
+  if (!c.init) {
+    c.open_from_env();
+  }
+  uint64_t* slots = c.slots != nullptr ? c.slots : c.local;
+  ++slots[0];
+  slots[1] += fallback ? 1 : 0;
+}
+
 } // namespace ocudu_fuzz

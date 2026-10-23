@@ -199,6 +199,40 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("| `rlc_status_fuzzer` | 77 |", (directory / "metrics.md").read_text())
 
+    def with_mutation(self, record, calls, fallback):
+        record["mutation"] = {"calls": calls, "fallback": fallback, "ratio": round(fallback / calls, 4)}
+        return record
+
+    def test_fallback_ratio_sums_segments_and_is_empty_when_not_reported(self):
+        first = self.with_mutation(self.record(), 100, 25)
+        second = self.record()
+        second["segment"] = 1
+        self.with_mutation(second, 300, 75)
+        result = metrics.run_metrics(self.run_directory("fb", [first, second]))["rlc_status_fuzzer"]
+        self.assertEqual((result["fallback_ratio"], result["mutate_calls"]), (0.25, 400))
+        silent = metrics.run_metrics(self.run_directory("nofb", [self.record()]))["rlc_status_fuzzer"]
+        self.assertEqual((silent["fallback_ratio"], silent["mutate_calls"]), (None, None))   # not 0
+
+    def test_baseline_arm_has_a_blank_fallback_column_and_the_aware_arm_a_value(self):
+        runs, expected = [], {}
+        for arm in ("baseline", "field-aware"):
+            record = self.record(elapsed=5)
+            if arm == "field-aware":
+                self.with_mutation(record, 1000, 40)
+            directory = self.run_directory("arm-" + arm, [record])
+            runs.append({"arm": arm, "rep": 0, "run_dir": str(directory), "targets": {"status12": "rlc_status_fuzzer"}})
+        (self.base / "experiment.json").write_text(json.dumps({"name": "fb", "reps": 1, "runs": runs}))
+        p = subprocess.run([sys.executable, str(ROOT / "runner/metrics.py"), str(self.base)],
+                           capture_output=True, text=True, timeout=10)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        with (self.base / "metrics.csv").open() as stream:
+            rows = {r["arm"]: r for r in csv.DictReader(stream)}
+        self.assertEqual(rows["baseline"]["fallback_ratio"], "")
+        self.assertEqual(rows["field-aware"]["fallback_ratio"], "0.04")
+        result = json.loads((self.base / "metrics.json").read_text())
+        self.assertNotIn("fallback_ratio", result["delta"]["field-aware"]["status12"])   # not a delta column
+        self.assertIn("fallback ratio", (self.base / "metrics.md").read_text())
+
     def test_cli_writes_outcomes_and_observation_time_to_csv(self):
         self.experiment_directory([self.record(finding=True, elapsed=10), self.record()])
         p = subprocess.run([sys.executable, str(ROOT / "runner/metrics.py"), str(self.base)],

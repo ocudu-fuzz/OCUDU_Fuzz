@@ -5,6 +5,8 @@ Reads runner output (results.jsonl, summary.json, coverage.json) and computes, p
 
   metric            definition used here                                              source
   valid_ratio       accepted / inputs reported by the harness (contract H10)          results.jsonl "valid"
+  fallback_ratio    sum(fallback) / sum(mutate calls) of the field-aware mutator       results.jsonl "mutation"
+                    (contract H11 proposal; empty for baseline / non-reporting binaries)
   exec_per_sec      cases / wall-clock seconds incl. restarts ("mutation·실행·판정 전체") results.jsonl
   line/branch/func  llvm-cov %, MAC/RLC sources only                                  coverage.json
   unique_crash      distinct stack_hash among findings (all / known / new)            results.jsonl
@@ -33,7 +35,7 @@ import statistics
 import sys
 from pathlib import Path
 
-COLUMNS = ["valid_ratio", "exec_per_sec", "line_pct", "branch_pct", "func_pct", "unique_crash", "unique_crash_new",
+COLUMNS = ["valid_ratio", "fallback_ratio", "exec_per_sec", "line_pct", "branch_pct", "func_pct", "unique_crash", "unique_crash_new",
            "unique_crash_known", "first_crash_s", "first_new_crash_s", "cases", "libfuzzer_cov"]
 DELTA_COLUMNS = ["valid_ratio", "line_pct", "branch_pct", "func_pct", "unique_crash", "unique_crash_new"]
 FINDING_CLASSES = {"sanitizer", "abort", "leak", "timeout", "oom", "deadly_signal", "target_exited", "libfuzzer"}
@@ -60,6 +62,8 @@ def run_metrics(run_dir):
         known = {r["stack_hash"] or r["kind"] for r in findings if r["known"]}
         vin = sum(r["valid"]["inputs"] for r in recs if r.get("valid"))
         vacc = sum(r["valid"]["accepted"] for r in recs if r.get("valid"))
+        mcalls = sum(r["mutation"]["calls"] for r in recs if r.get("mutation"))
+        mfall = sum(r["mutation"]["fallback"] for r in recs if r.get("mutation"))
         cases = recs[-1].get("cases_total") or sum(r["stats"].get("execs", 0) for r in recs)
         wall = recs[-1].get("elapsed_s") or sum(r["duration_s"] for r in recs)
         timed = lambda r: r is not None and r.get("timing_valid", True)  # noqa: E731
@@ -84,6 +88,10 @@ def run_metrics(run_dir):
             # libFuzzer -seed of segment 0 (the rep seed); later segments use seed + segment (runner/README.md)
             "seed": recs[0].get("seed"),
             "valid_ratio": round(vacc / vin, 4) if vin else None,
+            # field-aware mutator only (contract H11 proposal): fallback mutate() calls / all mutate() calls. None for the
+            # baseline arm and for binaries that do not report (never 0 as a stand-in).
+            "fallback_ratio": round(mfall / mcalls, 4) if mcalls else None,
+            "mutate_calls": mcalls or None,
             "exec_per_sec": int(cases / wall) if wall and not cut else None,
             "line_pct": cov.get("lines", {}).get("percent"),
             "branch_pct": cov.get("branches", {}).get("percent"),
@@ -190,12 +198,13 @@ TRUNC = " ⚠절단"  # marks (arm, target) cells that include a campaign trunca
 def markdown_experiment(result):
     cut_cells = {(t["arm"], t["target"]) for t in result.get("truncated", [])}
     lines = ["# %s — %d회 반복 (평균 ± 표준편차)" % (result["experiment"], result["reps"]), "",
-             "| arm | target | valid ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 발견된 실행의 첫 crash (s) |",
-             "|---|---|---|---|---|---|---|---|---|"]
+             "| arm | target | valid ratio | fallback ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 발견된 실행의 첫 crash (s) |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     for arm, targets in result["aggregated"].items():
         for target, a in sorted(targets.items()):
-            lines.append("| %s | `%s`%s | %s | %s | %s | %s | %s | %s (%s/%s) | %s |" % (
-                arm, target, TRUNC if (arm, target) in cut_cells else "", fmt(a["valid_ratio"], 3), fmt(a["exec_per_sec"], 0), fmt(a["line_pct"], 1),
+            lines.append("| %s | `%s`%s | %s | %s | %s | %s | %s | %s | %s (%s/%s) | %s |" % (
+                arm, target, TRUNC if (arm, target) in cut_cells else "", fmt(a["valid_ratio"], 3), fmt(a["fallback_ratio"], 3),
+                fmt(a["exec_per_sec"], 0), fmt(a["line_pct"], 1),
                 fmt(a["branch_pct"], 1), fmt(a["func_pct"], 1), fmt(a["unique_crash"], 1),
                 fmt(a["unique_crash_new"], 1), fmt(a["unique_crash_known"], 1), fmt(a["first_crash_s"], 2)))
     seeds = sorted({(r["rep"], r["seed"]) for r in result["rows"] if r.get("seed") is not None})

@@ -138,6 +138,22 @@ def read_valid(path):
     return {"inputs": inputs, "accepted": accepted, "ratio": round(accepted / inputs, 4)}
 
 
+def read_mutation(path):
+    """Mutation counter (contract H11 proposal): two little-endian uint64 {calls, fallback}, kept in a file separate
+    from the H10 counter. None when the harness does not call ocudu_fuzz::count_mutation() (file absent / wrong size
+    / no calls)."""
+    try:
+        raw = Path(path).read_bytes()
+    except OSError:
+        return None
+    if len(raw) != 16:
+        return None
+    calls, fallback = struct.unpack("<QQ", raw)
+    if calls == 0:
+        return None
+    return {"calls": calls, "fallback": fallback, "ratio": round(fallback / calls, 4)}
+
+
 def run_target(target, args, run_dir, run_meta, env):
     name = target["name"]
     tdir = run_dir / name
@@ -166,6 +182,7 @@ def run_target(target, args, run_dir, run_meta, env):
             budget = ["-runs=%d" % cases_left]
         log_path = logs / ("segment-%03d.log" % segment)
         stats_path = logs / ("segment-%03d.valid.bin" % segment)
+        mutation_path = logs / ("segment-%03d.mutation.bin" % segment)
         cmd = [target["path"], str(corpus),
                "-max_total_time=%d" % remaining] + budget + [
                "-timeout=%d" % args.timeout,
@@ -178,7 +195,7 @@ def run_target(target, args, run_dir, run_meta, env):
                "-seed=%d" % (args.seed + segment)] + args.libfuzzer_arg
         started = dt.datetime.now(dt.timezone.utc)
         t0 = time.monotonic()
-        seg_env = dict(env, OCUDU_FUZZ_STATS_FILE=str(stats_path))
+        seg_env = dict(env, OCUDU_FUZZ_STATS_FILE=str(stats_path), OCUDU_FUZZ_MUTATION_STATS_FILE=str(mutation_path))
         with open(log_path, "wb") as log_file:
             try:
                 p = subprocess.run(cmd, env=seg_env, stdout=log_file, stderr=subprocess.STDOUT,
@@ -214,6 +231,7 @@ def run_target(target, args, run_dir, run_meta, env):
         # happened at an unknown time before the kill, so elapsed_s/duration_s are not its time.
         record["timing_valid"] = not any(w.startswith(triage.SALVAGE_WARNING) for w in result["warnings"])
         record["valid"] = valid
+        record["mutation"] = read_mutation(mutation_path)
         if record["artifact"]:
             art = Path(record["artifact"])
             if art.exists():
@@ -253,6 +271,8 @@ def summarize(name, records):
     last = next((r["stats"] for r in reversed(records) if r["stats"].get("cov") is not None), {})
     vin = sum(r["valid"]["inputs"] for r in records if r.get("valid"))
     vacc = sum(r["valid"]["accepted"] for r in records if r.get("valid"))
+    mcalls = sum(r["mutation"]["calls"] for r in records if r.get("mutation"))
+    mfall = sum(r["mutation"]["fallback"] for r in records if r.get("mutation"))
     first = next((r for r in records if r["class"] in FINDING_CLASSES), None)
     first_new = next((r for r in records if r["class"] in FINDING_CLASSES and not r["known"]), None)
     timing_valid = all(r.get("timing_valid", True) for r in records)
@@ -266,6 +286,7 @@ def summarize(name, records):
             "corpus": last.get("corpus"), "infra_errors": sum(r["class"] == "infra_error" for r in records),
             "cases": records[-1]["cases_total"] if records else 0,
             "valid_ratio": round(vacc / vin, 4) if vin else None, "valid_inputs": vin,
+            "fallback_ratio": round(mfall / mcalls, 4) if mcalls else None, "mutate_calls": mcalls,
             "first_finding_s": finding_time(first),
             "first_new_finding_s": finding_time(first_new),
             "warnings": sorted({w for r in records for w in r["warnings"]}),

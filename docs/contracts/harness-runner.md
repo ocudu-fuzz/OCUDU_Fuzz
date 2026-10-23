@@ -43,6 +43,7 @@
 | 케이스 예산 | `--runs N` 이면 `-runs=<남은 케이스>`. 재시작해도 합계 N 을 지킨다 (시드 실행 포함, 크래시 입력 때문에 최대 수십 건 초과 가능) | R4 "케이스 수" |
 | valid 보고 | `OCUDU_FUZZ_STATS_FILE=<run>/<target>/logs/segment-NNN.valid.bin` — `count_input()` 이 이 파일을 mmap 해 {inputs, accepted} uint64 2개를 갱신 | 크래시로 죽어도 값이 남음 |
 | 실험 seed | `experiment.py`: rep k 의 `--seed` = `base_seed + seed_stride × k`(기본 stride 1,000,000, 모든 arm 동일), segment n 의 libFuzzer `-seed` = rep seed + n. 이전(~2026-10-23)에는 stride 1,000 | `runner/README.md` "시간 예산 실험". 실제 parallel·libFuzzer 값·budget 은 `run.json`/`experiment.json` 에 기록 |
+| mutation 보고 (**v1.2 제안, H11**) | `OCUDU_FUZZ_MUTATION_STATS_FILE=<run>/<target>/logs/segment-NNN.mutation.bin` — `count_mutation()` 이 이 파일을 mmap 해 {calls, fallback} uint64 2개를 갱신. **H10 의 `…valid.bin`(16바이트) 과 별개 파일** | R4 "fallback ratio". 호출하지 않는 바이너리(baseline 등)는 값 없음(`null`) |
 | 비교군 라벨 | `--mode baseline`(libFuzzer 기본 mutation) / `field-aware` / 기타 → record 의 `mode` | `runner/experiment.py` 가 설정 |
 | 크래시 후 | 같은 corpus 로 **재시작**해 시간 예산을 끝까지 쓴다. 크래시 입력은 artifacts 로 옮기고 corpus 에서 뺀다 | 크래시 하나로 캠페인이 끝나지 않게 |
 
@@ -122,6 +123,7 @@ libFuzzer·sanitizer 출력(stdout+stderr)은 **가공하지 않고** `<run>/<ta
 | `known` | `oracle/known_signatures.json` 에 있는 시그니처면 그 ID, 아니면 `null` (= 신규 후보) |
 | `stats` | libFuzzer 마지막 상태줄 + final stats. **R4 지표 수집기 입력** |
 | `valid` | H10 카운터. `null` = 하니스가 보고하지 않음 |
+| `mutation` | **v1.2 제안(H11).** `{calls, fallback, ratio}`. `null` = 보고하지 않음 (baseline 바이너리 등) |
 | `elapsed_s` / `cases_total` | 타깃 시작부터 이 segment 끝까지 누적 시간·케이스 → "첫 crash까지 걸린 시간". **예외: `timing_valid: false` 이면 kill 시각이라 발견 시각이 아니다** |
 | `timing_valid` | **v1.2 제안(§3.1).** `false` = 리포트 도중 kill 로 구제된 finding (경고 `report_despite_kill`): `elapsed_s`/`duration_s` 가 크래시 시각이 아니므로 시간 지표에 쓰지 않는다. 없거나 `true` = 정상. `run.py` 가 항상 기록 (v1.1 record 에는 없을 수 있음) |
 
@@ -189,3 +191,15 @@ FA 는 기본 이름의 `_fuzzer` 앞에 `_fa` 를 넣는다 (`<stem>_fa_fuzzer`
 
 실험은 arm별 7개를 명시한다. `--targets all`은 기본/FA 모두 선택하므로 최종 비교에는 사용하지 않는다.
 타깃 병렬도·실행 예산·coverage 파일 범위는 R4 정책을 따르며 이번 변경에서 새로 확정하지 않는다.
+
+### H11 count_mutation — v1.2 제안, **R2 결정 대기 (이름·호출 위치)**
+
+R4 "fallback ratio" (field-aware `mutate()` 호출 중 필드 변형을 적용하지 못하고 libFuzzer 기본 변형으로 되돌린 비율, field-aware arm 만)를
+재기 위한 공유 카운터. R1 쪽만 구현한 **가안**이다: `harness_common.h` 의 `ocudu_fuzz::count_mutation(bool fallback)`
+(별도 mmap 파일 `OCUDU_FUZZ_MUTATION_STATS_FILE`, `{calls, fallback}`), 러너가 segment 별 파일을 지정·읽어 record `mutation`·summary
+`fallback_ratio`·`mutate_calls`·metrics `fallback_ratio`(Σfallback / Σcalls, 호출이 없으면 빈칸)로 올린다.
+- **저장소의 어떤 하니스·mutator 도 아직 호출하지 않는다.** 호출은 R2/R3 mutator 몫이고, 호출 위치(공통 `mutate()` 안 vs 하니스의 `LLVMFuzzerCustomMutator`)와
+  API 이름은 R2 가 정해 이 절에 반영한다 (R3 #38 §5·§7: 실제 바이트가 안 바뀌어도 기본 변형을 불렀으면 fallback, `max_size=0` 경로는 호출 수에만 포함,
+  mutator 안에서 `count_input()` 호출 금지, H10 과 분리).
+- H10 파일(`OCUDU_FUZZ_STATS_FILE`, 16바이트 `{inputs, accepted}`)의 형식·환경 변수는 **변경하지 않았다** (바꾸면 `read_valid` 의 길이 검사로 valid ratio 가 사라진다).
+- R2·R3 동의 + decision-log 기록 전까지 제안 상태.

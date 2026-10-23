@@ -17,6 +17,7 @@ python3 runner/metrics.py out/runs/<run_id>                # 러너 실행 1회
 | R4 지표 | 여기서 계산하는 값 | 출처 | 비고 |
 |---|---|---|---|
 | Valid ratio | 하니스가 보고한 accepted / inputs | 계약 H10 `count_input()` | 하니스가 호출하지 않으면 `–` (현재 R3 하니스는 미호출) |
+| Fallback ratio (제안) | field-aware mutator 의 fallback `mutate()` 호출 / 전체 호출 (Σ segment) | 계약 H11 제안 `count_mutation()`, record `mutation` | **field-aware arm 만**. baseline·미보고 바이너리는 빈칸(0 아님), delta 열 아님. 저장소의 mutator 는 아직 호출하지 않음 (R2 결정 대기) |
 | Exec/s | 케이스 수 / 재시작 포함 wall-clock | `cases_total`, `elapsed_s` | "mutation·실행·판정 전체 포함" 정의대로 크래시 재시작 비용까지 포함 |
 | Coverage | llvm-cov line/branch/function %, MAC/RLC 파일 한정 | `coverage.json` (`--coverage`) | `runner/coverage-baseline.md` |
 | Unique crash | finding 의 고유 `stack_hash` 수 (전체 / 신규 / known) | `results.jsonl` | **minimization 전**. tmin 은 M3 "크래시 최소화 + dedup" |
