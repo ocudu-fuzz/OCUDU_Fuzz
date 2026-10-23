@@ -26,3 +26,18 @@ python3 oracle/triage.py classify --log <segment.log> --exit-code 86
 `report_despite_kill` 경고를 단다 (계약 §3.1, v1.2 제안 — WSL2 에서 리포트 도중 멈추는 문제). 러너는 그 record 를
 `timing_valid: false` 로 표시해 시간 지표에서 뺀다.
 테스트: `python3 -m unittest oracle/test_triage.py`
+
+## 크래시 최소화 (`minimize.py`, M3)
+
+```bash
+# 입력 하나: libFuzzer -minimize_crash=1 → 결과를 oracle 로 3회 재현해 stack_hash 가 같을 때만 채택
+python3 oracle/triage.py minimize --binary build/fuzz/harnesses/<target> --input crash-<sha1> --out min.bin [--max-total-time 60]
+# 실행 하나: summary.json 의 finding 마다 대표 artifact 를 <run>/<target>/minimized/<sha1>.{bin,json} 으로
+python3 oracle/triage.py minimize-run out/runs/<run_id> --build-dir build/fuzz [--include-known] [--include-slow]
+```
+`status`: `minimized`(더 짧고 stack_hash 3/3 일치) · `already_minimal` · `slipped`(줄이니 다른 버그 → 원본 유지, 후보는 `<out>.slipped`) ·
+`not_reproduced` · `stackless` · `skipped_slow`(timeout/oom/leak, `--include-slow`) · `skipped_known`(`--include-known`).
+바깥 시간 제한은 필수다(WSL2 에서 리포트 도중 멈출 수 있음, 계약 §3.1). `artifacts/` 에는 쓰지 않는다.
+`oracle/sanitizer.env` 에 `dedup_token_length` 가 없어 libFuzzer 자체의 "다른 버그로 미끄러짐" 검사가 꺼져 있으므로 보조로 켜지만(`--dedup-token-length`),
+최종 판정은 항상 stack_hash 재현이다 (MAC `3E003E00`: 토큰 끄면 B → A 로 미끄러지고 `slipped` 로 잡힘, 실측).
+**unique crash 를 최소화 전/후 어느 쪽으로 집계할지는 R4 결정**이라 `metrics.py` 는 여전히 최소화 전 stack_hash 기준이다.

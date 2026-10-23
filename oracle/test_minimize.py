@@ -1,0 +1,175 @@
+"""oracle/minimize.py with a mock libFuzzer binary (no OCUDU build needed)."""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ORACLE = Path(__file__).resolve().parent
+sys.path.insert(0, str(ORACLE))
+import minimize  # noqa: E402
+
+# Repro mode (last argument = input file): the first byte selects the behaviour; an 'X' anywhere changes the top frame
+# (= a different bug). Minimize mode (-minimize_crash=1): MOCK_MIN decides what is written to -exact_artifact_path.
+MOCK = r"""#!/usr/bin/env python3
+import os, sys, time
+args = sys.argv[1:]
+data = open(args[-1], "rb").read()
+if any(a == "-minimize_crash=1" for a in args):
+    path = next(a.split("=", 1)[1] for a in args if a.startswith("-exact_artifact_path="))
+    mode = os.environ.get("MOCK_MIN", "shrink")
+    if mode == "shrink":
+        open(path, "wb").write(data[:2])
+    elif mode == "same-size":
+        open(path, "wb").write(data)
+    elif mode == "slip":
+        open(path, "wb").write(b"CX")
+    elif mode == "hang":
+        time.sleep(60)
+    sys.exit(0)
+
+def report(top, extra=""):
+    print("==1==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x1 at pc 0x2 bp 0x3 sp 0x4")
+    print("READ of size 1 at 0x1 thread T0")
+    print(top)
+    print("    #2 0x3 in LLVMFuzzerTestOneInput /src/h.cpp:7:1")
+    print("SUMMARY: AddressSanitizer: heap-buffer-overflow /src/p.cpp:1:1 in f")
+    sys.exit(86)
+
+first = data[:1]
+if first == b"C":
+    report("    #0 0x1 in %s /src/p.cpp:10:1\n    #1 0x2 in outer /src/p.cpp:20:1" %
+           ("parser_b" if b"X" in data else "parser_a"))
+if first == b"K":   # matches oracle/known_signatures.json MAC-LBSR-A
+    report("    #0 0x1 in ocudu::byte_buffer_reader::operator*() /x/byte_buffer.h:481:5\n"
+           "    #1 0x2 in ocudu::decode_lbsr(int) /x/ul_bsr.cpp:89:3")
+if first == b"T":
+    print("==1== ERROR: libFuzzer: timeout after 11 seconds")
+    print("SUMMARY: libFuzzer: timeout")
+    sys.exit(70)
+if first == b"S":   # crash without any stack
+    print("==1==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x1")
+    sys.exit(86)
+sys.exit(0)
+"""
+
+
+class MinimizeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.binary = self.base / "mock_fuzzer"
+        self.binary.write_text(MOCK)
+        self.binary.chmod(0o755)
+
+    def make_input(self, content, name="crash"):
+        path = self.base / name
+        path.write_bytes(content)
+        return path
+
+    def run_min(self, content, mode="shrink", **kw):
+        import os
+        os.environ["MOCK_MIN"] = mode
+        self.addCleanup(os.environ.pop, "MOCK_MIN", None)
+        return minimize.minimize(self.binary, self.make_input(content), self.base / "out" / "min.bin",
+                                 max_total_time=kw.pop("max_total_time", 5), grace=1, **kw)
+
+    def test_minimized_when_the_shorter_input_has_the_same_stack_hash_three_times(self):
+        r = self.run_min(b"CCCCCCCC")
+        self.assertEqual(r["status"], "minimized")
+        self.assertEqual(r["repro"], "3/3")
+        self.assertEqual((r["size"], r["minimized_size"]), (8, 2))
+        self.assertEqual((self.base / "out/min.bin").read_bytes(), b"CC")
+        self.assertEqual(r["minimized_sha1"], hashlib.sha1(b"CC").hexdigest())
+        self.assertEqual(r["stack_hash"], minimize.triage.repro(str(self.binary), str(self.base / "out/min.bin"))[0]["stack_hash"])
+        self.assertEqual(r["kind"], "asan:heap-buffer-overflow")
+        self.assertTrue(Path(r["libfuzzer_log"]).exists())
+
+    def test_slipped_keeps_the_original_and_stores_the_candidate_aside(self):
+        r = self.run_min(b"CCCCCC", mode="slip")                  # candidate crashes in parser_b: another bug
+        self.assertEqual(r["status"], "slipped")
+        self.assertEqual(r["repro"], "0/3")
+        self.assertEqual((self.base / "out/min.bin").read_bytes(), b"CCCCCC")
+        self.assertEqual((self.base / "out/min.bin.slipped").read_bytes(), b"CX")
+
+    def test_already_minimal_when_libfuzzer_writes_nothing_or_nothing_shorter(self):
+        for mode in ("none", "same-size"):
+            with self.subTest(mode=mode):
+                r = self.run_min(b"CCCC", mode=mode)
+                self.assertEqual(r["status"], "already_minimal")
+                self.assertEqual((self.base / "out/min.bin").read_bytes(), b"CCCC")
+                self.assertFalse((self.base / "out/min.bin.candidate").exists())
+
+    def test_outer_timeout_is_mandatory_and_leaves_the_original(self):
+        r = self.run_min(b"CCCC", mode="hang", max_total_time=1)
+        self.assertEqual(r["libfuzzer_exit"], "timeout")
+        self.assertEqual(r["status"], "already_minimal")
+        self.assertEqual((self.base / "out/min.bin").read_bytes(), b"CCCC")
+
+    def test_input_that_does_not_crash_is_not_reproduced(self):
+        r = self.run_min(b"NNNN")
+        self.assertEqual(r["status"], "not_reproduced")
+        self.assertFalse((self.base / "out/min.bin").exists())
+
+    def test_slow_classes_and_known_findings_are_skipped_unless_asked(self):
+        self.assertEqual(self.run_min(b"TTTT")["status"], "skipped_slow")
+        known = self.run_min(b"KKKKKK")
+        self.assertEqual((known["status"], known["known"]), ("skipped_known", "MAC-LBSR-A"))
+        # with the flag the finding is processed (the mock shrinks to b"KK", still the same known stack)
+        self.assertEqual(self.run_min(b"KKKKKK", include_known=True)["status"], "minimized")
+        # --include-slow lets a timeout through the gate; this mock prints no stack for it, so it ends as stackless
+        self.assertEqual(self.run_min(b"TTTT", include_slow=True)["status"], "stackless")
+
+    def test_stackless_finding_is_kept_as_is(self):
+        r = self.run_min(b"SSSS")
+        self.assertEqual(r["status"], "stackless")
+        self.assertEqual((self.base / "out/min.bin").read_bytes(), b"SSSS")
+
+    def test_minimize_run_writes_into_minimized_and_not_into_artifacts(self):
+        run = self.base / "run"
+        build = self.base / "build"
+        (build / "harnesses").mkdir(parents=True)
+        (build / "harnesses/manifest.tsv").write_text("name\tlayer\tpath\nmock_fuzzer\trlc\t%s\n" % self.binary)
+        artifacts = run / "mock_fuzzer/artifacts"
+        artifacts.mkdir(parents=True)
+        files = {"crash-a": b"CCCCCC", "crash-k": b"KKKKKK"}
+        for name, data in files.items():
+            (artifacts / name).write_bytes(data)
+        summary = [{"target": "mock_fuzzer", "findings": [
+            {"stack_hash": "h1", "first_artifact": "mock_fuzzer/artifacts/crash-a"},
+            {"stack_hash": "h2", "first_artifact": "mock_fuzzer/artifacts/crash-k"},
+            {"stack_hash": "h3", "first_artifact": None},
+            {"stack_hash": "h4", "first_artifact": "mock_fuzzer/artifacts/gone"}]}]
+        (run / "summary.json").write_text(json.dumps(summary))
+        results = minimize.minimize_run(run, build, max_total_time=5)
+        self.assertEqual([r["status"] for r in results], ["minimized", "skipped_known", "no_artifact", "artifact_missing"])
+        sha = hashlib.sha1(files["crash-a"]).hexdigest()
+        self.assertEqual((run / "mock_fuzzer/minimized" / (sha + ".bin")).read_bytes(), b"CC")
+        self.assertEqual(json.loads((run / "mock_fuzzer/minimized" / (sha + ".json")).read_text())["status"], "minimized")
+        self.assertEqual(sorted(p.name for p in artifacts.iterdir()), ["crash-a", "crash-k"])   # artifacts/ untouched
+        self.assertEqual((artifacts / "crash-a").read_bytes(), files["crash-a"])
+
+    def test_dedup_token_option_only_touches_asan_options(self):
+        with_tokens = minimize.minimizer_env(3)["ASAN_OPTIONS"]
+        without = minimize.minimizer_env(0)["ASAN_OPTIONS"]
+        self.assertTrue(with_tokens.endswith(":dedup_token_length=3"))
+        self.assertEqual(with_tokens[:-len(":dedup_token_length=3")], without)
+        self.assertIn("exitcode=86", without)                                  # oracle/sanitizer.env still applies
+
+    def test_triage_cli_exposes_minimize_and_keeps_the_old_commands(self):
+        crash = self.make_input(b"CCCCCC")
+        p = subprocess.run([sys.executable, str(ORACLE / "triage.py"), "minimize", "--binary", str(self.binary),
+                            "--input", str(crash), "--out", str(self.base / "cli.bin"), "--max-total-time", "5"],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout)["status"], "minimized")
+        p = subprocess.run([sys.executable, str(ORACLE / "triage.py"), "repro", "--binary", str(self.binary),
+                            "--input", str(crash)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(json.loads(p.stdout)["class"], "sanitizer")
+
+
+if __name__ == "__main__":
+    unittest.main()
