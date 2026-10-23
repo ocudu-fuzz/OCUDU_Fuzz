@@ -72,7 +72,7 @@ CSV 의 `first_crash_s` 가 빈칸이어도 `crash_found=True` 이면 "미발견
    | M4 10,000 케이스 | 0.04초 | 0.07초 | 약 1.3초 |
    | M6 100,000 케이스 | 0.4초 | 0.7초 | 약 13초 |
    이 정도로는 coverage 가 시드 수준에서 거의 움직이지 않는다(위 표에서 3회 모두 표준편차 0).
-   → **시간 예산(예: 타깃당 600초 × 3회)으로 바꾸거나 케이스 수를 10⁸ 단위로 올리는 것을 제안.** `experiments/*.json` 의 `budget` 에서 `{"seconds": 600}` 으로 바꾸면 된다.
+   → **시간 예산(예: 타깃당 600초 × 3회)으로 바꾸거나 케이스 수를 10⁸ 단위로 올리는 것을 제안.** `experiments/*.json` 의 `budget` 에서 `{"seconds": 600}` 으로 바꾸면 된다. (→ 2026-10-23 `m4-prelim.json`·`m6-axis1.json` 을 600초로 전환함, `runner/README.md` "시간 예산 실험")
 2. **MAC exec/s 분산이 크다** (±43%). known 크래시 재시작(프로세스 재기동) 비용 때문이다. 처리량 비교를 하려면 noise-baseline N1 의 skip 결정이 먼저 필요하다.
 3. **valid ratio 는 하니스 협조가 필요하다** (H10). R2·R3 하니스에 `ocudu_fuzz::count_input()` 호출이 들어가야 값이 나온다.
 4. coverage 는 llvm-cov `line/branch/function` 을 쓰고, libFuzzer `cov`(edge) 는 참고용으로만 `metrics.csv` 의 `libfuzzer_cov` 에 남긴다.

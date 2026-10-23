@@ -10,15 +10,30 @@ An experiment is a JSON file (examples in runner/experiments/):
   {
     "name": "m4-prelim",
     "reps": 3,
-    "budget": {"cases": 10000},                 # or {"seconds": 600}
-    "seed_dir": null,                           # null = corpus/<layer>/<target>/
+    "budget": {"seconds": 600},                 # or {"cases": 10000}
+    "seed_dir": null,                           # null = corpus/<layer>/<target>/ (must exist, see below)
     "base_seed": 1000,
+    "parallel": 0,                              # optional: targets at once within an arm (0 = runner default)
+    "libfuzzer": {"timeout": 5, "rss_limit_mb": 2048, "max_len": 4096, "len_control": 100},   # optional
+    "seed_stride": 1000000,                     # optional: rep k uses libFuzzer seed base_seed + stride * k
     "arms": {
       "baseline":    {"mac_ul_sch": "mac_ul_sch_pdu_fuzzer"},
       "field-aware": {"mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"}
     }
   }
 Logical target names ("mac_ul_sch") pair the arms; the values are harness names from manifest.tsv.
+
+Reproducibility (all of it is written to experiment.json and run.json):
+  - Optional "parallel" and "libfuzzer" keys are passed to run.py only when present, and then identically to every
+    arm and rep; absent keys leave run.py's defaults (timeout 5, rss_limit_mb 2048, max_len 4096, no -len_control
+    flag). --parallel on the command line overrides "parallel". The effective values come from each run's run.json.
+  - Seeds: rep k runs with --seed = base_seed + seed_stride * k (the same for every arm); within a run, segment n
+    (after n restarts) uses libFuzzer -seed = rep seed + n. The default stride 1,000,000 is larger than any segment
+    count a time budget can produce (a 600 s MAC campaign restarts ~3,600 times), so ranges of different reps do
+    not overlap; a run that would reach the stride fails the experiment. (Before 2026-10-23 the stride was 1,000.)
+  - Seed corpus: if neither seed_corpora, seed_dir/--seed-dir nor an existing corpus/<layer>/<target>/ gives a seed for
+    a logical target, the experiment is refused instead of silently starting from an empty corpus. Pass
+    --seed-dir (or seed_corpora) explicitly; --allow-empty-seeds is for smoke tests only.
 
 Usage
   python3 runner/experiment.py runner/experiments/m4-prelim.json
@@ -48,8 +63,42 @@ from types import SimpleNamespace
 import run as runner
 
 ROOT = Path(__file__).resolve().parent
+REP_SEED_STRIDE = 1000000      # rep k seed = base_seed + stride * k; segment n adds n (see module docstring)
+LIBFUZZER_OPTIONS = {          # experiment key -> (run.py flag, minimum)
+    "timeout": ("--timeout", 1), "rss_limit_mb": ("--rss-limit-mb", 0), "max_len": ("--max-len", 1)}
 # Arm name -> must the binary define LLVMFuzzerCustomMutator? Other arm names are not checked.
 ARM_CUSTOM_MUTATOR = {"baseline": False, "field-aware": True}
+
+
+def parse_run_options(cfg):
+    """Validated optional keys parallel / libfuzzer / seed_stride -> (parallel, libfuzzer dict, stride)."""
+    def integer(value, name, minimum):
+        if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+            raise ValueError("%s must be an integer >= %d, got %r" % (name, minimum, value))
+        return value
+    parallel = integer(cfg.get("parallel", 0), "parallel", 0)
+    libfuzzer = cfg.get("libfuzzer", {})
+    if not isinstance(libfuzzer, dict):
+        raise ValueError("libfuzzer must be an object")
+    unknown = sorted(set(libfuzzer) - set(LIBFUZZER_OPTIONS) - {"len_control"})
+    if unknown:
+        raise ValueError("unknown libfuzzer option(s) %s; allowed: %s" %
+                         (unknown, sorted(set(LIBFUZZER_OPTIONS) | {"len_control"})))
+    for key, value in libfuzzer.items():
+        integer(value, "libfuzzer.%s" % key, LIBFUZZER_OPTIONS[key][1] if key in LIBFUZZER_OPTIONS else 0)
+    stride = integer(cfg.get("seed_stride", REP_SEED_STRIDE), "seed_stride", 1)
+    return parallel, libfuzzer, stride
+
+
+def libfuzzer_flags(libfuzzer):
+    """run.py arguments for the configured libFuzzer options (empty when none: run.py defaults stay in force)."""
+    flags = []
+    for key, (flag, _) in LIBFUZZER_OPTIONS.items():
+        if key in libfuzzer:
+            flags += [flag, str(libfuzzer[key])]
+    if "len_control" in libfuzzer:
+        flags.append("--libfuzzer-arg=-len_control=%d" % libfuzzer["len_control"])
+    return flags
 
 
 def custom_mutator_state(path):
@@ -95,7 +144,7 @@ def check_custom_mutators(arms, manifest):
     return checks
 
 
-def prepare_inputs(cfg, arms, build_dir, seed_dir, exp_dir, cov_build_dir=None):
+def prepare_inputs(cfg, arms, build_dir, seed_dir, exp_dir, cov_build_dir=None, allow_empty_seeds=False):
     """Resolve one corpus per logical target and freeze it for every arm and repetition."""
     manifest = runner.load_manifest(Path(build_dir).resolve())
     logicals = set(next(iter(arms.values())))
@@ -139,6 +188,12 @@ def prepare_inputs(cfg, arms, build_dir, seed_dir, exp_dir, cov_build_dir=None):
                 raise ValueError("no shared seed directory for %s under %s" % (logical, base))
         else:
             source = runner.seed_dirs(target, SimpleNamespace(seed_dir=None))
+            if source is None and not allow_empty_seeds:
+                raise ValueError(
+                    "no seed corpus for %s: no seed_corpora/seed_dir entry and none under corpus/<layer>/. "
+                    "Starting from an empty corpus would silently change the experiment; pass --seed-dir <dir> "
+                    "(<dir>/%s/ or <dir>/%s/) or set seed_corpora (the shared seed location is still a team "
+                    "decision). --allow-empty-seeds is for smoke tests only." % (logical, logical, name))
         if source is not None and not source.is_dir():
             raise ValueError("seed directory does not exist: %s" % source)
         snapshot = exp_dir / "seeds" / str(i)
@@ -161,7 +216,10 @@ def main():
     ap.add_argument("--arms", nargs="+", default=None, help="run only these arms")
     ap.add_argument("--reps", type=int, default=None, help="override reps")
     ap.add_argument("--seed-dir", default=None, help="override seed_dir")
-    ap.add_argument("--parallel", type=int, default=0, help="targets at once within an arm (default: runner)")
+    ap.add_argument("--parallel", type=int, default=0,
+                    help="targets at once within an arm (overrides the config's \"parallel\"; default: runner)")
+    ap.add_argument("--allow-empty-seeds", action="store_true",
+                    help="smoke tests only: start from an empty corpus when no seed corpus is found")
     ap.add_argument("--coverage", action="store_true", help="replay each rep's corpus on the coverage build")
     ap.add_argument("--allow-salvaged", action="store_true",
                     help="do not fail on findings salvaged from a killed process (contract §3.1). Those runs are "
@@ -185,7 +243,8 @@ def main():
     index = {"name": cfg["name"], "config": cfg, "config_path": str(args.config), "reps": reps,
              "started_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
              "build_dir": args.build_dir, "seed_dir": seed_dir, "status": "running", "runs": [],
-             "allow_salvaged": args.allow_salvaged}
+             "allow_salvaged": args.allow_salvaged,
+             "allow_empty_seeds": args.allow_empty_seeds, "budget": budget}
 
     def fail(message):
         index["status"] = "failed"
@@ -196,8 +255,16 @@ def main():
         raise SystemExit(2)
 
     try:
+        cfg_parallel, libfuzzer, seed_stride = parse_run_options(cfg)
+        parallel = args.parallel or cfg_parallel
+        base_seed = cfg.get("base_seed", 1000)
+        index["parallel_requested"] = parallel          # 0 = run.py default; the effective value is in each run
+        index["libfuzzer_requested"] = libfuzzer        # {} = run.py defaults
+        index["seed_rule"] = {"base_seed": base_seed, "rep_stride": seed_stride,
+                              "rep_seed": "base_seed + rep_stride * rep (same for every arm)",
+                              "segment_seed": "rep_seed + segment index (libFuzzer -seed of each restart)"}
         seeds, cov_maps, mutator_checks = prepare_inputs(cfg, arms, args.build_dir, seed_dir, exp_dir,
-                                        args.cov_build_dir if args.coverage else None)
+                                        args.cov_build_dir if args.coverage else None, args.allow_empty_seeds)
     except (OSError, ValueError, TypeError, SystemExit) as exc:
         fail("experiment preflight failed: %s" % exc)
     index["seed_corpora"] = seeds
@@ -206,7 +273,7 @@ def main():
     (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
 
     for k in range(reps):
-        seed = cfg.get("base_seed", 1000) + 1000 * k  # same libFuzzer seed for every arm within a rep
+        seed = base_seed + seed_stride * k  # same libFuzzer seed for every arm within a rep
         for arm, mapping in arms.items():
             run_dir = exp_dir / arm
             run_dir.mkdir(exist_ok=True)
@@ -221,8 +288,9 @@ def main():
             if budget.get("seconds"):
                 cmd += ["--time", str(budget["seconds"])]
             cmd += ["--seed-map", str(seed_map)]
-            if args.parallel:
-                cmd += ["--parallel", str(args.parallel)]
+            if parallel:
+                cmd += ["--parallel", str(parallel)]
+            cmd += libfuzzer_flags(libfuzzer)           # identical for every arm and rep
             print("== rep %d/%d  arm %s" % (k + 1, reps, arm), flush=True)
             rc = subprocess.run(cmd).returncode
             entry = {"rep": k, "arm": arm, "seed": seed, "run_dir": str(run_dir / run_id), "runner_exit": rc,
@@ -233,6 +301,21 @@ def main():
             if rc not in (0, 1) or not all(path.is_file() for path in outputs):
                 fail("runner infrastructure error in %s rep%d (see %s)" % (arm, k, run_dir / run_id))
             records = [json.loads(line) for line in outputs[0].read_text().splitlines() if line.strip()]
+            effective = json.loads((run_dir / run_id / "run.json").read_text())
+            entry["parallel"] = effective.get("parallel")
+            entry["libfuzzer"] = effective.get("libfuzzer")
+            entry["max_segments"] = {t: 1 + max(r["segment"] for r in records if r["target"] == t)
+                                     for t in sorted({r["target"] for r in records})}
+            this_run = {"parallel": entry["parallel"], "libfuzzer": entry["libfuzzer"]}
+            if "effective" not in index:
+                index["effective"] = this_run
+            elif this_run != index["effective"]:
+                fail("%s rep%d ran with different parallel/libFuzzer settings than the first run: %s vs %s" %
+                     (arm, k, this_run, index["effective"]))
+            too_long = {t: n for t, n in entry["max_segments"].items() if n >= seed_stride}
+            if too_long:
+                fail("%s rep%d: %s restarted >= seed_stride (%d) times; seed ranges of different reps could "
+                     "overlap. Raise \"seed_stride\"" % (arm, k, ", ".join(sorted(too_long)), seed_stride))
             for logical, binary in mapping.items():
                 actual = [r.get("seed_corpus_sha256") for r in records if r["target"] == binary]
                 if not actual or any(digest != seeds[logical]["sha256"] for digest in actual):

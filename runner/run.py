@@ -10,7 +10,7 @@ Examples
   python3 runner/run.py --targets all --time 30 --seed-dir /tmp/seeds   # seeds: <dir>/<target>/
 
 Output (default out/runs/<run_id>/, never committed)
-  run.json            run metadata (build_info, arguments, host)
+  run.json            run metadata (build_info, arguments, effective parallel, libFuzzer settings, budget, host)
   results.jsonl       one record per harness segment (contract "run record")
   summary.json        per-target aggregate: execs, exec/s, coverage, unique findings
   <target>/corpus/    working corpus      <target>/artifacts/  crash-*/leak-*/timeout-*/oom-*
@@ -321,13 +321,17 @@ def main():
     run_dir = Path(args.out).resolve() / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
     env = dict(os.environ, **triage.load_sanitizer_env())
+    parallel = args.parallel or max(1, min(len(names), (os.cpu_count() or 2) // 2))  # effective, recorded below
     run_meta = {"run_id": run_id, "started_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
                 "build_info": load_build_info(build_dir), "targets": names, "args": vars(args),
+                "parallel": parallel,
+                "libfuzzer": {"timeout": args.timeout, "rss_limit_mb": args.rss_limit_mb, "max_len": args.max_len,
+                              "extra_args": args.libfuzzer_arg},
+                "budget": {"seconds": args.time, "cases": args.runs or None},
                 "host": {"node": platform.node(), "cpus": os.cpu_count()},
                 "sanitizer_env": triage.load_sanitizer_env()}
     (run_dir / "run.json").write_text(json.dumps(run_meta, indent=2, ensure_ascii=False))
 
-    parallel = args.parallel or max(1, min(len(names), (os.cpu_count() or 2) // 2))
     print("run %s: %d target(s) x %ds, parallel=%d -> %s" % (run_id, len(names), args.time, parallel, run_dir))
     with ThreadPoolExecutor(max_workers=parallel) as pool:
         results = dict(zip(names, pool.map(lambda n: run_target(manifest[n], args, run_dir, run_meta, env), names)))

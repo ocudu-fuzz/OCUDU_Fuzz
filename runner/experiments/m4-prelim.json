@@ -1,8 +1,8 @@
 {
   "name": "m4-prelim",
-  "note": "R4 baseline-design.md M4 예비 실험: 10,000 케이스/run. reps 는 R4 설계상 1회지만 분산 확인을 위해 3 으로 둠. field-aware 바이너리는 P5 확정 후 추가.",
-  "reps": 3,
-  "budget": {"cases": 10000},
+  "note": "R4 baseline-design.md M4 예비 실험: 타깃·arm 당 600초 x 1회 (시간 예산). arm 은 baseline 만 — FA arm 포함 여부는 R4 결정, FA 바이너리는 P5 확정 후. 시드 위치는 팀 결정 대기라 실행 시 --seed-dir 필수. libFuzzer len_control/max_len·병렬도는 결정 전이라 값을 넣지 않음(러너 기본값).",
+  "reps": 1,
+  "budget": {"seconds": 600},
   "seed_dir": null,
   "base_seed": 1000,
   "arms": {

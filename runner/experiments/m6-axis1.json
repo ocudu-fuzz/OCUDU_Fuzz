@@ -1,8 +1,8 @@
 {
   "name": "m6-axis1",
-  "note": "R4 baseline-design.md M6 축1: 7개 논리 타깃 x 기본/field-aware (B안, 이름은 harness/common/targets.json). FA mutator 인계 필요. 100,000 케이스 x 3회는 기존값 유지이며 R4 예산·반복 확정 후 별도 조정.",
-  "reps": 3,
-  "budget": {"cases": 100000},
+  "note": "R4 baseline-design.md M6 축1: 7개 논리 타깃 x 기본/field-aware (B안, 이름은 harness/common/targets.json), 타깃·arm 당 600초 x 5회 (시간 예산). FA mutator 인계 필요. 시드 위치는 팀 결정 대기라 실행 시 --seed-dir 필수. libFuzzer len_control/max_len·병렬도는 결정 전이라 값을 넣지 않음(러너 기본값). 두 arm 에 같은 libFuzzer 플래그가 적용된다.",
+  "reps": 5,
+  "budget": {"seconds": 600},
   "seed_dir": null,
   "base_seed": 6000,
   "arms": {

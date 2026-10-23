@@ -9,7 +9,7 @@
 | `run.py` | 하니스들을 시간 예산만큼 병렬 실행, 크래시 후 재시작, run record(JSONL)·요약 기록 |
 | `selftest.sh` | `r1_contract_probe` 로 종료코드·분류가 계약과 같은지 확인 (빌드 후 매번) |
 | `experiment.py` | R4 축1 비교 실험: 비교군(baseline / field-aware) × N회 반복, 같은 seed·예산, 비교군 순차 실행 |
-| `experiments/*.json` | 실험 설정 (`m4-prelim.json` = M4 예비 10,000 케이스, `m6-axis1.json` = M6 100,000 × 3회) |
+| `experiments/*.json` | 실험 설정 (`m4-prelim.json` = M4 예비 타깃당 600초 × 1회, `m6-axis1.json` = M6 타깃·arm 당 600초 × 5회; 시간 예산) |
 | `metrics.py` | 지표 수집기: R4 지표(valid ratio, exec/s, coverage, unique crash, 첫 crash 시간, baseline delta) → json/csv/md. [설명](metrics.md) |
 | `coverage.py` | corpus 를 coverage 빌드로 재실행 → llvm-cov line/branch/function (MAC/RLC 파일 한정) |
 | [`coverage-baseline.md`](coverage-baseline.md) | 2026-10-12 coverage 기준값 |
@@ -69,15 +69,51 @@ WSL2 처럼 리포트 도중 멈추는 환경에서는 `oracle/noise_baseline.py
 정확한 디렉터리를 읽고 초기 corpus 해시를 각 record에 남긴다. 실험은 해시가 다르면 실패한다.
 coverage의 타깃 누락·빈 corpus는 종료 코드 2이며, 성공 코드가 반환돼도 필수 측정값이 없으면 실험은 실패한다.
 
-결정 필요(R4): 최종 coverage 재실행 바이너리와 대상 파일 범위, M4/M6 시간·반복 수 및 타깃 병렬도.
-이 PR은 위 정책을 확정하거나 기존 실험 예산을 변경하지 않는다.
+결정 필요(R4): 최종 coverage 재실행 바이너리와 대상 파일 범위, 타깃 병렬도.
+
+## 시간 예산 실험 (m4-prelim / m6-axis1)
+
+`m4-prelim.json` = 타깃 7개 × baseline arm, 600초 × 1회. `m6-axis1.json` = 7개 × baseline·field-aware, 600초 × 5회
+(출처: `eval/baseline-design.md`). M4 에 FA arm 을 넣을지는 R4 결정이라 arm 구성은 그대로다.
+예산은 타깃마다 따로 센다(`run.py` 가 타깃별 deadline, 크래시 후 재시작해도 deadline 까지 사용).
+
+**실행 전 필수: 시드 위치.** 공유 시드 위치는 팀 결정 대기라 JSON 의 `seed_dir` 는 `null` 이다. 시드를 못 찾으면
+(`corpus/<layer>/…` 가 비어 있는 지금 main 이 그렇다) 실험은 조용히 빈 corpus 로 돌지 않고 preflight 에서 실패한다:
+```bash
+python3 runner/experiment.py runner/experiments/m4-prelim.json --seed-dir /path/to/seeds   # <dir>/<논리 id>/ 또는 <dir>/<기본 바이너리>/
+python3 runner/experiment.py <exp.json> --allow-empty-seeds   # 스모크 테스트 전용 (빈 corpus 로 시작)
+```
+명시한 빈 디렉터리는 허용된다(의도적 빈 시드).
+
+**seed 규칙.** rep k 의 `--seed` = `base_seed + seed_stride × k` (모든 arm 동일), 재시작 n 번째 segment 의 libFuzzer
+`-seed` = rep seed + n. 기본 `seed_stride` 는 1,000,000 으로, 600초 MAC 캠페인의 재시작 수(~3,600)보다 훨씬 커서 rep 사이
+seed 범위가 겹치지 않는다(재시작이 stride 에 닿으면 실험 실패). **2026-10-23 이전에는 stride 가 1,000 이었다** — 그때의
+기록은 MAC 재시작이 1,000 번을 넘으면 다음 rep 의 seed 와 겹칠 수 있었고, 같은 `base_seed`/rep 번호라도 새 규칙과 seed 값이 다르다.
+
+**선택 키(값이 없으면 현재 동작 그대로).** 실험 JSON 에 `"parallel": N` 과 `"libfuzzer": {"timeout", "rss_limit_mb", "max_len",
+"len_control"}` 를 줄 수 있다. 있는 키만 `run.py` 에 넘어가며 모든 arm·rep 에 똑같이 적용된다(`--parallel` CLI 가 우선).
+m4/m6 JSON 에는 값을 넣지 않았다 — `len_control`·`max_len`·병렬도는 R4·R2 결정 대기. 안 주면 `run.py` 기본값(timeout 5,
+rss_limit_mb 2048, max_len 4096, `-len_control` 미지정, 병렬 = min(타깃 수, CPU/2))이다.
+
+**기록.** `experiment.json`: `budget`, `reps`, `seed_rule`, `parallel_requested`, `libfuzzer_requested`, `allow_empty_seeds`,
+실제 적용값 `effective`(첫 run 의 `run.json` 에서 읽음; 이후 run 이 다르면 실패)와 run 별 `parallel`·`libfuzzer`·`max_segments`.
+`run.json`: 실제 `parallel`(계산 후 기록 — 이전에는 요청값 0 만 남았다), `libfuzzer`{timeout, rss_limit_mb, max_len, extra_args}, `budget`.
+
+**예상 소요 (계산값, 실측 아님).** 예산은 타깃당 600초이고 arm·rep 은 순차, arm 안의 타깃은 병렬이다. 병렬도 P 일 때 한 arm·rep 은
+약 ⌈7/P⌉ × 10분(+ 종료 여유 최대 30초). R4 문서의 140분/700분은 타깃까지 순차(P=1)일 때 값이다.
+| 실험 | P=1 (R4 문서 가정) | P=4 (CPU 8개 기본값) | P=7 (CPU ≥14개 기본값) |
+|---|---|---|---|
+| M4 baseline 7개 × 1회 | 70분 | 20분 | 10분 |
+| M4 두 arm (FA 포함 시) | 140분 | 40분 | 20분 |
+| M6 7개 × 2 arm × 5회 | 700분 | 200분 | 100분 |
+(coverage 재실행 시간 제외. 병렬 실행은 exec/s 에 영향을 주므로 R4 "동일 머신 단독 실행"과의 정합은 병렬도 결정 때 함께 정해야 한다.)
 
 ## B안 타깃 이름·설정 동기화
 
 `harness/common/targets.json`의 7개 논리 타깃 목록을 사용한다. `m4-prelim.json`은 기본 7개,
 `m6-axis1.json`은 기본/FA 각각 7개를 지정한다. 논리 id와 기본 바이너리 이름은 기존 값(긴 이름)을 그대로 쓰고,
 FA 이름은 `<기본 이름에서 _fuzzer 를 뺀 것>_fa_fuzzer` 이다 (예: `rlc_am_status_sn12_fa_fuzzer`, `mac_ul_sch_pdu_fa_fuzzer`).
-예산·반복 수는 기존 설정값을 보존했으며 R4 결정 후 별도로 조정한다.
+예산·반복은 시간 예산 절(아래)을 따른다.
 
 ```bash
 python3 runner/experiment_configs.py --check  # 공통 목록과 두 설정이 같은지 검사
