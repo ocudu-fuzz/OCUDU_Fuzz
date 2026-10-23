@@ -33,8 +33,23 @@ EXIT_LIBFUZZER = 77      # libFuzzer -error_exitcode: leak, deadly signal, fuzz 
 EXIT_TIMEOUT = 70        # libFuzzer -timeout_exitcode
 EXIT_OOM = 71            # libFuzzer out-of-memory (rss / malloc limit), not configurable
 EXIT_WALL_TIMEOUT = 124  # runner killed the process (wall-clock limit)
+WALL_TIMEOUT_CODES = (EXIT_WALL_TIMEOUT, -9, 137)
 
 STACK_DEPTH = 3          # frames that make up a signature
+
+# Report header lines that the sanitizer / libFuzzer print *before* unwinding the stack. When the process is
+# killed by the wall clock after one of them (seen on WSL2: the report stops before the stack trace), the
+# finding is still classified from this line instead of being lost as wall_timeout (contract §3.1).
+REPORT_RE = re.compile(r"ERROR: (AddressSanitizer|LeakSanitizer|UndefinedBehaviorSanitizer|libFuzzer): (.+)$", re.M)
+SALVAGE_WARNING = "sanitizer_report_despite_timeout"
+# ASan header lines whose first word differs from the SUMMARY line that kind_of() normally uses.
+ASAN_HEADER_KINDS = (("attempting double-free", "double-free"), ("attempting free on address", "bad-free"),
+                     ("requested allocation size", "allocation-size-too-big"),
+                     ("allocator is out of memory", "out-of-memory"))
+# Class implied by a salvaged kind (same split as the exit codes 86 / 77 / 70 / 71 in contract §3).
+SALVAGE_CLASSES = {"lsan:leak": "leak", "asan:abrt": "abort", "libfuzzer:timeout": "timeout",
+                   "libfuzzer:out-of-memory": "oom", "libfuzzer:fuzz-target-exited": "target_exited",
+                   "libfuzzer:deadly-signal": "deadly_signal"}
 
 FRAME_RE = re.compile(r"^\s*#(\d+) 0x[0-9a-f]+ in (.+?) (/\S+?):(\d+)(?::\d+)?\s*$")
 FRAME_NOLINE_RE = re.compile(r"^\s*#(\d+) 0x[0-9a-f]+ in (.+?) (/\S+)\s*$")  # inlined frame without line info
@@ -125,14 +140,18 @@ def _slug(text):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
+def _ubsan_kind(message):
+    msg = re.split(r":| of type | for type ", message)[0]
+    msg = re.sub(r"\d+|'[^']*'", "", msg)
+    return "ubsan:" + _slug(msg)
+
+
 def kind_of(log):
     """Normalized bug kind, e.g. 'asan:heap-buffer-overflow', 'ubsan:member-call-on-null-pointer'."""
     ub = UBSAN_RE.search(log)
     summaries = SUMMARY_RE.findall(log)
     if ub and any(tool == "UndefinedBehaviorSanitizer" for tool, _ in summaries):
-        msg = re.split(r":| of type | for type ", ub.group(1))[0]
-        msg = re.sub(r"\d+|'[^']*'", "", msg)
-        return "ubsan:" + _slug(msg)
+        return _ubsan_kind(ub.group(1))
     for tool, rest in summaries:
         if tool == "AddressSanitizer":
             if "leaked in" in rest:
@@ -143,6 +162,33 @@ def kind_of(log):
     if "ERROR: LeakSanitizer" in log:
         return "lsan:leak"
     return None
+
+
+def complete_lines(log):
+    """Drop a last line cut off by the kill (no trailing newline): it may hold a half-written path or word."""
+    return log if log.endswith("\n") else log[:log.rfind("\n") + 1]
+
+
+def report_header(log):
+    """(kind, header line) of the first sanitizer / libFuzzer report header, or (None, None).
+
+    Used only for logs that stop before the SUMMARY line. Kinds are normalized to what kind_of() returns for a
+    complete report, so a salvaged finding and a complete one of the same bug get the same kind."""
+    hits = [m for m in (REPORT_RE.search(log), UBSAN_RE.search(log)) if m]
+    if not hits:
+        return None, None
+    m = min(hits, key=lambda h: h.start())
+    line = log[log.rfind("\n", 0, m.start()) + 1:m.end()].strip()
+    if m.re is UBSAN_RE:
+        return _ubsan_kind(m.group(1)), line
+    tool, rest = m.groups()
+    if tool == "LeakSanitizer":
+        return "lsan:leak", line
+    if tool == "libFuzzer":  # 'timeout after 11 seconds', 'out-of-memory (malloc(4294967296))'
+        return "libfuzzer:" + _slug(re.split(r" after | \(", rest)[0]), line
+    head = next((k for prefix, k in ASAN_HEADER_KINDS if rest.startswith(prefix)), None)
+    prefix = "asan:" if tool == "AddressSanitizer" else "ubsan:"
+    return prefix + (head or _slug(rest.split()[0])), line
 
 
 def classify(exit_code, log):
@@ -165,8 +211,15 @@ def classify(exit_code, log):
         cls = "timeout"
     elif exit_code == EXIT_OOM:
         cls = "oom"
-    elif exit_code in (EXIT_WALL_TIMEOUT, -9, 137):
+    elif exit_code in WALL_TIMEOUT_CODES:
         cls = "wall_timeout"
+        text = complete_lines(log)
+        salvaged, header = report_header(text)
+        if salvaged:
+            # Killed after the report header was printed: the finding is real, only the report is cut off.
+            kind = kind_of(text) or salvaged
+            cls = SALVAGE_CLASSES.get(kind) or ("libfuzzer" if kind.startswith("libfuzzer:") else "sanitizer")
+            warnings.append("%s: exit %d after '%s'" % (SALVAGE_WARNING, exit_code, header[:200]))
     else:
         cls = "infra_error"
         if kind and (kind.startswith("asan:") or kind.startswith("ubsan:")):
@@ -234,9 +287,16 @@ def triage(exit_code, log, known=None):
     result = {"exit_code": exit_code, "class": cls, "kind": kind, "frames": [], "stack_hash": None,
               "known": None, "artifact": None, "stats": parse_stats(log), "warnings": warnings}
     if cls not in ("ok", "infra_error", "wall_timeout"):
-        frames = signature_frames(first_stack(log))
+        salvaged = exit_code in WALL_TIMEOUT_CODES
+        raw = first_stack(complete_lines(log) if salvaged else log)
+        frames = signature_frames(raw)
         result["frames"] = frames
         result["stack_hash"] = stack_hash(kind, frames)
+        if salvaged and not (len(frames) >= STACK_DEPTH or
+                             any(_strip_params(f["func"]) == "LLVMFuzzerTestOneInput" for f in raw)):
+            # Stack cut off before the signature was complete: a hash of fewer frames would split one bug into
+            # several. Keep the frames for reading, dedup by kind (stack_hash null, as for stackless findings).
+            result["stack_hash"] = None
         result["known"] = match_known(frames, load_known() if known is None else known)
     m = ARTIFACT_RE.search(log)
     if m:

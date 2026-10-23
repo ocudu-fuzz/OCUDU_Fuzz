@@ -36,6 +36,24 @@ class FailureTests(unittest.TestCase):
         self.assertEqual(p.returncode,2,p.stdout+p.stderr)
         s=json.loads((self.base/'runs/test/summary.json').read_text())[0]
         self.assertTrue(s['warnings'])
+    def test_report_cut_by_wall_timeout(self):
+        # WSL2 (PR #32): the sanitizer prints its header, then hangs before the stack trace -> killed (124).
+        self.binary.write_text('#!/usr/bin/env python3\nimport time\n'
+                               'print("==1==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x1 at pc 0x2 bp 0x3 sp 0x4")\n'
+                               'print("READ of size 1 at 0x1 thread T0", flush=True)\ntime.sleep(10)\n')
+        p=self.runner()
+        self.assertEqual(p.returncode,1,p.stdout+p.stderr)  # new finding, not an infrastructure error
+        self.assertIn('report cut off',p.stdout)
+        r=json.loads((self.base/'runs/test/results.jsonl').read_text().splitlines()[0])
+        self.assertEqual((r['exit_code'],r['class'],r['kind'],r['stack_hash']),(124,'sanitizer','asan:heap-buffer-overflow',None))
+        s=json.loads((self.base/'runs/test/summary.json').read_text())[0]
+        self.assertEqual([f['kind'] for f in s['findings']],['asan:heap-buffer-overflow'])
+        self.assertFalse([w for w in s['warnings'] if w.startswith('incomplete_run')])
+        m=subprocess.run([sys.executable,str(ROOT/'runner/metrics.py'),str(self.base/'runs/test')],capture_output=True,text=True)
+        self.assertEqual(m.returncode,0,m.stderr)
+        t=json.loads((self.base/'runs/test/metrics.json').read_text())['targets']['mock_fuzzer']
+        self.assertEqual((t['unique_crash'],t['unique_crash_new']),(1,1))
+        self.assertEqual(t['new_findings'],[[None,'asan:heap-buffer-overflow','']])
     def test_normal_run(self):
         p=self.runner()
         self.assertEqual(p.returncode,0,p.stderr)

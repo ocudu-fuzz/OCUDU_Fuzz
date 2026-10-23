@@ -338,6 +338,9 @@ def main():
                 or any(w.startswith(("contract_violation", "incomplete_run", "stopped:"))
                        for w in s["warnings"])):
             infra, flag = True, "  !! infra/contract"
+        if any(w.startswith(triage.SALVAGE_WARNING) for w in s["warnings"]):
+            # Classified from a report cut off by the wall-clock kill: the rest of the budget was lost in the hang.
+            flag += "  ~ report cut off (wall_timeout salvaged)"
         valid = "-" if s["valid_ratio"] is None else "%.3f" % s["valid_ratio"]
         print("%-28s execs=%-10d exec/s=%-7d cov=%-5s valid=%-6s findings=%d%s" %
               (s["target"], s["execs"], s["exec_per_sec"], s["cov"], valid, len(s["findings"]), flag))

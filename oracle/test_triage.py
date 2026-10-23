@@ -1,0 +1,172 @@
+"""Oracle classification regression tests (contract §3, §3.1); no OCUDU build required.
+
+Fixtures are cut from real r1_contract_probe logs (build/fuzz, 2026-10-23). The "cut" variants reproduce what
+R2 observed on WSL2 (PR #32): the report stops after the header line, the runner kills the process -> exit 124.
+"""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import triage  # noqa: E402
+
+PROBE = "/root/OCUDU_Fuzz/harness/common/contract_probe/contract_probe.cpp"
+BIN = "(/root/OCUDU_Fuzz/build/fuzz/harnesses/r1_contract_probe+0x4fc74) (BuildId: a6e1)"
+START = ("INFO: Running with entropic power schedule (0xFF, 100).\nINFO: Seed: 3841851584\n"
+         "build/fuzz/harnesses/r1_contract_probe: Running 1 inputs 1 time(s) each.\nRunning: /tmp/in\n")
+
+ASAN_HEAD = ("=================================================================\n"
+             "==786==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x502000000058 at pc 0x570d0ba38e70 "
+             "bp 0x7ffc4da769d0 sp 0x7ffc4da769c8\n"
+             "READ of size 1 at 0x502000000058 thread T0\n")
+ASAN_FRAME0 = "    #0 0x570d0ba38e6f in (anonymous namespace)::heap_overflow() %s:22:16\n" % PROBE
+ASAN_FRAME1 = "    #1 0x570d0ba389b4 in LLVMFuzzerTestOneInput %s:78:7\n" % PROBE
+ASAN_REST = ("    #2 0x570d0b943c74 in fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) %s\n"
+             "    #5 0x570d0b95d016 in main %s\n\n"
+             "0x502000000058 is located 0 bytes after 8-byte region [0x502000000050,0x502000000058)\n"
+             "allocated by thread T0 here:\n"
+             "    #0 0x570d0ba363a1 in operator new(unsigned long) %s\n"
+             "    #7 0x570d0ba38cea in (anonymous namespace)::heap_overflow() %s:21:24\n\n"
+             "SUMMARY: AddressSanitizer: heap-buffer-overflow %s:22:16 in (anonymous namespace)::heap_overflow()\n"
+             "==786==ABORTING\n" % (BIN, BIN, BIN, PROBE, PROBE))
+ASAN_FULL = START + ASAN_HEAD + ASAN_FRAME0 + ASAN_FRAME1 + ASAN_REST
+
+UBSAN_HEAD = ("%s:35:22: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'\n"
+              % PROBE)
+UBSAN_FULL = (START + UBSAN_HEAD +
+              "    #0 0x61790ffbd2dd in (anonymous namespace)::signed_overflow() %s:35:22\n"
+              "    #1 0x61790ffbc9e4 in LLVMFuzzerTestOneInput %s:84:7\n\n"
+              "SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior %s:35:22 \n" % (PROBE, PROBE, PROBE))
+
+# Header lines as printed by the probe modes X, L, E, T, M (contract §3 table).
+CUT_HEADERS = {
+    "X": ("==802==ERROR: AddressSanitizer: ABRT on unknown address 0x000000000322 (pc 0x7495 bp 0x7fff sp 0x7fff T0)\n",
+          "abort", "asan:abrt"),
+    "S": ("==790==ERROR: AddressSanitizer: SEGV on unknown address 0x000000000000 (pc 0x55 bp 0x7f sp 0x7f T0)\n",
+          "sanitizer", "asan:segv"),
+    "F": ("==788==ERROR: AddressSanitizer: heap-use-after-free on address 0x5020 at pc 0x55 bp 0x7f sp 0x7f\n",
+          "sanitizer", "asan:heap-use-after-free"),
+    "L": ("\n=================================================================\n"
+          "==806==ERROR: LeakSanitizer: detected memory leaks\n\n", "leak", "lsan:leak"),
+    "E": ("==811== ERROR: libFuzzer: fuzz target exited\n", "target_exited", "libfuzzer:fuzz-target-exited"),
+    "T": ("ALARM: working on the last Unit for 11 seconds\n       and the timeout value is 10 (use -timeout=N to change)\n"
+          "==815== ERROR: libFuzzer: timeout after 11 seconds\n", "timeout", "libfuzzer:timeout"),
+    "M": ("==831== ERROR: libFuzzer: out-of-memory (malloc(4294967296))\n", "oom", "libfuzzer:out-of-memory"),
+    "D": ("==840== ERROR: AddressSanitizer: attempting double-free on 0x5020 in thread T0:\n", "sanitizer",
+          "asan:double-free"),
+}
+
+PROGRESS = ("#2\tINITED cov: 12 ft: 13 corp: 1/1b exec/s: 0 rss: 30Mb\n"
+            "#1024\tpulse  cov: 12 ft: 13 corp: 1/1b lim: 4 exec/s: 512 rss: 31Mb\n")
+
+
+def salvaged(result):
+    return [w for w in result["warnings"] if w.startswith(triage.SALVAGE_WARNING)]
+
+
+class CompleteReportTests(unittest.TestCase):
+    """Existing behaviour must not change (kind_of refactor, exit-code table)."""
+
+    def test_asan_exit_86(self):
+        r = triage.triage(86, ASAN_FULL, known=[])
+        self.assertEqual((r["class"], r["kind"]), ("sanitizer", "asan:heap-buffer-overflow"))
+        self.assertEqual(r["frames"], ["(anonymous namespace)::heap_overflow@contract_probe.cpp:22"])
+        self.assertIsNotNone(r["stack_hash"])
+        self.assertEqual(r["warnings"], [])
+
+    def test_ubsan_exit_86(self):
+        r = triage.triage(86, UBSAN_FULL, known=[])
+        self.assertEqual((r["class"], r["kind"]), ("sanitizer", "ubsan:signed-integer-overflow"))
+
+    def test_raw_run_without_sanitizer_env(self):
+        # Default sanitizer exitcode 1 (sanitizer.env not applied): unchanged contract_violation path.
+        r = triage.triage(1, ASAN_FULL, known=[])
+        self.assertEqual(r["class"], "sanitizer")
+        self.assertTrue(r["warnings"][0].startswith("contract_violation"))
+        self.assertEqual(salvaged(r), [])
+
+
+class WallTimeoutSalvageTests(unittest.TestCase):
+    """Contract §3.1: exit 124 (or -9/137) with a report header in the log."""
+
+    def test_asan_cut_before_stack(self):
+        r = triage.triage(124, START + ASAN_HEAD, known=[])
+        self.assertEqual(r["exit_code"], 124)
+        self.assertEqual((r["class"], r["kind"]), ("sanitizer", "asan:heap-buffer-overflow"))
+        self.assertEqual(r["frames"], [])
+        self.assertIsNone(r["stack_hash"])          # stackless finding: dedup by kind (runner/metrics.md)
+        self.assertEqual(len(salvaged(r)), 1)
+        self.assertIn("heap-buffer-overflow on address", salvaged(r)[0])
+
+    def test_half_written_last_line_is_ignored(self):
+        r = triage.triage(124, START + ASAN_HEAD + "    #0 0x570d0ba38e6f in (anonymous namespace)::heap_ov", known=[])
+        self.assertEqual(r["frames"], [])
+        self.assertIsNone(r["stack_hash"])
+        # a half-written header line is not a report header
+        r = triage.triage(124, START + "==786==ERROR: AddressSanitizer: heap-buf", known=[])
+        self.assertEqual(r["class"], "wall_timeout")
+
+    def test_partial_stack_gets_no_hash(self):
+        r = triage.triage(124, START + ASAN_HEAD + ASAN_FRAME0, known=[])
+        self.assertEqual(r["frames"], ["(anonymous namespace)::heap_overflow@contract_probe.cpp:22"])
+        self.assertIsNone(r["stack_hash"])
+
+    def test_stack_up_to_harness_matches_complete_report(self):
+        full = triage.triage(86, ASAN_FULL, known=[])
+        cut = triage.triage(124, START + ASAN_HEAD + ASAN_FRAME0 + ASAN_FRAME1, known=[])
+        self.assertEqual((cut["class"], cut["kind"], cut["frames"]), (full["class"], full["kind"], full["frames"]))
+        self.assertEqual(cut["stack_hash"], full["stack_hash"])
+
+    def test_complete_report_then_hang(self):
+        # Report finished (SUMMARY printed) but the process hung on exit: same hash as exit 86.
+        full = triage.triage(86, ASAN_FULL, known=[])
+        r = triage.triage(124, ASAN_FULL, known=[])
+        self.assertEqual((r["class"], r["kind"], r["stack_hash"]), (full["class"], full["kind"], full["stack_hash"]))
+        self.assertEqual(len(salvaged(r)), 1)
+
+    def test_ubsan_cut(self):
+        r = triage.triage(124, START + UBSAN_HEAD, known=[])
+        self.assertEqual((r["class"], r["kind"]), ("sanitizer", "ubsan:signed-integer-overflow"))
+        self.assertEqual(r["kind"], triage.triage(86, UBSAN_FULL, known=[])["kind"])
+
+    def test_probe_modes_cut_after_header(self):
+        for mode, (header, cls, kind) in CUT_HEADERS.items():
+            with self.subTest(mode=mode):
+                r = triage.triage(124, START + header, known=[])
+                self.assertEqual((r["class"], r["kind"]), (cls, kind))
+                self.assertEqual(len(salvaged(r)), 1)
+
+    def test_killed_by_signal_codes(self):
+        for code in (-9, 137):
+            r = triage.triage(code, START + ASAN_HEAD, known=[])
+            self.assertEqual(r["class"], "sanitizer")
+            self.assertIn("exit %d" % code, salvaged(r)[0])
+
+    def test_known_signature_still_matches_on_cut_stack(self):
+        known = [{"id": "PROBE-A", "frames_all": ["(anonymous namespace)::heap_overflow@contract_probe.cpp"]}]
+        r = triage.triage(124, START + ASAN_HEAD + ASAN_FRAME0, known=known)
+        self.assertEqual(r["known"], "PROBE-A")
+
+
+class TrueTimeoutTests(unittest.TestCase):
+    """No report header -> stays wall_timeout (no misclassification)."""
+
+    def test_hang_without_report(self):
+        for code in (124, -9, 137):
+            r = triage.triage(code, START + PROGRESS, known=[])
+            self.assertEqual(r["class"], "wall_timeout")
+            self.assertIsNone(r["kind"])
+            self.assertIsNone(r["stack_hash"])
+            self.assertEqual(r["warnings"], [])
+
+    def test_empty_log(self):
+        r = triage.triage(124, "", known=[])
+        self.assertEqual(r["class"], "wall_timeout")
+
+    def test_warning_text_is_not_a_header(self):
+        log = START + "WARNING: AddressSanitizer failed to allocate 0x1000 bytes\n" + PROGRESS
+        self.assertEqual(triage.triage(124, log, known=[])["class"], "wall_timeout")
+
+
+if __name__ == "__main__":
+    unittest.main()
