@@ -96,6 +96,9 @@ class FailureTests(unittest.TestCase):
         self.assertIn('report_despite_kill',index['error'])
         self.assertFalse(index['allow_salvaged'])
         self.assertEqual(index['runs'][0]['salvaged_targets'],['mock_fuzzer'])
+        # the mock kills itself with -9 and is restarted: not a truncated campaign
+        self.assertIn('killed with -9/137',index['error'])
+        self.assertEqual(index['runs'][0]['truncated_targets'],[])
     def test_experiment_allow_salvaged_completes_and_records_it(self):
         p,index=self.salvaged_experiment('--allow-salvaged')
         self.assertEqual(p.returncode,0,p.stdout+p.stderr)
@@ -104,7 +107,7 @@ class FailureTests(unittest.TestCase):
         self.assertEqual(index['runs'][0]['salvaged_targets'],['mock_fuzzer'])
         metrics=json.loads(next((self.base/'exp').glob('*/metrics.json')).read_text())
         self.assertIsNone(metrics['rows'][0]['first_crash_s'])
-        self.assertIn('절단된 캠페인',next((self.base/'exp').glob('*/metrics.md')).read_text())
+        self.assertIn('시간 지표 무효',next((self.base/'exp').glob('*/metrics.md')).read_text())
     def test_normal_run(self):
         p=self.runner()
         self.assertEqual(p.returncode,0,p.stderr)

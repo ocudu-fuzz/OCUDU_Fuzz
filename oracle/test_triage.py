@@ -238,6 +238,8 @@ class TrueTimeoutTests(unittest.TestCase):
 
     def test_signature_words_inside_ordinary_lines_are_not_headers(self):
         for line in ("INFO: harness note: runtime error: none\n",
+                     "INFO: parse at off:12: runtime error: x\n",
+                     "WARNING: reading file a b:3: runtime error: y\n",
                      "    value runtime error: 3\n",
                      "#1024 pulse runtime error: x\n",
                      "seed file contains ==1==ERROR: AddressSanitizer: heap-buffer-overflow\n",

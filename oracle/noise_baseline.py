@@ -53,14 +53,17 @@ def replay(binary, seeds, env):
 
 def table_row(name, seed, summary, known, minutes, new_count):
     """Markdown row for one target. summary["exec_per_sec"] is None when the run was killed after a cut-off report
-    (record timing_valid=false, contract §3.1), so it is printed as '-' (and marked) instead of %d-formatted."""
+    (record timing_valid=false, contract §3.1): it is printed as '-' instead of %d-formatted, and the per-minute
+    known-crash rate (which divides by the run's duration) is not reported either."""
+    invalid = summary.get("timing_valid") is False
     eps = "-" if summary["exec_per_sec"] is None else "%d" % summary["exec_per_sec"]
-    if summary.get("timing_valid") is False:
+    rate = "%d (-/분, 시간 무효)" % known if invalid else "%d (%.1f/분)" % (known, known / minutes)
+    if invalid:
         eps += " (시간 무효)"
-    return "| `%s` | %d | %s | %s | %d | %s | %s | %d (%.1f/분) | %d |" % (
+    return "| `%s` | %d | %s | %s | %d | %s | %s | %s | %d |" % (
         name, seed["seeds"], "있음" if seed["seed_reports"] else "0",
         "O" if seed["deterministic"] else "**X**", summary["execs"], eps, summary["cov"],
-        known, known / minutes, new_count)
+        rate, new_count)
 
 
 def main():
@@ -122,6 +125,9 @@ def main():
     print("\n| 타깃 | 시드 수 | 시드 리포트 | 재실행 결정성 | execs | exec/s | cov | known 크래시 | 신규 후보(고유) |")
     print("|---|---|---|---|---|---|---|---|---|")
     print("\n".join(rows))
+    if any(s.get("timing_valid") is False for s in summary):
+        print("\n⚠ 일부 타깃이 리포트 도중 kill 로 구제되어(계약 §3.1) 시간 무효(-) 입니다. WSL2 처럼 리포트 도중 멈추는 환경에서는 "
+              "이 노이즈 기준선(known 크래시 비율·exec/s)이 의미가 없으니 네이티브 Linux 커널(그 위의 Docker 포함; Windows Docker Desktop 의 WSL2 백엔드는 해당 안 됨)에서 다시 측정하세요.")
     print("\nraw: %s" % (out / "noise_baseline.json"))
 
 

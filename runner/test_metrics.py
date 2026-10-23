@@ -81,9 +81,10 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(obs["first_crash"], {"found": 2, "not_found": 1})
         self.assertEqual(obs["first_new_crash"], {"found": 1, "not_found": 2})
 
-    def cut(self, elapsed):
+    def cut(self, elapsed, exit_code=124):
         record = self.record(finding=True, stack=None, elapsed=elapsed)
-        record.update(timing_valid=False, exit_code=124, warnings=["report_despite_kill: exit 124 after '…'"])
+        record.update(timing_valid=False, exit_code=exit_code,
+                      warnings=["report_despite_kill: exit %d after '…'" % exit_code])
         return record
 
     def test_cut_report_is_counted_but_has_no_time(self):
@@ -120,6 +121,29 @@ class MetricsTests(unittest.TestCase):
         clean = metrics.experiment_metrics(self.experiment_directory([self.record(finding=True, elapsed=10)]))
         self.assertEqual(clean["truncated"], [])
         self.assertNotIn("⚠절단", metrics.markdown_experiment(clean))
+
+    def test_kill_9_is_time_invalid_but_not_a_truncated_campaign(self):
+        for code in (-9, 137):
+            with self.subTest(code=code):
+                directory = self.run_directory("kill%d" % code, [self.cut(30, code)])
+                result = metrics.run_metrics(directory)["rlc_status_fuzzer"]
+                self.assertEqual((result["first_crash_s"], result["exec_per_sec"]), (None, None))
+                self.assertFalse(result["truncated"])
+                self.assertIn("restarted", result["timing_invalid"])
+                self.assertTrue(metrics.run_metrics(self.run_directory("k%d" % code, [self.cut(30, 124)]))
+                                ["rlc_status_fuzzer"]["truncated"])
+
+    def test_markdown_marks_only_truncated_cells_and_lists_kill_9_separately(self):
+        self.base = self.base / "e9"
+        self.base.mkdir()
+        result = metrics.experiment_metrics(self.experiment_directory([self.record(finding=True, elapsed=10),
+                                                                       self.cut(30, -9)]))
+        self.assertEqual(result["truncated"], [])
+        markdown = metrics.markdown_experiment(result)
+        self.assertNotIn("⚠절단", markdown)
+        self.assertIn("시간 지표 무효", markdown)
+        self.assertNotIn("절단된 캠페인", markdown)
+        self.assertEqual(result["aggregated"]["baseline"]["status12"]["first_crash_s"], {"mean": 10, "stdev": 0.0, "n": 1})
 
     def test_records_without_the_field_stay_valid(self):
         result = metrics.run_metrics(self.run_directory("old", [self.record(finding=True, elapsed=7)]))["rlc_status_fuzzer"]

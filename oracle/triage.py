@@ -73,7 +73,10 @@ FRAME_NOSRC_RE = re.compile(r"^\s*#(\d+) 0x[0-9a-f]+ in (.+?) \((\S+?)\+0x[0-9a-
 SUMMARY_RE = re.compile(r"^SUMMARY: (\w+): (.+)$", re.M)
 # UBSan report line: "<file>:<line>[:<col>]: runtime error: ...", "<unknown>: ..." or "(<module>+0x<off>): ...".
 # The location may contain spaces or be relative; the line must not start with whitespace or '#' (stack frames, status).
-UBSAN_RE = re.compile(r"^(?:[^\s#].*?:\d+(?::\d+)?|<unknown>|\(\S+\+0x[0-9a-f]+\)): runtime error: (.+)$", re.M)
+# The location part may contain spaces and ':' (C:/...), but never ': ' (colon + space), so a message such as
+# "INFO: parse at off:12: runtime error: x" is not a UBSan line.
+UBSAN_RE = re.compile(r"^(?:(?:[^\s#:]|:(?! ))(?:[^:\n]|:(?! ))*?:\d+(?::\d+)?|<unknown>|\(\S+\+0x[0-9a-f]+\)): runtime error: (.+)$",
+                      re.M)
 ARTIFACT_RE = re.compile(r"Test unit written to (\S+)")
 STATUS_RE = re.compile(r"^#(\d+)\s+\S+\s+cov: (\d+) ft: (\d+) corp: (\d+)/\S+.*?exec/s: (\d+)(?: rss: (\d+)Mb)?", re.M)
 STAT_RE = re.compile(r"^stat::(\w+):\s+(\d+)", re.M)

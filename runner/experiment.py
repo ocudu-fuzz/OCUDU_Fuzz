@@ -189,14 +189,19 @@ def main():
                 if not actual or any(digest != seeds[logical]["sha256"] for digest in actual):
                     fail("initial seed corpus mismatch in %s/%s" % (arm, logical))
             salvaged = sorted({r["target"] for r in records if not r.get("timing_valid", True)})
+            truncated = sorted({r["target"] for r in records
+                                if not r.get("timing_valid", True) and r.get("exit_code") == 124})
             if salvaged:
                 entry["salvaged_targets"] = salvaged
+                entry["truncated_targets"] = truncated
                 if not args.allow_salvaged:
-                    fail("%s rep%d: finding(s) classified from a report cut off by a kill (%s, contract §3.1) in %s; "
-                         "the process stalled at the crash and was killed at deadline+grace (or a slow report "
-                         "close to the deadline), so the campaign is truncated and its metrics are not comparable. "
+                    detail = ("; in %s the process stalled at the crash and was killed at deadline+grace (or a slow "
+                              "report close to the deadline), so the campaign is truncated and its metrics are not "
+                              "comparable" % ", ".join(truncated)) if truncated else \
+                        "; killed with -9/137 (the run restarted): finding times and exec/s are not valid"
+                    fail("%s rep%d: finding(s) classified from a report cut off by a kill (%s, contract §3.1) in %s%s. "
                          "Run on a host without the hang, or pass --allow-salvaged"
-                         % (arm, k, runner.triage.SALVAGE_WARNING, ", ".join(salvaged)))
+                         % (arm, k, runner.triage.SALVAGE_WARNING, ", ".join(salvaged), detail))
             if args.coverage:
                 target_map = run_dir / "coverage-map.json"
                 target_map.write_text(json.dumps(cov_maps[arm], indent=2))

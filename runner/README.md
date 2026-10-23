@@ -31,6 +31,10 @@ python3 runner/run.py --help
 리포트 도중 강제 종료된 finding(WSL2, 경고 `report_despite_kill`, 계약 §3.1)은 finding 으로 집계하지만 record 에
 `timing_valid: false` 가 붙고 그 타깃의 시간 지표는 빈칸이 된다. `experiment.py` 는 이런 run 이 있으면 기본으로
 실패하고, `--allow-salvaged` 를 줄 때만 계속한다.
+**종료코드 124 로 구제된 run 은 크래시 시점에서 멈춘 절단 캠페인**(deadline+grace 에 kill, 재시작 없음)이므로 시간 지표뿐 아니라
+cases·coverage·valid ratio·unique crash 도 **비교 통계에 쓰지 말 것**(`--allow-salvaged` 로 끝까지 돌렸어도 같다; `metrics` 가 ⚠절단 표시).
+-9/137 로 구제된 run 은 재시작하므로 절단은 아니고 "시간 지표 무효"로만 표시한다.
+WSL2 처럼 리포트 도중 멈추는 환경에서는 `oracle/noise_baseline.py` 결과도 무의미하다 (known 크래시 비율·exec/s 를 `-` 로 표시).
 
 시드 탐색 순서: `--seed-dir/<target>/` → `corpus/<layer>/<target>/` → `corpus/<layer>/`.
 

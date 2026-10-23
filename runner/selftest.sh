@@ -12,7 +12,7 @@
 #   - 그 밖의 환경에서 쓰려면 SELFTEST_ALLOW_CUT=1
 #   - SELFTEST_ALLOW_CUT=0 이면 WSL 에서도 strict 를 강제
 # cut 허용 모드로 통과해도 이 호스트에서는 종료코드 계약이 검증되지 않은 것이다 — runner/oracle 변경의 최종 확인은
-# Docker/네이티브 Linux 의 strict 결과로 한다.
+# 네이티브 Linux 커널(그 위의 Docker 포함). Windows Docker Desktop(WSL2 백엔드)은 WSL2 커널을 공유하므로 해당 안 됨 의 strict 결과로 한다.
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -73,8 +73,8 @@ if [[ ${fail} -eq 0 && ${salvaged_count} -gt 0 ]]; then
     echo "✅ selftest 통과 (분류 일치, ${mode_name}). ⚠️ ${salvaged_count}건은 sanitizer/libFuzzer 리포트 도중 프로세스가 멈춰"
     echo "   러너가 강제 종료(124)한 뒤 로그로 분류함 (계약 §3.1). 이 환경에서 run.py 는 타깃마다 첫 finding 에서"
     echo "   캠페인이 끝나고(deadline+grace 에 kill, 재시작 없음) 시간 지표가 무효라, experiment.py 는 기본으로 실패한다."
-    echo "   비교 실험은 Docker/네이티브 Linux 에서 돌릴 것."
-    echo "   ⚠ 이 호스트에서는 종료코드 계약이 검증되지 않았다. runner/oracle 변경의 최종 확인은 Docker/네이티브 Linux 의 strict 결과(SELFTEST_ALLOW_CUT=0)로."
+    echo "   비교 실험은 네이티브 Linux 커널(그 위의 Docker 포함). Windows Docker Desktop(WSL2 백엔드)은 WSL2 커널을 공유하므로 해당 안 됨 에서 돌릴 것."
+    echo "   ⚠ 이 호스트에서는 종료코드 계약이 검증되지 않았다. runner/oracle 변경의 최종 확인은 네이티브 Linux 커널(그 위의 Docker 포함). Windows Docker Desktop(WSL2 백엔드)은 WSL2 커널을 공유하므로 해당 안 됨 의 strict 결과(SELFTEST_ALLOW_CUT=0)로."
 elif [[ ${fail} -eq 0 ]]; then
     echo "✅ selftest 통과: 종료코드·분류가 계약과 일치 (${mode_name})"
 else

@@ -26,6 +26,8 @@ class TableRowTests(unittest.TestCase):
         # A salvaged finding (WSL2) makes run.py write exec_per_sec=null; '%d' % None used to raise TypeError.
         row = noise_baseline.table_row("t", SEED, summary(exec_per_sec=None, timing_valid=False), 1, 1.0, 1)
         self.assertIn("| 1000 | - (시간 무효) | 42 |", row)
+        self.assertIn("1 (-/분, 시간 무효)", row)          # per-minute rate divides by an invalid duration
+        self.assertNotIn("/분)", row.replace("-/분, 시간 무효)", ""))
 
     def test_old_summary_without_timing_field(self):
         s = summary(exec_per_sec=7)

@@ -62,8 +62,17 @@ def run_metrics(run_dir):
         wall = recs[-1].get("elapsed_s") or sum(r["duration_s"] for r in recs)
         timed = lambda r: r is not None and r.get("timing_valid", True)  # noqa: E731
         cut = sum(not timed(r) for r in recs)
-        timing_invalid = ("%d segment(s) killed after a cut-off report (report_despite_kill): "
-                          "finding time and exec/s unknown" % cut) if cut else None
+        # Exit 124 = killed at deadline+grace after the process stalled at the crash: the campaign stops there
+        # (truncated). -9/137 = killed earlier, the runner restarts: only the time metrics are unknown.
+        truncated = any(not timed(r) and r.get("exit_code") == 124 for r in recs)
+        if cut and truncated:
+            timing_invalid = ("%d segment(s) killed after a cut-off report (report_despite_kill); stalled until "
+                              "deadline+grace, campaign truncated: finding time and exec/s unknown" % cut)
+        elif cut:
+            timing_invalid = ("%d segment(s) killed (-9/137) after a cut-off report (report_despite_kill); the "
+                              "run restarted: finding time and exec/s unknown" % cut)
+        else:
+            timing_invalid = None
         first_rec = findings[0] if findings else None
         first_new_rec = next((r for r in findings if not r["known"]), None)
         first = first_rec["elapsed_s"] if timed(first_rec) else None
@@ -85,6 +94,7 @@ def run_metrics(run_dir):
             "wall_s": round(wall, 2),
             "libfuzzer_cov": summary.get(target, {}).get("cov"),
             "timing_invalid": timing_invalid,
+            "truncated": truncated,
             "crash_found": bool(findings),
             "new_crash_found": any(not r["known"] for r in findings),
             "new_findings": sorted({(r["stack_hash"], r["kind"], r["frames"][0] if r["frames"] else "")
@@ -133,7 +143,7 @@ def experiment_metrics(exp_dir):
             "first_new_crash": {"found": new_found, "not_found": total - new_found},
             "wall_s": agg([r["wall_s"] for r in rs]),
         }
-    truncated = sorted({(r["arm"], r["target"]) for r in rows if r.get("timing_invalid")})
+    truncated = sorted({(r["arm"], r["target"]) for r in rows if r.get("truncated")})
     delta = {}
     base = aggregated.get("baseline", {})
     for arm, targets in aggregated.items():
@@ -184,7 +194,12 @@ def markdown_experiment(result):
             lines.append("| %s | `%s`%s | %d | %d / %d | %d / %d | %s |" % (
                 arm, target, TRUNC if (arm, target) in cut_cells else "", obs["runs"], obs["first_crash"]["found"], obs["first_crash"]["not_found"],
                 obs["first_new_crash"]["found"], obs["first_new_crash"]["not_found"], fmt(obs["wall_s"])))
-    cut = [r for r in result["rows"] if r.get("timing_invalid")]
+    cut = [r for r in result["rows"] if r.get("truncated")]
+    invalid_only = [r for r in result["rows"] if r.get("timing_invalid") and not r.get("truncated")]
+    if invalid_only:
+        lines += ["", "## 시간 지표 무효 (리포트 도중 -9/137 로 죽음, 재시작함, 계약 §3.1)", "",
+                  "아래 실행은 발견 시각을 알 수 없어 첫 crash 시간·exec/s 평균에서 뺐다 (캠페인은 계속 진행되어 절단은 아님).", ""]
+        lines += ["- %s rep%s `%s`: %s" % (r["arm"], r["rep"], r["target"], r["timing_invalid"]) for r in invalid_only]
     if cut:
         lines += ["", "## ⚠ 절단된 캠페인 (리포트 도중 강제 종료, 계약 §3.1) — 비교 통계에 쓰지 말 것", "",
                   "아래 실행은 크래시 시점에 프로세스가 멈춰 deadline+grace 에 kill 된 **절단 캠페인**이다. finding 은 집계했지만",
