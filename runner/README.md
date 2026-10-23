@@ -64,3 +64,21 @@ coverage의 타깃 누락·빈 corpus는 종료 코드 2이며, 성공 코드가
 
 결정 필요(R4): 최종 coverage 재실행 바이너리와 대상 파일 범위, M4/M6 시간·반복 수 및 타깃 병렬도.
 이 PR은 위 정책을 확정하거나 기존 실험 예산을 변경하지 않는다.
+
+## B안 타깃 이름·설정 동기화
+
+`harness/common/targets.json`의 7개 논리 타깃 목록을 사용한다. `m4-prelim.json`은 기본 7개,
+`m6-axis1.json`은 기본/FA 각각 7개를 지정한다. 논리 id와 기본 바이너리 이름은 기존 값(긴 이름)을 그대로 쓰고,
+FA 이름은 `<기본 이름에서 _fuzzer 를 뺀 것>_fa_fuzzer` 이다 (예: `rlc_am_status_sn12_fa_fuzzer`, `mac_ul_sch_pdu_fa_fuzzer`).
+예산·반복 수는 기존 설정값을 보존했으며 R4 결정 후 별도로 조정한다.
+
+```bash
+python3 runner/experiment_configs.py --check  # 공통 목록과 두 설정이 같은지 검사
+python3 runner/experiment_configs.py --write  # 목록 변경 시 arm의 이름 대응만 재생성
+```
+
+정식 하니스와 mutator가 아직 없으면 기본/FA 전체 실험의 사전 검사가 실패하는 것이 정상이다.
+`run.py --targets all`은 두 arm을 섞어 선택하므로 비교 실험에는 `experiment.py`의 arm별 목록을 쓴다.
+기본/FA는 순차 실행하며 arm 안에서 동시에 실행할 타깃 수는 `--parallel`로 지정한다.
+기본 바이너리 이름이 바뀌지 않으므로 기존 시드 폴더(`corpus/<layer>/<기본 이름>/`)·과거 run record 를 그대로 쓴다.
+FA 바이너리의 시드는 #25 규칙대로 같은 논리 타깃의 시드 스냅샷을 공유한다.

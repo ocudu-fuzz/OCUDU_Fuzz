@@ -25,7 +25,9 @@
 | H8 | 실행 파일 이름은 `<대상>_fuzzer`. 폴더에 `CMakeLists.txt` 를 두면 자동 등록(`harness/common/README.md`). `ocudu_fuzz_add_harness()` 사용 권장 | 러너가 manifest 로 타깃을 찾음 |
 | H9 | 시드는 `corpus/<layer>/<target>/` (타깃 공용이면 `corpus/<layer>/`), 파일당 1MB 이하 | 러너 seed 탐색 순서와 동일 |
 
-| H10 | **파서 판정 직후 `ocudu_fuzz::count_input(accepted)` 를 입력당 한 번 호출한다** (`harness_common.h`). `accepted` = 파서 초기 검증을 통과해 대상 함수까지 도달함 (예: MAC `unpack()` 성공, RLC header 파싱 `true`) | R4 지표 "valid ratio". 호출하지 않으면 그 타깃의 valid ratio 는 `null` |
+| H10 | **파서 판정 직후 `ocudu_fuzz::count_input(accepted)` 를 입력당 한 번 호출한다** (`harness_common.h`). `accepted` = **파서가 오류 없이 PDU/헤더를 파싱했다고 반환함** (MAC `unpack()` 성공, RLC header/STATUS 파싱 `true`). false는 정상 거부이며 프로토콜 의미 유효성을 뜻하지 않음 | R4 지표 "valid ratio". 호출하지 않으면 그 타깃의 valid ratio 는 `null` |
+
+파서 반환 전에 발생한 할당 실패·크래시는 false 파싱 관측으로 임의 치환하지 않고 실행·오라클 결과와 구분한다. H10 호출은 기본/FA 모두 같은 위치에서 입력당 한 번이다.
 
 `LLVMFuzzerCustomMutator` (공통 mutation API, P5) 는 하니스 안에 둘 수 있다. 위 규칙과 충돌하지 않는다.
 단, baseline 과 field-aware 비교(R4 축1)를 위해 **custom mutator 가 들어간 하니스는 별도 실행 파일**(예: `<target>_fa_fuzzer`)로 만든다. libFuzzer 에는 custom mutator 를 끄는 플래그가 없다.
@@ -122,3 +124,29 @@ MAC 은 R2 findings 의 Sig A/B 가 재시작을 반복하며 각각 하나의 `
 - 상태를 유지하는 하니스(H4 예외)를 허용할지 — state/config 계약(R4) 확정 후
 
 변경은 양쪽 동의 + decision-log 기록 후 이 문서 버전을 올린다.
+
+
+## B안 타깃 구성 — R1 반영안, P4 리뷰·결정 기록 대기
+
+공통 목록은 `harness/common/targets.json`: MAC 1 + RLC UM6/12, AM data12/18, STATUS12/18 = 7개 논리 타깃이다.
+기본/field-aware 2종으로 14개 실행 파일을 구성한다. 이름은 main·#12·#32 에서 이미 쓰는 긴 이름을 그대로 쓴다
+(#23 R1 코멘트 2026-10-23 제안, **최종 이름은 P4 확정 대기** — 바뀌면 `targets.json` 한 곳만 고친다).
+
+| 논리 타깃 id | 기본 | field-aware |
+|---|---|---|
+| `mac_ul_sch` | `mac_ul_sch_pdu_fuzzer` | `mac_ul_sch_pdu_fa_fuzzer` |
+| `rlc_um_data_sn6` | `rlc_um_data_sn6_fuzzer` | `rlc_um_data_sn6_fa_fuzzer` |
+| `rlc_um_data_sn12` | `rlc_um_data_sn12_fuzzer` | `rlc_um_data_sn12_fa_fuzzer` |
+| `rlc_am_data_sn12` | `rlc_am_data_sn12_fuzzer` | `rlc_am_data_sn12_fa_fuzzer` |
+| `rlc_am_data_sn18` | `rlc_am_data_sn18_fuzzer` | `rlc_am_data_sn18_fa_fuzzer` |
+| `rlc_am_status_sn12` | `rlc_am_status_sn12_fuzzer` | `rlc_am_status_sn12_fa_fuzzer` |
+| `rlc_am_status_sn18` | `rlc_am_status_sn18_fuzzer` | `rlc_am_status_sn18_fa_fuzzer` |
+
+FA 는 기본 이름의 `_fuzzer` 앞에 `_fa` 를 넣는다 (`<stem>_fa_fuzzer`, §1 끝 문단과 같은 규칙).
+
+R2/R3는 공통 `ocudu_fuzz_add_harness_pair()`로 같은 wrapper·SN 정의를 재사용할 수 있다.
+mutator는 FA에만 연결하며 제공되지 않으면 기본 타깃만 생성한다. `REQUIRE_FIELD_AWARE=ON` 빌드는
+7쌍 누락 시 configure 단계에서 실패한다. 이 검사는 mutator의 field-aware 전략 구현 완료를 대신하지 않는다.
+
+실험은 arm별 7개를 명시한다. `--targets all`은 기본/FA 모두 선택하므로 최종 비교에는 사용하지 않는다.
+타깃 병렬도·실행 예산·coverage 파일 범위는 R4 정책을 따르며 이번 변경에서 새로 확정하지 않는다.

@@ -16,6 +16,8 @@ endif()
 
 set(OCUDU_FUZZ_OCUDU_DIR "${CMAKE_SOURCE_DIR}")
 set(OCUDU_FUZZ_BIN_DIR "${CMAKE_BINARY_DIR}/harnesses")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/targets.cmake")
+option(OCUDU_FUZZ_REQUIRE_FIELD_AWARE "Require all seven baseline/field-aware pairs" OFF)
 
 # Sanitizer flags agreed in docs/contracts/harness-runner.md. The OCUDU libraries themselves are
 # already compiled with -fsanitize=fuzzer-no-link,address,undefined by scripts/build.sh.
@@ -58,6 +60,37 @@ function(ocudu_fuzz_add_harness name)
     target_link_options(${name} PRIVATE ${OCUDU_FUZZ_LINK_FLAGS})
 endfunction()
 
+# Shared wrapper sources and definitions; only FA executables link the custom mutator.
+# Omitting a mutator leaves the FA target unbuilt rather than disguising a baseline as field-aware.
+function(ocudu_fuzz_add_harness_pair profile)
+    cmake_parse_arguments(ARG "" "" "SOURCES;LIBS;DEFINITIONS;MUTATOR_SOURCES;MUTATOR_LIBS" ${ARGN})
+    if(NOT profile IN_LIST OCUDU_FUZZ_PROFILES)
+        message(FATAL_ERROR "Unknown harness profile: ${profile}")
+    endif()
+    ocudu_fuzz_add_harness(${OCUDU_FUZZ_base_${profile}}
+        SOURCES ${ARG_SOURCES} LIBS ${ARG_LIBS} DEFINITIONS ${ARG_DEFINITIONS})
+    if(ARG_MUTATOR_SOURCES OR ARG_MUTATOR_LIBS)
+        set(mutator_libs "")
+        foreach(lib IN LISTS ARG_MUTATOR_LIBS)
+            if(NOT TARGET ${lib})
+                message(FATAL_ERROR "MUTATOR_LIBS entries must be CMake targets: ${lib}")
+            endif()
+            get_target_property(lib_type ${lib} TYPE)
+            if(lib_type STREQUAL "STATIC_LIBRARY")
+                # libFuzzer's weak callback reference alone does not extract a static archive member.
+                list(APPEND mutator_libs "-Wl,--whole-archive" ${lib} "-Wl,--no-whole-archive")
+            else()
+                list(APPEND mutator_libs ${lib})
+            endif()
+        endforeach()
+        ocudu_fuzz_add_harness(${OCUDU_FUZZ_field_aware_${profile}}
+            SOURCES ${ARG_SOURCES} ${ARG_MUTATOR_SOURCES}
+            LIBS ${ARG_LIBS} ${mutator_libs} DEFINITIONS ${ARG_DEFINITIONS})
+    else()
+        message(STATUS "OCUDU_Fuzz: ${profile} field-aware not registered (mutator not provided)")
+    endif()
+endfunction()
+
 # Collects every executable target named *_fuzzer (or *_probe) defined in <dir> into the common bin
 # dir, the aggregate target and the manifest. Layers do not need to know about any of this.
 set(OCUDU_FUZZ_MANIFEST_LINES "")
@@ -66,10 +99,18 @@ function(ocudu_fuzz_collect layer dir)
     foreach(t ${targets})
         get_target_property(type ${t} TYPE)
         if(type STREQUAL "EXECUTABLE" AND t MATCHES "(_fuzzer|_probe)$")
+            # Catalog targets get the catalog layer, also when built from an extra (local) layer directory.
+            set(manifest_layer "${layer}")
+            foreach(profile IN LISTS OCUDU_FUZZ_PROFILES)
+                if(t STREQUAL OCUDU_FUZZ_base_${profile} OR t STREQUAL OCUDU_FUZZ_field_aware_${profile})
+                    set(manifest_layer "${OCUDU_FUZZ_layer_${profile}}")
+                endif()
+            endforeach()
+            set_property(GLOBAL APPEND PROPERTY OCUDU_FUZZ_REGISTERED_NAMES "${t}")
             set_target_properties(${t} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${OCUDU_FUZZ_BIN_DIR}")
             add_dependencies(ocudu_fuzz_harnesses ${t})
-            list(APPEND OCUDU_FUZZ_MANIFEST_LINES "${t}\t${layer}\t$<TARGET_FILE:${t}>")
-            message(STATUS "OCUDU_Fuzz: registered harness ${t} (${layer})")
+            list(APPEND OCUDU_FUZZ_MANIFEST_LINES "${t}\t${manifest_layer}\t$<TARGET_FILE:${t}>")
+            message(STATUS "OCUDU_Fuzz: registered harness ${t} (${manifest_layer})")
         endif()
     endforeach()
     set(OCUDU_FUZZ_MANIFEST_LINES "${OCUDU_FUZZ_MANIFEST_LINES}" PARENT_SCOPE)
@@ -100,6 +141,15 @@ foreach(extra_dir ${OCUDU_FUZZ_EXTRA_LAYERS})
     add_subdirectory("${extra_dir}" "${CMAKE_BINARY_DIR}/ocudu_fuzz_extra_${extra_name}")
     ocudu_fuzz_collect("extra:${extra_name}" "${extra_dir}")
 endforeach()
+
+if(OCUDU_FUZZ_REQUIRE_FIELD_AWARE)
+    get_property(registered GLOBAL PROPERTY OCUDU_FUZZ_REGISTERED_NAMES)
+    set(missing "${OCUDU_FUZZ_EXPECTED_TARGETS}")
+    list(REMOVE_ITEM missing ${registered})
+    if(missing)
+        message(FATAL_ERROR "Full baseline/field-aware build is incomplete; missing: ${missing}")
+    endif()
+endif()
 
 list(JOIN OCUDU_FUZZ_MANIFEST_LINES "\n" manifest_body)
 file(GENERATE OUTPUT "${OCUDU_FUZZ_BIN_DIR}/manifest.tsv" CONTENT "name\tlayer\tpath\n${manifest_body}\n")

@@ -1,0 +1,20 @@
+# One target catalog shared by CMake and runner/experiment_configs.py.
+# Binary names are defined only in harness/common/targets.json (final names: P4).
+if(CMAKE_VERSION VERSION_LESS "3.19")
+    message(FATAL_ERROR "OCUDU_Fuzz target catalog requires CMake >= 3.19")
+endif()
+file(READ "${CMAKE_CURRENT_LIST_DIR}/../targets.json" OCUDU_FUZZ_TARGET_CATALOG)
+string(JSON target_count LENGTH "${OCUDU_FUZZ_TARGET_CATALOG}" targets)
+math(EXPR last_target "${target_count} - 1")
+set(OCUDU_FUZZ_PROFILES "")
+set(OCUDU_FUZZ_EXPECTED_TARGETS "")
+foreach(i RANGE ${last_target})
+    string(JSON profile GET "${OCUDU_FUZZ_TARGET_CATALOG}" targets ${i} id)
+    list(APPEND OCUDU_FUZZ_PROFILES "${profile}")
+    foreach(field base field_aware layer sn_bits)
+        string(JSON value GET "${OCUDU_FUZZ_TARGET_CATALOG}" targets ${i} ${field})
+        set(OCUDU_FUZZ_${field}_${profile} "${value}")
+    endforeach()
+    list(APPEND OCUDU_FUZZ_EXPECTED_TARGETS
+        "${OCUDU_FUZZ_base_${profile}}" "${OCUDU_FUZZ_field_aware_${profile}}")
+endforeach()

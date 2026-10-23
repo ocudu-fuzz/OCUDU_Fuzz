@@ -15,6 +15,7 @@
 #   CC / CXX       기본 clang-18 / clang++-18
 #   JOBS           병렬 빌드 수 (기본: nproc)
 #   OCUDU_FUZZ_EXTRA_LAYERS  커밋하지 않는 로컬 실험용 하니스 디렉터리(;로 구분)
+#   REQUIRE_FIELD_AWARE     ON 이면 공통 목록의 7쌍(14개)이 모두 등록돼야 configure 성공
 #
 # 결과: ${BUILD_DIR}/harnesses/ 에 하니스 바이너리 + manifest.tsv
 set -euo pipefail
@@ -87,6 +88,7 @@ cmake -S "${OCUDU_DIR}" -B "${BUILD_DIR}" -G Ninja \
     -DENABLE_LIBNUMA=OFF -DENABLE_TRX_DRIVER=OFF -DENABLE_PLUGINS=OFF -DENABLE_EXPORT=OFF \
     -DCMAKE_PROJECT_ocudu_INCLUDE="${ROOT}/harness/common/cmake/ocudu_fuzz_hook.cmake" \
     -DOCUDU_FUZZ_ROOT="${ROOT}" \
+    -DOCUDU_FUZZ_REQUIRE_FIELD_AWARE="${REQUIRE_FIELD_AWARE:-OFF}" \
     -DOCUDU_FUZZ_EXTRA_LAYERS="${OCUDU_FUZZ_EXTRA_LAYERS:-}"
 
 # 3. 하니스와 그 의존 라이브러리만 빌드 (gNB 전체 빌드 아님)
