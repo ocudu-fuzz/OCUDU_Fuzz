@@ -39,6 +39,10 @@ python3 runner/metrics.py out/runs/<run_id>                # 러너 실행 1회
 **결정 필요 — R4:** 미발견 실행을 포함한 최종 비교 통계와 보고 형식을 확정해야 한다.
 현재 제공하는 관측 건수·시간은 그 결정을 위한 자료이며, 최종 통계 방법을 확정한 것이 아니다.
 
+`timing_valid: false` 인 record(리포트 도중 강제 종료, 계약 §3.1)는 finding·unique crash 로는 집계하지만
+발견 시각을 알 수 없으므로 `first_crash_s`·`first_new_crash_s`·`exec_per_sec` 에 쓰지 않는다. 그 실행의 값은 빈칸이고
+`timing_invalid` 열과 Markdown "시간 지표 제외" 절에 사유가 남는다.
+
 스택이 없는 finding은 `stack_hash=null`을 보존하면서 정렬한다. timeout 등 스택이 없는 결과와
 심볼이 있는 sanitizer 결과가 섞여도 JSON/CSV/Markdown 생성을 중단하지 않는다.
 

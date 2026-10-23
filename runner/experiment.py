@@ -27,6 +27,9 @@ Usage
 
 Output: <out>/<name>-<stamp>/{experiment.json, <arm>/rep<k>/ (runner output), metrics.*}
 Arms run one after another (never concurrently) so exec/s is not polluted (R4 "동일 머신 단독 실행").
+A run with a finding classified from a report cut off by the wall-clock kill (warning report_despite_kill, contract
+§3.1, seen on WSL2) fails the experiment: that target's campaign ended at the kill and its time metrics are invalid.
+--allow-salvaged keeps going and records it in experiment.json.
 """
 
 import argparse
@@ -110,6 +113,9 @@ def main():
     ap.add_argument("--seed-dir", default=None, help="override seed_dir")
     ap.add_argument("--parallel", type=int, default=0, help="targets at once within an arm (default: runner)")
     ap.add_argument("--coverage", action="store_true", help="replay each rep's corpus on the coverage build")
+    ap.add_argument("--allow-salvaged", action="store_true",
+                    help="do not fail on findings salvaged from a killed process (contract §3.1); time metrics of "
+                         "those runs stay empty")
     args = ap.parse_args()
 
     cfg = json.loads(Path(args.config).read_text())
@@ -127,7 +133,8 @@ def main():
     exp_dir.mkdir(parents=True)
     index = {"name": cfg["name"], "config": cfg, "config_path": str(args.config), "reps": reps,
              "started_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-             "build_dir": args.build_dir, "seed_dir": seed_dir, "status": "running", "runs": []}
+             "build_dir": args.build_dir, "seed_dir": seed_dir, "status": "running", "runs": [],
+             "allow_salvaged": args.allow_salvaged}
 
     def fail(message):
         index["status"] = "failed"
@@ -178,6 +185,14 @@ def main():
                 actual = [r.get("seed_corpus_sha256") for r in records if r["target"] == binary]
                 if not actual or any(digest != seeds[logical]["sha256"] for digest in actual):
                     fail("initial seed corpus mismatch in %s/%s" % (arm, logical))
+            salvaged = sorted({r["target"] for r in records if not r.get("timing_valid", True)})
+            if salvaged:
+                entry["salvaged_targets"] = salvaged
+                if not args.allow_salvaged:
+                    fail("%s rep%d: finding(s) classified from a report cut off by the wall-clock kill (%s, "
+                         "contract §3.1) in %s; the campaign of those targets ended at the kill and their time "
+                         "metrics are invalid. Run on a host without the hang, or pass --allow-salvaged"
+                         % (arm, k, runner.triage.SALVAGE_WARNING, ", ".join(salvaged)))
             if args.coverage:
                 target_map = run_dir / "coverage-map.json"
                 target_map.write_text(json.dumps(cov_maps[arm], indent=2))

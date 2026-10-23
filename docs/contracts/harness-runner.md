@@ -67,23 +67,28 @@
 
 ### 3.1 리포트 도중 강제 종료된 경우 (v1.2 제안 — 미확정)
 
-> **제안 상태**: R2 가 #32 코멘트(2026-10-19)에서 제안, R1 구현. D11(계약 v1.1) 개정이므로 R2·R3 동의 후 decision-log 에 기록해야 확정.
+> **제안 상태**: R2 가 #32 코멘트(2026-10-19)에서 제안, R1 구현. D11(계약 v1.1) 개정이므로 **R2·R3 동의 후 머지**하고,
+> 머지가 곧 v1.2 §3.1 채택이다 (총괄이 decision-log 에 기록).
 
 WSL2(커널 6.x, R2 실측)에서는 ASan 이 버그를 잡고 `ERROR: AddressSanitizer: …` 헤더까지 찍은 뒤 스택 트레이스 전에 멈춘다.
 `sanitizer.env` 조정(detect_leaks=0, symbolize=0, abort_on_error=1)으로는 피할 수 없었고, 러너가 강제 종료해 종료코드는 124 가 된다.
+R2 보고로는 selftest 가 N 외 전부 실패했다 (E/T/M 의 WSL2 원문 로그 형태는 아직 확인 못 함).
 R1 Docker(네이티브 커널)에서는 재현되지 않는다 (selftest 10/10).
 
 | 조건 | 결과 |
 |---|---|
-| 종료코드 124 / -9 / 137 이고, 로그의 **완결된 줄**에 리포트 헤더가 있음: `ERROR: AddressSanitizer:` · `ERROR: LeakSanitizer:` · `ERROR: UndefinedBehaviorSanitizer:` · `runtime error:` · `ERROR: libFuzzer:` | 헤더로 `kind` 를 정하고, `class` 는 그 kind 가 원래 받을 값 (`sanitizer`/`abort`/`leak`/`timeout`/`oom`/`target_exited`/`deadly_signal`/`libfuzzer`, §3 표와 같은 구분). `exit_code` 는 **124 그대로** 기록. 경고 `sanitizer_report_despite_timeout: exit <n> after '<헤더 줄>'` |
+| 종료코드 124 / -9 / 137 이고, 로그의 **완결된 줄 맨 앞**에 리포트 헤더가 있음: `[==<pid>==]ERROR: AddressSanitizer:` · `…LeakSanitizer:` · `…UndefinedBehaviorSanitizer:` · `…libFuzzer:` · `<파일>:<줄>[:<열>]: runtime error:` (`<unknown>` / `(<모듈>+0x<오프셋>)` 위치 포함) | 헤더로 `kind` 를 정하고, `class` 는 그 kind 가 원래 받을 값 (`sanitizer`/`abort`/`leak`/`timeout`/`oom`/`target_exited`/`deadly_signal`/`libfuzzer`, §3 표와 같은 구분). `exit_code` 는 **124 그대로** 기록. 경고 `report_despite_kill: exit <n> after '<헤더 줄>'`, record `timing_valid: false` |
 | 헤더 없음 (진짜 멈춤) | 지금처럼 `wall_timeout` + `incomplete_run` 경고, 러너 종료 2 |
 
-- `kind`: `SUMMARY:` 줄이 있으면 기존 규칙, 없으면 헤더 줄에서 같은 정규화 (`heap-buffer-overflow on address …` → `asan:heap-buffer-overflow`, `timeout after 11 seconds` → `libfuzzer:timeout`). 완결 리포트와 같은 kind 가 나오도록 맞춤.
-- `frames` / `stack_hash`: 잘리지 않은 줄의 프레임만 쓴다 (마지막 줄이 개행 없이 끊겼으면 버림). 시그니처가 완성된 경우(프레임 3개 이상 또는 `LLVMFuzzerTestOneInput` 까지 출력)에만 `stack_hash` 를 계산하고 — 이 경우 같은 버그의 완결 리포트와 해시가 같다 — 아니면 `stack_hash = null`. 스택 없는 finding 과 같이 `stack_hash or kind` 로 dedup·집계한다 (`runner/metrics.md`, #26).
-- `known`: 남은 프레임으로 `known_signatures.json` 매칭. 프레임이 없으면 `null` → **신규 후보로 집계됨** (알려진 MAC-LBSR 도 이 환경에선 신규로 보일 수 있음).
-- 러너: 이 record 는 finding 이라 `incomplete_run` 을 붙이지 않고 러너 종료는 0/1. 콘솔에 `~ report cut off` 표시. 단 멈춘 시간만큼 **남은 시간 예산을 잃고**, 크래시 입력 파일(`artifact`)이 안 남을 수 있다 (libFuzzer 가 리포트 뒤에 씀).
-  → 비교 실험(`runner/experiment.py`)은 이 현상이 없는 환경(Docker/네이티브 Linux)에서 돌린다. 특히 케이스 예산(`--runs`)만 주면 기본 시간 한도가 7일이라 멈춘 프로세스를 오래 기다린다.
-- `./runner/selftest.sh`: 종료코드 124 + 이 경고 + class·kind 일치면 `OK*` 로 통과 (경고 출력). `SELFTEST_STRICT=1` 이면 종료코드까지 요구.
+헤더가 여러 개면 로그에서 먼저 나온 것을 쓴다 (예: ASan 헤더 뒤에 libFuzzer timeout 이 와도 ASan).
+
+- `kind`: `SUMMARY:` 줄이 있으면 기존 규칙, 없으면 헤더 줄에서 정규화한다 (`heap-buffer-overflow on address …` → `asan:heap-buffer-overflow`, `timeout after 11 seconds` → `libfuzzer:timeout`). 주요 kind 는 완결 리포트와 같다. 첫 단어가 SUMMARY 와 다른 ASan 헤더(`attempting double-free` → `double-free`, `calloc parameters overflow` → `calloc-overflow`, `invalid alignment requested in aligned_alloc` → `invalid-aligned-alloc-alignment`, `specified RSS limit exceeded` → `rss-limit-exceeded` 등, `oracle/triage.py` `ASAN_HEADER_KINDS`)는 compiler-rt 문구 기준으로 맞췄지만, R1 Docker 에서 실측한 것은 selftest 종류(heap-buffer-overflow, UAF, SEGV, ABRT, leak, UBSan, libFuzzer timeout/oom/exit) 뿐이다.
+- `frames` / `stack_hash`: 잘리지 않은 줄의 프레임만 쓴다 (마지막 줄이 개행 없이 끊겼으면 버림). 시그니처가 완성된 경우(프레임 3개 이상 또는 `LLVMFuzzerTestOneInput` 까지 출력)에만 `stack_hash` 를 계산하고 — 이 경우 같은 버그의 완결 리포트와 해시가 같다 — 아니면 `stack_hash = null`. 그러면 스택 없는 finding 처럼 `stack_hash or kind` 로 dedup·집계된다 (`runner/metrics.py` `run_metrics`, `runner/run.py` `summarize`).
+- `known`: 남은 프레임으로 `known_signatures.json` 매칭. WSL2 에서는 리포트가 스택 전에 끊기므로 사실상 프레임이 없고, **알려진 MAC-LBSR-A/B 도 매번 신규 후보(`known: null`)로 집계될 것으로 예상된다** (해결은 이 개정 범위 밖).
+- 러너(`run.py`): 이 record 는 finding 이라 `incomplete_run` 을 붙이지 않는다. 그래서 **WSL2 에서 크래시가 난 실행의 러너 종료코드는 기존 2(인프라)에서 0/1(신규 없음/신규 후보)로 바뀐다.** 다만 프로세스는 `-max_total_time` 이 아니라 러너의 deadline+grace 에 죽으므로 **그 타깃의 캠페인은 그 segment 의 첫 finding 에서 끝나고 재시작하지 않는다.** 크래시 입력 파일(`artifact`)이 안 남을 수 있다 (libFuzzer 가 리포트 뒤에 씀). 케이스 예산(`--runs`)만 주면 기본 시간 한도가 7일이라 그만큼 기다린다.
+- 시간 지표: record `timing_valid: false` — `elapsed_s`/`duration_s` 는 kill 시각이지 발견 시각이 아니다. `summary.json` 의 `first_finding_s`·`first_new_finding_s`·`exec_per_sec` 와 `metrics.py` 의 `first_crash_s`·`first_new_crash_s`·`exec_per_sec` 는 그 record 를 쓰지 않고 빈칸(`null`)으로 두며, `metrics.py` 는 `timing_invalid` 에 사유를 적는다. finding 개수·unique crash 는 그대로 집계한다.
+- 비교 실험(`experiment.py`): 이런 run 이 하나라도 있으면 **기본으로 실험을 `failed` 처리**한다. `--allow-salvaged` 를 줄 때만 계속하고 `experiment.json` 에 `allow_salvaged: true` 와 run 별 `salvaged_targets` 를 남긴다. 비교 실험은 이 현상이 없는 환경(Docker/네이티브 Linux)에서 돌린다.
+- `./runner/selftest.sh`: 기본은 strict(종료코드까지 비교). `/proc/version` 에 `microsoft` 가 있으면(WSL) 자동으로, 아니면 `SELFTEST_ALLOW_CUT=1` 일 때 "cut 허용" 모드 — 종료코드 124 + 이 경고 + class·kind 일치를 `OK*` 로 통과. 어느 모드였는지 출력한다.
 - 참고: 하니스를 `sanitizer.env` 없이 직접 실행하면 sanitizer 기본 exitcode 1 이 나온다 (R2 가 본 exit=1). `run.py`·`triage.py repro`·`selftest.sh` 는 env 를 적용한다 (§2).
 
 ## 4. 로그 포맷
@@ -142,6 +147,6 @@ MAC 은 R2 findings 의 Sig A/B 가 재시작을 반복하며 각각 하나의 `
 - MAC `-max_len`: UL-SCH TB 는 4096B 보다 클 수 있음. 기본 4096 유지 여부 (R2)
 - random baseline 모드(R4 설계)의 libFuzzer 플래그 — `--mode random` 라벨과 함께 별도 정의 예정 (R1·R4)
 - 상태를 유지하는 하니스(H4 예외)를 허용할지 — state/config 계약(R4) 확정 후
-- §3.1 (v1.2 제안) 확정 여부. 후속 선택지: 리포트 헤더가 찍힌 뒤 N초 안에 끝나지 않으면 러너가 바로 죽이고 재시작하는 감시(watchdog) — WSL2 에서도 시간 예산 손실을 줄임 (R1, 미구현)
+- §3.1 (v1.2 제안) 확정 여부. 후속 선택지: 리포트 헤더가 찍힌 뒤 N초 안에 끝나지 않으면 러너가 바로 죽이고 재시작하는 감시(watchdog) — WSL2 에서도 캠페인이 첫 finding 에서 끝나지 않게 함 (R1, 미구현)
 
 변경은 양쪽 동의 + decision-log 기록 후 이 문서 버전을 올린다.

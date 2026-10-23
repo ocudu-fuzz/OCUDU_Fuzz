@@ -22,6 +22,7 @@ python3 oracle/triage.py classify --log <segment.log> --exit-code 86
 `stack_hash` = `sha1(kind | 상위 3개 프레임)` — sanitizer·libFuzzer·libc 프레임과 하니스 함수(`LLVMFuzzerTestOneInput`)는 제외하고
 `함수@파일:줄` 로 정규화. M3 crash dedup 의 기준.
 
-종료코드 124(러너 강제 종료)라도 로그에 sanitizer/libFuzzer 리포트 헤더가 있으면 그 finding 으로 분류하고
-`sanitizer_report_despite_timeout` 경고를 단다 (계약 §3.1, v1.2 제안 — WSL2 에서 리포트 도중 멈추는 문제).
+종료코드 124(러너 강제 종료)라도 로그의 줄 맨 앞에 sanitizer/libFuzzer 리포트 헤더가 있으면 그 finding 으로 분류하고
+`report_despite_kill` 경고를 단다 (계약 §3.1, v1.2 제안 — WSL2 에서 리포트 도중 멈추는 문제). 러너는 그 record 를
+`timing_valid: false` 로 표시해 시간 지표에서 뺀다.
 테스트: `python3 -m unittest oracle/test_triage.py`

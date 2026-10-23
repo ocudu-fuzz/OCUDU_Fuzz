@@ -148,6 +148,50 @@ class WallTimeoutSalvageTests(unittest.TestCase):
         self.assertEqual(r["known"], "PROBE-A")
 
 
+    def test_three_frames_without_harness_frame_give_the_complete_hash(self):
+        frames = ("    #0 0x1 in ns::a() /src/a.cpp:1:1\n    #1 0x2 in ns::b() /src/b.cpp:2:1\n"
+                  "    #2 0x3 in ns::c() /src/c.cpp:3:1\n")
+        full = triage.triage(86, START + ASAN_HEAD + frames + "    #3 0x4 in LLVMFuzzerTestOneInput /src/h.cpp:9:1\n\n"
+                             "SUMMARY: AddressSanitizer: heap-buffer-overflow /src/a.cpp:1:1 in ns::a()\n", known=[])
+        cut = triage.triage(124, START + ASAN_HEAD + frames, known=[])
+        self.assertEqual(len(cut["frames"]), triage.STACK_DEPTH)
+        self.assertIsNotNone(cut["stack_hash"])
+        self.assertEqual(cut["stack_hash"], full["stack_hash"])
+
+    def test_first_header_wins(self):
+        log = START + ASAN_HEAD + CUT_HEADERS["T"][0]
+        r = triage.triage(124, log, known=[])
+        self.assertEqual((r["class"], r["kind"]), ("sanitizer", "asan:heap-buffer-overflow"))
+
+    def test_other_exit_codes_are_not_salvaged(self):
+        for code, cls in ((70, "timeout"), (71, "oom"), (77, "libfuzzer"), (86, "sanitizer")):
+            with self.subTest(code=code):
+                r = triage.triage(code, START + ASAN_HEAD, known=[])
+                self.assertEqual(r["class"], cls)
+                self.assertEqual(salvaged(r), [])
+
+    def test_asan_allocator_headers_map_to_summary_kinds(self):
+        cases = {
+            "calloc parameters overflow: count * size (-1 * 1) cannot be represented in type size_t": "calloc-overflow",
+            "reallocarray parameters overflow: count * size (2 * -1) cannot be represented": "reallocarray-overflow",
+            "pvalloc parameters overflow: size 0xffffffffffffffff rounded up to system page size": "pvalloc-overflow",
+            "invalid allocation alignment: 3, alignment must be a power of two": "invalid-allocation-alignment",
+            "invalid alignment requested in aligned_alloc: 3, alignment must be": "invalid-aligned-alloc-alignment",
+            "invalid alignment requested in posix_memalign: 3, alignment must be": "invalid-posix-memalign-alignment",
+            "attempting to call malloc_usable_size() for pointer which is not owned: 0x1": "bad-malloc-usable-size",
+            "requested allocation size 0x10000000000 exceeds maximum supported size of 0x10000000000":
+                "allocation-size-too-big",
+            "allocator is out of memory trying to allocate 0x1000 bytes": "out-of-memory",
+            "specified RSS limit exceeded, currently set to soft_rss_limit_mb=10": "rss-limit-exceeded",
+            "attempting free on address which was not malloc()-ed: 0x1 in thread T0": "bad-free",
+            "stack-buffer-overflow on address 0x1 at pc 0x2 bp 0x3 sp 0x4": "stack-buffer-overflow",
+        }
+        for header, kind in cases.items():
+            with self.subTest(kind=kind):
+                r = triage.triage(124, START + "==9==ERROR: AddressSanitizer: %s\n" % header, known=[])
+                self.assertEqual(r["kind"], "asan:" + kind)
+
+
 class TrueTimeoutTests(unittest.TestCase):
     """No report header -> stays wall_timeout (no misclassification)."""
 
@@ -166,6 +210,23 @@ class TrueTimeoutTests(unittest.TestCase):
     def test_warning_text_is_not_a_header(self):
         log = START + "WARNING: AddressSanitizer failed to allocate 0x1000 bytes\n" + PROGRESS
         self.assertEqual(triage.triage(124, log, known=[])["class"], "wall_timeout")
+
+    def test_signature_words_inside_ordinary_lines_are_not_headers(self):
+        for line in ("INFO: harness note: runtime error: none\n",
+                     "    value runtime error: 3\n",
+                     "#1024 pulse runtime error: x\n",
+                     "seed file contains ==1==ERROR: AddressSanitizer: heap-buffer-overflow\n",
+                     "INFO: ERROR: libFuzzer: timeout after 1 seconds (quoted)\n"):
+            with self.subTest(line=line):
+                r = triage.triage(124, START + line + PROGRESS, known=[])
+                self.assertEqual(r["class"], "wall_timeout")
+                self.assertEqual(r["warnings"], [])
+
+    def test_ubsan_location_forms(self):
+        for prefix in ("/src/x.cpp:3:7", "/src/x.cpp:3", "<unknown>", "(libfoo.so+0x1234)"):
+            with self.subTest(prefix=prefix):
+                r = triage.triage(124, START + "%s: runtime error: signed integer overflow: 1 + 2\n" % prefix, known=[])
+                self.assertEqual(r["kind"], "ubsan:signed-integer-overflow")
 
 
 if __name__ == "__main__":

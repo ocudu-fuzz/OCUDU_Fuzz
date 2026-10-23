@@ -40,12 +40,23 @@ STACK_DEPTH = 3          # frames that make up a signature
 # Report header lines that the sanitizer / libFuzzer print *before* unwinding the stack. When the process is
 # killed by the wall clock after one of them (seen on WSL2: the report stops before the stack trace), the
 # finding is still classified from this line instead of being lost as wall_timeout (contract §3.1).
-REPORT_RE = re.compile(r"ERROR: (AddressSanitizer|LeakSanitizer|UndefinedBehaviorSanitizer|libFuzzer): (.+)$", re.M)
-SALVAGE_WARNING = "sanitizer_report_despite_timeout"
-# ASan header lines whose first word differs from the SUMMARY line that kind_of() normally uses.
+# Anchored at the start of a line ("==<pid>==ERROR: ..." / "==<pid>== ERROR: libFuzzer: ...").
+REPORT_RE = re.compile(r"^(?:==\d+==\s*)?ERROR: (AddressSanitizer|LeakSanitizer|UndefinedBehaviorSanitizer|libFuzzer):"
+                       r" (.+)$", re.M)
+SALVAGE_WARNING = "report_despite_kill"
+# ASan header lines whose first word differs from the SUMMARY kind (compiler-rt asan_errors.cpp wording).
 ASAN_HEADER_KINDS = (("attempting double-free", "double-free"), ("attempting free on address", "bad-free"),
+                     ("attempting to call malloc_usable_size()", "bad-malloc-usable-size"),
+                     ("attempting to call __sanitizer_get_allocated_size()", "bad-sanitizer-get-allocated-size"),
                      ("requested allocation size", "allocation-size-too-big"),
-                     ("allocator is out of memory", "out-of-memory"))
+                     ("allocator is out of memory", "out-of-memory"),
+                     ("calloc parameters overflow", "calloc-overflow"),
+                     ("reallocarray parameters overflow", "reallocarray-overflow"),
+                     ("pvalloc parameters overflow", "pvalloc-overflow"),
+                     ("invalid allocation alignment", "invalid-allocation-alignment"),
+                     ("invalid alignment requested in aligned_alloc", "invalid-aligned-alloc-alignment"),
+                     ("invalid alignment requested in posix_memalign", "invalid-posix-memalign-alignment"),
+                     ("specified RSS limit exceeded", "rss-limit-exceeded"))
 # Class implied by a salvaged kind (same split as the exit codes 86 / 77 / 70 / 71 in contract §3).
 SALVAGE_CLASSES = {"lsan:leak": "leak", "asan:abrt": "abort", "libfuzzer:timeout": "timeout",
                    "libfuzzer:out-of-memory": "oom", "libfuzzer:fuzz-target-exited": "target_exited",
@@ -55,7 +66,8 @@ FRAME_RE = re.compile(r"^\s*#(\d+) 0x[0-9a-f]+ in (.+?) (/\S+?):(\d+)(?::\d+)?\s
 FRAME_NOLINE_RE = re.compile(r"^\s*#(\d+) 0x[0-9a-f]+ in (.+?) (/\S+)\s*$")  # inlined frame without line info
 FRAME_NOSRC_RE = re.compile(r"^\s*#(\d+) 0x[0-9a-f]+ in (.+?) \((\S+?)\+0x[0-9a-f]+\)")
 SUMMARY_RE = re.compile(r"^SUMMARY: (\w+): (.+)$", re.M)
-UBSAN_RE = re.compile(r"runtime error: (.+)$", re.M)
+# UBSan report line: "<file>:<line>[:<col>]: runtime error: ...", "<unknown>: ..." or "(<module>+0x<off>): ...".
+UBSAN_RE = re.compile(r"^(?:\S+?:\d+(?::\d+)?|<unknown>|\(\S+\+0x[0-9a-f]+\)): runtime error: (.+)$", re.M)
 ARTIFACT_RE = re.compile(r"Test unit written to (\S+)")
 STATUS_RE = re.compile(r"^#(\d+)\s+\S+\s+cov: (\d+) ft: (\d+) corp: (\d+)/\S+.*?exec/s: (\d+)(?: rss: (\d+)Mb)?", re.M)
 STAT_RE = re.compile(r"^stat::(\w+):\s+(\d+)", re.M)

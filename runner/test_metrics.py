@@ -81,6 +81,38 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(obs["first_crash"], {"found": 2, "not_found": 1})
         self.assertEqual(obs["first_new_crash"], {"found": 1, "not_found": 2})
 
+    def cut(self, elapsed):
+        record = self.record(finding=True, stack=None, elapsed=elapsed)
+        record.update(timing_valid=False, exit_code=124, warnings=["report_despite_kill: exit 124 after '…'"])
+        return record
+
+    def test_cut_report_is_counted_but_has_no_time(self):
+        result = metrics.run_metrics(self.run_directory("cut", [self.cut(630)]))["rlc_status_fuzzer"]
+        self.assertEqual((result["unique_crash"], result["crash_found"]), (1, True))
+        self.assertEqual((result["first_crash_s"], result["first_new_crash_s"], result["exec_per_sec"]), (None, None, None))
+        self.assertIn("report_despite_kill", result["timing_invalid"])
+        self.assertEqual(result["wall_s"], 630)
+
+    def test_earlier_timed_finding_keeps_its_time(self):
+        timed = self.record(finding=True, elapsed=5)
+        cut = self.cut(630)
+        cut["segment"] = 1
+        result = metrics.run_metrics(self.run_directory("mixed-cut", [timed, cut]))["rlc_status_fuzzer"]
+        self.assertEqual(result["first_crash_s"], 5)
+        self.assertIsNone(result["exec_per_sec"])  # the run's wall clock includes the hang
+
+    def test_cut_runs_are_left_out_of_time_aggregates(self):
+        result = metrics.experiment_metrics(self.experiment_directory([self.record(finding=True, elapsed=10),
+                                                                       self.cut(630)]))
+        self.assertEqual(result["aggregated"]["baseline"]["status12"]["first_crash_s"], {"mean": 10, "stdev": 0.0, "n": 1})
+        self.assertEqual(result["observations"]["baseline"]["status12"]["first_crash"], {"found": 2, "not_found": 0})
+        self.assertIn("시간 지표 제외", metrics.markdown_experiment(result))
+
+    def test_records_without_the_field_stay_valid(self):
+        result = metrics.run_metrics(self.run_directory("old", [self.record(finding=True, elapsed=7)]))["rlc_status_fuzzer"]
+        self.assertEqual((result["first_crash_s"], result["timing_invalid"]), (7, None))
+        self.assertIsNotNone(result["exec_per_sec"])
+
     def test_cli_writes_outcomes_and_observation_time_to_csv(self):
         self.experiment_directory([self.record(finding=True, elapsed=10), self.record()])
         p = subprocess.run([sys.executable, str(ROOT / "runner/metrics.py"), str(self.base)],

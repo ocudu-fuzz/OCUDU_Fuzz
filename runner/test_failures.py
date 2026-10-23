@@ -36,24 +36,61 @@ class FailureTests(unittest.TestCase):
         self.assertEqual(p.returncode,2,p.stdout+p.stderr)
         s=json.loads((self.base/'runs/test/summary.json').read_text())[0]
         self.assertTrue(s['warnings'])
+    CUT_REPORT=('#!/usr/bin/env python3\nimport time\n'
+                'print("==1==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x1 at pc 0x2 bp 0x3 sp 0x4")\n'
+                'print("READ of size 1 at 0x1 thread T0", flush=True)\ntime.sleep(10)\n')
     def test_report_cut_by_wall_timeout(self):
         # WSL2 (PR #32): the sanitizer prints its header, then hangs before the stack trace -> killed (124).
-        self.binary.write_text('#!/usr/bin/env python3\nimport time\n'
-                               'print("==1==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x1 at pc 0x2 bp 0x3 sp 0x4")\n'
-                               'print("READ of size 1 at 0x1 thread T0", flush=True)\ntime.sleep(10)\n')
+        self.binary.write_text(self.CUT_REPORT)
         p=self.runner()
         self.assertEqual(p.returncode,1,p.stdout+p.stderr)  # new finding, not an infrastructure error
-        self.assertIn('report cut off',p.stdout)
+        self.assertIn('report cut off by kill',p.stdout)
         r=json.loads((self.base/'runs/test/results.jsonl').read_text().splitlines()[0])
-        self.assertEqual((r['exit_code'],r['class'],r['kind'],r['stack_hash']),(124,'sanitizer','asan:heap-buffer-overflow',None))
+        self.assertEqual((r['exit_code'],r['class'],r['kind'],r['stack_hash'],r['timing_valid']),
+                         (124,'sanitizer','asan:heap-buffer-overflow',None,False))
         s=json.loads((self.base/'runs/test/summary.json').read_text())[0]
         self.assertEqual([f['kind'] for f in s['findings']],['asan:heap-buffer-overflow'])
         self.assertFalse([w for w in s['warnings'] if w.startswith('incomplete_run')])
+        self.assertEqual((s['timing_valid'],s['first_finding_s'],s['first_new_finding_s'],s['exec_per_sec']),
+                         (False,None,None,None))
         m=subprocess.run([sys.executable,str(ROOT/'runner/metrics.py'),str(self.base/'runs/test')],capture_output=True,text=True)
         self.assertEqual(m.returncode,0,m.stderr)
         t=json.loads((self.base/'runs/test/metrics.json').read_text())['targets']['mock_fuzzer']
-        self.assertEqual((t['unique_crash'],t['unique_crash_new']),(1,1))
+        self.assertEqual((t['unique_crash'],t['unique_crash_new'],t['crash_found']),(1,1,True))
+        self.assertEqual((t['first_crash_s'],t['first_new_crash_s'],t['exec_per_sec']),(None,None,None))
+        self.assertIn('report_despite_kill',t['timing_invalid'])
         self.assertEqual(t['new_findings'],[[None,'asan:heap-buffer-overflow','']])
+    def test_normal_run_has_valid_timing(self):
+        p=self.runner()
+        self.assertEqual(p.returncode,0,p.stderr)
+        r=json.loads((self.base/'runs/test/results.jsonl').read_text().splitlines()[0])
+        self.assertTrue(r['timing_valid'])
+    def salvaged_experiment(self, *extra):
+        # experiment.py runs run.py with the default 30 s grace; the mock kills itself (-9) right after the header.
+        # INITED: the crash happens while fuzzing, not while loading the corpus (no startup-crash stop).
+        self.binary.write_text(self.CUT_REPORT.replace('import time\n','import time\nprint("#2 INITED cov: 1 ft: 1 corp: 1/1b exec/s: 0 rss: 30Mb")\n')
+                               .replace('time.sleep(10)','import os,signal; os.kill(os.getpid(),signal.SIGKILL)'))
+        cfg=self.base/'config.json'
+        cfg.write_text(json.dumps({'name':'cut','reps':1,'budget':{'seconds':2},'arms':{'baseline':{'mock':'mock_fuzzer'}}}))
+        p=subprocess.run([sys.executable,str(ROOT/'runner/experiment.py'),str(cfg),'--build-dir',str(self.build),
+                          '--out',str(self.base/'exp')]+list(extra),capture_output=True,text=True,timeout=120)
+        return p,json.loads(next((self.base/'exp').glob('*/experiment.json')).read_text())
+    def test_experiment_fails_on_salvaged_finding_by_default(self):
+        p,index=self.salvaged_experiment()
+        self.assertEqual(p.returncode,2,p.stdout+p.stderr)
+        self.assertEqual(index['status'],'failed')
+        self.assertIn('report_despite_kill',index['error'])
+        self.assertFalse(index['allow_salvaged'])
+        self.assertEqual(index['runs'][0]['salvaged_targets'],['mock_fuzzer'])
+    def test_experiment_allow_salvaged_completes_and_records_it(self):
+        p,index=self.salvaged_experiment('--allow-salvaged')
+        self.assertEqual(p.returncode,0,p.stdout+p.stderr)
+        self.assertEqual(index['status'],'completed')
+        self.assertTrue(index['allow_salvaged'])
+        self.assertEqual(index['runs'][0]['salvaged_targets'],['mock_fuzzer'])
+        metrics=json.loads(next((self.base/'exp').glob('*/metrics.json')).read_text())
+        self.assertIsNone(metrics['rows'][0]['first_crash_s'])
+        self.assertIn('시간 지표 제외',next((self.base/'exp').glob('*/metrics.md')).read_text())
     def test_normal_run(self):
         p=self.runner()
         self.assertEqual(p.returncode,0,p.stderr)

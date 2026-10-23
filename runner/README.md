@@ -28,6 +28,9 @@ python3 runner/run.py --help
 
 결과는 `out/runs/<run_id>/` (커밋 안 함): `run.json`, `results.jsonl`, `summary.json`, `<target>/{corpus,artifacts,logs}/`.
 종료 상태: 0 신규 없음 · 1 신규 후보 있음 · 2 인프라/계약 위반.
+리포트 도중 강제 종료된 finding(WSL2, 경고 `report_despite_kill`, 계약 §3.1)은 finding 으로 집계하지만 record 에
+`timing_valid: false` 가 붙고 그 타깃의 시간 지표는 빈칸이 된다. `experiment.py` 는 이런 run 이 있으면 기본으로
+실패하고, `--allow-salvaged` 를 줄 때만 계속한다.
 
 시드 탐색 순서: `--seed-dir/<target>/` → `corpus/<layer>/<target>/` → `corpus/<layer>/`.
 

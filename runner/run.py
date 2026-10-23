@@ -210,6 +210,9 @@ def run_target(target, args, run_dir, run_meta, env):
                   "elapsed_s": round(time.monotonic() - t_start, 2), "cases_total": cases_done,
                   "log": str(log_path.relative_to(run_dir))}
         record.update(result)
+        # False when the process was killed after a cut-off report (contract §3.1): the finding is real, but it
+        # happened at an unknown time before the kill, so elapsed_s/duration_s are not its time.
+        record["timing_valid"] = not any(w.startswith(triage.SALVAGE_WARNING) for w in result["warnings"])
         record["valid"] = valid
         if record["artifact"]:
             art = Path(record["artifact"])
@@ -252,13 +255,18 @@ def summarize(name, records):
     vacc = sum(r["valid"]["accepted"] for r in records if r.get("valid"))
     first = next((r for r in records if r["class"] in FINDING_CLASSES), None)
     first_new = next((r for r in records if r["class"] in FINDING_CLASSES and not r["known"]), None)
+    timing_valid = all(r.get("timing_valid", True) for r in records)
+
+    def finding_time(r):
+        return r["elapsed_s"] if r and r.get("timing_valid", True) else None
     return {"target": name, "segments": len(records), "duration_s": round(secs, 1), "execs": execs,
-            "exec_per_sec": int(execs / secs) if secs else 0, "cov": last.get("cov"), "ft": last.get("ft"),
+            "exec_per_sec": (int(execs / secs) if secs else 0) if timing_valid else None,
+            "timing_valid": timing_valid, "cov": last.get("cov"), "ft": last.get("ft"),
             "corpus": last.get("corpus"), "infra_errors": sum(r["class"] == "infra_error" for r in records),
             "cases": records[-1]["cases_total"] if records else 0,
             "valid_ratio": round(vacc / vin, 4) if vin else None, "valid_inputs": vin,
-            "first_finding_s": first["elapsed_s"] if first else None,
-            "first_new_finding_s": first_new["elapsed_s"] if first_new else None,
+            "first_finding_s": finding_time(first),
+            "first_new_finding_s": finding_time(first_new),
             "warnings": sorted({w for r in records for w in r["warnings"]}),
             "findings": sorted(findings.values(), key=lambda f: -f["count"])}
 
@@ -338,12 +346,14 @@ def main():
                 or any(w.startswith(("contract_violation", "incomplete_run", "stopped:"))
                        for w in s["warnings"])):
             infra, flag = True, "  !! infra/contract"
-        if any(w.startswith(triage.SALVAGE_WARNING) for w in s["warnings"]):
-            # Classified from a report cut off by the wall-clock kill: the rest of the budget was lost in the hang.
-            flag += "  ~ report cut off (wall_timeout salvaged)"
+        if not s["timing_valid"]:
+            # Classified from a report cut off by the wall-clock kill (contract §3.1): the campaign of this target
+            # ended at deadline+grace without restart, and its time metrics are not valid.
+            flag += "  ~ report cut off by kill: campaign ended, time metrics invalid"
         valid = "-" if s["valid_ratio"] is None else "%.3f" % s["valid_ratio"]
-        print("%-28s execs=%-10d exec/s=%-7d cov=%-5s valid=%-6s findings=%d%s" %
-              (s["target"], s["execs"], s["exec_per_sec"], s["cov"], valid, len(s["findings"]), flag))
+        eps = "-" if s["exec_per_sec"] is None else s["exec_per_sec"]
+        print("%-28s execs=%-10d exec/s=%-7s cov=%-5s valid=%-6s findings=%d%s" %
+              (s["target"], s["execs"], eps, s["cov"], valid, len(s["findings"]), flag))
         for fnd in s["findings"]:
             tag = "known:" + fnd["known"] if fnd["known"] else "NEW candidate"
             new_findings |= not fnd["known"]
