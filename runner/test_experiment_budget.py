@@ -1,7 +1,8 @@
-"""Time-budget experiments: seed rule, recorded settings, identical libFuzzer flags per arm, empty-seed refusal."""
+"""Time-budget experiments: seed rule, recorded settings, flags per arm, seed refusal, engine-default warning."""
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,21 +10,35 @@ import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Mock harness. MOCK_CRASHES=N: the first N runs of each campaign (counted per corpus directory) report a finding right
+# after INITED and exit 86, so run.py restarts exactly N times; the next run exits 0. Deterministic, no timing involved.
 MOCK = r"""#!/usr/bin/env python3
-import json, os, sys
+import hashlib, json, os, sys
 log = os.environ.get("ARGV_LOG")
 if log:
     with open(log, "a") as f:
         f.write(json.dumps([os.path.basename(sys.argv[0])] + sys.argv[1:]) + "\n")
-if os.environ.get("MOCK_CRASH"):   # a finding right after INITED, so run.py restarts until the deadline
-    print("#2\tINITED cov: 1 ft: 1 corp: 1/1b exec/s: 0 rss: 30Mb")
-    print("==1==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x1 at pc 0x2 bp 0x3 sp 0x4")
-    print("    #0 0x1 in parser /src/p.cpp:1:1")
-    print("    #1 0x2 in LLVMFuzzerTestOneInput /src/h.cpp:2:1")
-    print("SUMMARY: AddressSanitizer: heap-buffer-overflow /src/p.cpp:1:1 in parser")
-    sys.exit(86)
+crashes = int(os.environ.get("MOCK_CRASHES", "0"))
+if crashes:
+    counter = os.path.join(os.environ["MOCK_COUNTERS"], hashlib.sha1(sys.argv[1].encode()).hexdigest())
+    done = int(open(counter).read()) if os.path.exists(counter) else 0
+    open(counter, "w").write(str(done + 1))
+    if done < crashes:
+        print("#2\tINITED cov: 1 ft: 1 corp: 1/1b exec/s: 0 rss: 30Mb")
+        print("==1==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x1 at pc 0x2 bp 0x3 sp 0x4")
+        print("    #0 0x1 in parser /src/p.cpp:1:1")
+        print("    #1 0x2 in LLVMFuzzerTestOneInput /src/h.cpp:2:1")
+        print("SUMMARY: AddressSanitizer: heap-buffer-overflow /src/p.cpp:1:1 in parser")
+        sys.exit(86)
 print("stat::number_of_executed_units: 100")
 """
+
+C_PLAIN = '#include <stdio.h>\nint main(void){puts("stat::number_of_executed_units: 100");return 0;}\n'
+C_MUTATOR = ('#include <stddef.h>\nsize_t LLVMFuzzerCustomMutator(unsigned char*d,size_t n,size_t m,unsigned s)'
+             '{(void)d;(void)m;(void)s;return n;}\n') + C_PLAIN
+
+# noise-baseline.md: ~3,600 segments in 600 s for MAC without the known-crash skip (R1's temporary MAC harness).
+MAC_SEGMENTS_IN_600S = 3606
 
 
 class BudgetTests(unittest.TestCase):
@@ -34,15 +49,12 @@ class BudgetTests(unittest.TestCase):
         self.build = self.base / "build"
         (self.build / "harnesses").mkdir(parents=True)
         self.plain, self.aware = "rlc_status_fuzzer", "rlc_status_fa_fuzzer"
-        paths = {}
+        self.paths = {}
         for name in (self.plain, self.aware):   # one file per arm so the argv log tells the arms apart
-            paths[name] = self.base / name
-            paths[name].write_text(MOCK)
-            paths[name].chmod(0o755)
-        (self.build / "harnesses/manifest.tsv").write_text(
-            "name\tlayer\tpath\n%s\trlc\t%s\n%s\trlc\t%s\n" % (self.plain, paths[self.plain], self.aware,
-                                                                    paths[self.aware]))
-        self.runs = 0
+            self.paths[name] = self.base / name
+            self.paths[name].write_text(MOCK)
+            self.paths[name].chmod(0o755)
+        self.write_manifest()
         (self.build / "harnesses/build_info.txt").write_text("build_mode=fuzz\n")
         seeds = self.base / "seeds" / self.plain
         seeds.mkdir(parents=True)
@@ -51,20 +63,61 @@ class BudgetTests(unittest.TestCase):
                     "seed_dir": str(seeds.parent),
                     "arms": {"baseline": {"status": self.plain}, "field-aware": {"status": self.aware}}}
         self.argv_log = self.base / "argv.log"
+        self.counters = self.base / "counters"
+        self.counters.mkdir()
+        self.runs = 0
+        self.repo = ROOT
+
+    def write_manifest(self):
+        (self.build / "harnesses/manifest.tsv").write_text(
+            "name\tlayer\tpath\n%s\trlc\t%s\n%s\trlc\t%s\n" % (self.plain, self.paths[self.plain], self.aware,
+                                                                self.paths[self.aware]))
+
+    def elf_pair(self, aware_source=C_MUTATOR):
+        compiler = shutil.which("cc") or shutil.which("clang-18")
+        if not compiler or not shutil.which("nm"):
+            self.skipTest("C compiler and nm required")
+        for name, source in ((self.plain, C_PLAIN), (self.aware, aware_source)):
+            src = self.base / (name + ".c")
+            src.write_text(source)
+            out = self.base / (name + ".elf")
+            subprocess.run([compiler, str(src), "-o", str(out)], check=True, timeout=30)
+            self.paths[name] = out
+        self.write_manifest()
+
+    def repo_copy(self, patches=()):
+        """Temporary copy of runner/ and oracle/ so that a test can patch run.py; patches = (old, new) pairs."""
+        repo = self.base / "repo"
+        shutil.copytree(ROOT / "runner", repo / "runner", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(ROOT / "oracle", repo / "oracle", ignore=shutil.ignore_patterns("__pycache__"))
+        run_py = repo / "runner/run.py"
+        text = run_py.read_text()
+        for old, new in patches:
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        run_py.write_text(text)
+        self.repo = repo
+        return repo
 
     def experiment(self, *extra, env=None):
         cfg = self.base / "config.json"
         cfg.write_text(json.dumps(self.cfg))
         self.runs += 1
         out = self.base / ("experiments%d" % self.runs)
-        p = subprocess.run([sys.executable, str(ROOT / "runner/experiment.py"), str(cfg), "--build-dir", str(self.build),
-                            "--out", str(out), *extra], capture_output=True, text=True, timeout=120,
-                           env=dict(os.environ, ARGV_LOG=str(self.argv_log), **(env or {})))
+        p = subprocess.run([sys.executable, str(self.repo / "runner/experiment.py"), str(cfg), "--build-dir",
+                            str(self.build), "--out", str(out), "--cov-build-dir", str(self.base / "nocov"), *extra],
+                           capture_output=True, text=True, timeout=120,
+                           env=dict(os.environ, ARGV_LOG=str(self.argv_log), MOCK_COUNTERS=str(self.counters),
+                                    **(env or {})))
         directory = next(out.iterdir())
         return p, directory, json.loads((directory / "experiment.json").read_text())
 
     def argv_lines(self):
         return [json.loads(line) for line in self.argv_log.read_text().splitlines()]
+
+    def record_seeds(self, directory, rep, arm="baseline"):
+        records = [json.loads(line) for line in (directory / arm / ("rep%d" % rep) / "results.jsonl").read_text().splitlines()]
+        return sorted(r["seed"] for r in records)
 
     # --- recorded settings / seeds -------------------------------------------------------------------------
     def test_seed_rule_budget_and_effective_settings_are_recorded(self):
@@ -81,9 +134,11 @@ class BudgetTests(unittest.TestCase):
             self.assertEqual(run["libfuzzer"], {"timeout": 5, "rss_limit_mb": 2048, "max_len": 4096, "extra_args": []})
             run_json = json.loads((Path(run["run_dir"]) / "run.json").read_text())
             self.assertEqual(run_json["parallel"], 1)            # effective value, recorded before the run starts
-            self.assertEqual(run_json["budget"], {"seconds": 2, "cases": None})
+            self.assertEqual(run_json["budget"], {"seconds": 2, "cases": None, "time_cap_s": None})
             self.assertEqual(run_json["libfuzzer"], run["libfuzzer"])
         self.assertEqual(index["effective"]["parallel"], 1)
+        self.assertEqual(self.record_seeds(directory, 0), [100])
+        self.assertEqual(self.record_seeds(directory, 1, "field-aware"), [1000100])
 
     def test_effective_parallel_default_is_recorded_not_zero(self):
         p, _, index = self.experiment()
@@ -91,12 +146,14 @@ class BudgetTests(unittest.TestCase):
         self.assertGreaterEqual(index["runs"][0]["parallel"], 1)  # run.py default, not the requested 0
         self.assertEqual(index["parallel_requested"], 0)
 
-    def test_cli_parallel_overrides_config(self):
-        self.cfg["parallel"] = 1
+    def test_cli_parallel_overrides_config_and_is_capped_by_the_target_count(self):
+        self.cfg["parallel"] = 3
         p, _, index = self.experiment("--parallel", "2")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(index["parallel_requested"], 2)
-        self.assertEqual({r["parallel"] for r in index["runs"]}, {2})
+        self.assertEqual({r["parallel"] for r in index["runs"]}, {1})   # one logical target -> one concurrent run
+        run_json = json.loads((Path(index["runs"][0]["run_dir"]) / "run.json").read_text())
+        self.assertEqual((run_json["parallel_requested"], run_json["parallel"]), (2, 1))
 
     def test_defaults_are_unchanged_without_options(self):
         p, _, index = self.experiment()
@@ -108,7 +165,7 @@ class BudgetTests(unittest.TestCase):
             self.assertIn("-max_len=4096", argv)
             self.assertFalse([a for a in argv if a.startswith("-len_control")])
 
-    def test_libfuzzer_options_reach_both_arms_identically(self):
+    def test_libfuzzer_options_are_passed_as_the_same_flags_to_both_arms(self):
         self.cfg["libfuzzer"] = {"timeout": 7, "max_len": 128, "len_control": 0}
         p, _, index = self.experiment()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
@@ -123,12 +180,16 @@ class BudgetTests(unittest.TestCase):
         for run in index["runs"]:
             self.assertEqual(run["libfuzzer"], {"timeout": 7, "rss_limit_mb": 2048, "max_len": 128,
                                                 "extra_args": ["-len_control=0"]})
+        self.assertEqual(index["engine_default_differs"], [])
 
     def test_invalid_options_are_refused_in_preflight(self):
+        too_big_stride = 2 ** 31
         for key, value, text in (("libfuzzer", {"bogus": 1}, "unknown libfuzzer option"),
                                  ("libfuzzer", {"timeout": 0}, "libfuzzer.timeout"),
                                  ("libfuzzer", {"len_control": -1}, "libfuzzer.len_control"),
-                                 ("parallel", -1, "parallel must be"), ("seed_stride", 0, "seed_stride")):
+                                 ("parallel", -1, "parallel must be"), ("seed_stride", 0, "seed_stride"),
+                                 ("base_seed", 0, "base_seed must be"), ("base_seed", "7", "base_seed must be"),
+                                 ("seed_stride", too_big_stride, "32-bit")):
             with self.subTest(key=key, value=value):
                 cfg = dict(self.cfg)
                 self.cfg = dict(cfg, **{key: value})
@@ -139,38 +200,87 @@ class BudgetTests(unittest.TestCase):
                 self.assertEqual(index["runs"], [])
                 self.cfg = cfg
 
+    # --- the same flags are not the same engine settings ---------------------------------------------------
+    def test_len_control_asymmetry_is_flagged_when_a_custom_mutator_arm_has_no_explicit_value(self):
+        self.elf_pair()
+        p, directory, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(index["engine_default_differs"], ["len_control"])
+        self.assertIn("-len_control=0", p.stderr)
+        self.assertIn("engine_default_differs", p.stderr)
+        self.assertIn("두 arm 의 libFuzzer 기본값이 다름", (directory / "metrics.md").read_text())
+        self.assertEqual(json.loads((directory / "metrics.json").read_text())["engine_default_differs"], ["len_control"])
+
+    def test_no_warning_with_an_explicit_len_control_or_without_a_custom_mutator(self):
+        self.elf_pair()
+        self.cfg["libfuzzer"] = {"len_control": 100}
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(index["engine_default_differs"], [])
+        self.assertNotIn("WARNING", p.stderr)
+        self.cfg = dict(self.cfg, libfuzzer={}, arms={"baseline": {"status": self.plain}})
+        p, _, index = self.experiment()
+        self.assertEqual((p.returncode, index["engine_default_differs"]), (0, []))
+
     # --- seed ranges -------------------------------------------------------------------------------------
     def test_seed_ranges_of_reps_do_not_overlap_even_for_a_restart_heavy_campaign(self):
         self.cfg["reps"] = 3
-        self.cfg["budget"] = {"seconds": 2}
-        p, _, index = self.experiment(env={"MOCK_CRASH": "1"})
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)  # exit 1 (findings) is accepted
-        ranges = {}
-        for run in index["runs"]:
-            segments = run["max_segments"][self.plain if run["arm"] == "baseline" else self.aware]
-            self.assertGreater(segments, 3)                        # it did restart repeatedly
-            ranges.setdefault(run["rep"], set()).update(range(run["seed"], run["seed"] + segments))
-        reps = sorted(ranges)
-        for a, b in zip(reps, reps[1:]):
-            self.assertFalse(ranges[a] & ranges[b], "seed ranges of rep %d and %d overlap" % (a, b))
+        p, directory, index = self.experiment(env={"MOCK_CRASHES": "5"})   # exactly 5 restarts per campaign
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        seen = []
+        for rep in range(3):
+            seeds = self.record_seeds(directory, rep)
+            self.assertEqual(seeds, [100 + 1000000 * rep + n for n in range(6)])
+            seen.append(set(seeds))
+        self.assertFalse(seen[0] & seen[1] or seen[1] & seen[2] or seen[0] & seen[2])
+        self.assertEqual({max(r["max_segments"].values()) for r in index["runs"]}, {6})
 
     def test_run_that_could_reach_the_next_reps_seeds_fails(self):
         self.cfg["seed_stride"] = 3
-        p, _, index = self.experiment(env={"MOCK_CRASH": "1"})
+        p, _, index = self.experiment(env={"MOCK_CRASHES": "5"})        # 6 segments >= stride 3
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
         self.assertEqual(index["status"], "failed")
-        self.assertIn("seed_stride", index["error"])
+        self.assertIn("reaching seed_stride (3)", index["error"])
+        self.assertIn("6 segments", index["error"])
 
-    def test_committed_configs_cannot_overlap_at_the_documented_restart_rate(self):
-        # noise-baseline: ~3,600 segments in 600 s for MAC without skip; stride is 1,000,000 by default.
+    def test_committed_configs_leave_room_for_the_measured_restart_count(self):
         for name in ("m4-prelim.json", "m6-axis1.json"):
             cfg = json.loads((ROOT / "runner/experiments" / name).read_text())
             stride = cfg.get("seed_stride", 1000000)
-            self.assertGreater(stride, 100 * 3606)
-            seeds = [cfg["base_seed"] + stride * k for k in range(cfg["reps"])]
-            self.assertEqual(len(set(seeds)), cfg["reps"])
+            self.assertGreater(stride, 100 * MAC_SEGMENTS_IN_600S)          # two orders of magnitude of headroom
+            self.assertLess(cfg["base_seed"] + stride * cfg["reps"], 2 ** 32)
 
-    # --- committed configs -------------------------------------------------------------------------------
+    # --- settings must be the same for every run -----------------------------------------------------------
+    def test_arm_that_ran_with_different_settings_fails_the_experiment(self):
+        self.repo_copy([('"libfuzzer": {"timeout": args.timeout,',
+                         '"libfuzzer": {"timeout": args.timeout + (1 if args.mode == "field-aware" else 0),')])
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertEqual(index["status"], "failed")
+        self.assertIn("different parallel/libFuzzer settings", index["error"])
+
+    def test_unexpected_errors_end_as_failed_not_running(self):
+        self.repo_copy([('f.write(json.dumps(r, ensure_ascii=False) + "\\n")', 'f.write("{not json\\n")')])
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertEqual(index["status"], "failed")
+        self.assertIn("unexpected error", index["error"])
+
+    def test_missing_run_json_is_an_infrastructure_error(self):
+        self.repo_copy([('(run_dir / "run.json").write_text(json.dumps(run_meta, indent=2, ensure_ascii=False))', 'pass')])
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("runner infrastructure error", index["error"])
+
+    # --- budgets -----------------------------------------------------------------------------------------
+    def test_case_budget_runs_end_to_end_and_is_not_recorded_as_a_week_of_seconds(self):
+        self.cfg["budget"] = {"cases": 100}
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(index["status"], "completed")
+        run_json = json.loads((Path(index["runs"][0]["run_dir"]) / "run.json").read_text())
+        self.assertEqual(run_json["budget"], {"seconds": None, "cases": 100, "time_cap_s": 7 * 24 * 3600})
+
     def test_committed_configs_use_time_budgets_and_leave_open_decisions_unset(self):
         m4 = json.loads((ROOT / "runner/experiments/m4-prelim.json").read_text())
         m6 = json.loads((ROOT / "runner/experiments/m6-axis1.json").read_text())
@@ -180,10 +290,12 @@ class BudgetTests(unittest.TestCase):
         for cfg in (m4, m6):
             self.assertFalse({"libfuzzer", "parallel", "seed_stride", "seed_corpora"} & set(cfg))
             self.assertIsNone(cfg["seed_dir"])                          # location pending: --seed-dir required
+        self.assertIn("len_control", m6["note"])
 
-    # --- empty seeds -------------------------------------------------------------------------------------
+    # --- seeds -------------------------------------------------------------------------------------------
     def test_missing_seeds_fail_instead_of_silently_starting_empty(self):
         self.cfg["seed_dir"] = None
+        self.repo_copy()                                   # an isolated repo: corpus/ has no seeds
         p, _, index = self.experiment()
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
         self.assertEqual(index["status"], "failed")
@@ -193,24 +305,56 @@ class BudgetTests(unittest.TestCase):
 
     def test_allow_empty_seeds_is_an_explicit_smoke_test_opt_out(self):
         self.cfg["seed_dir"] = None
-        p, _, index = self.experiment("--allow-empty-seeds")
+        self.repo_copy()
+        p, directory, index = self.experiment("--allow-empty-seeds")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertTrue(index["allow_empty_seeds"])
         self.assertIsNone(index["seed_corpora"]["status"]["source"])
+        self.assertEqual(index["empty_seed_targets"], ["status"])
+        self.assertIn("WARNING: empty seed corpus for status", p.stderr)
+        metrics = json.loads((directory / "metrics.json").read_text())
+        self.assertTrue(metrics["allow_empty_seeds"])
+        self.assertEqual(metrics["empty_seed_targets"], ["status"])
+        self.assertIn("--allow-empty-seeds", (directory / "metrics.md").read_text())
 
-    def test_explicit_empty_seed_directory_is_still_allowed(self):
+    def test_explicit_empty_seed_directory_is_allowed_but_reported(self):
         empty = self.base / "empty-seeds"
         (empty / "status").mkdir(parents=True)
         self.cfg["seed_dir"] = str(empty)
         p, _, index = self.experiment()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertFalse(index["allow_empty_seeds"])
+        self.assertEqual(index["empty_seed_targets"], ["status"])
+        self.assertIn("WARNING: empty seed corpus", p.stderr)
 
     def test_command_line_seed_dir_satisfies_a_null_config(self):
         self.cfg["seed_dir"] = None
         p, _, index = self.experiment("--seed-dir", str(self.base / "seeds"))
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(index["seed_dir"], str(self.base / "seeds"))
+        self.assertEqual(index["empty_seed_targets"], [])
+
+    def test_default_lookup_in_corpus_layer_directory_is_used(self):
+        repo = self.repo_copy()
+        seeds = repo / "corpus/rlc/rlc_status_fuzzer"
+        seeds.mkdir(parents=True)
+        (seeds / "sample").write_bytes(b"layer seed")
+        (seeds / "README.md").write_text("not a seed")
+        self.cfg["seed_dir"] = None
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(index["seed_corpora"]["status"]["source"], str(seeds))
+        self.assertEqual([f["name"] for f in index["seed_corpora"]["status"]["files"]], ["sample"])  # README skipped
+
+    def test_readme_only_layer_directory_does_not_bypass_the_refusal(self):
+        repo = self.repo_copy()
+        (repo / "corpus/rlc").mkdir(parents=True)
+        (repo / "corpus/rlc/README.md").write_text("documentation, not a seed")
+        (repo / "corpus/rlc/.gitkeep").write_text("")
+        self.cfg["seed_dir"] = None
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("no seed corpus for status", index["error"])
 
 
 if __name__ == "__main__":

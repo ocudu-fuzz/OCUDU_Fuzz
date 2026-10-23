@@ -11,7 +11,7 @@ An experiment is a JSON file (examples in runner/experiments/):
     "name": "m4-prelim",
     "reps": 3,
     "budget": {"seconds": 600},                 # or {"cases": 10000}
-    "seed_dir": null,                           # null = corpus/<layer>/<target>/ (must exist, see below)
+    "seed_dir": null,                           # null = default lookup corpus/<layer>/... (fails if empty, see below)
     "base_seed": 1000,
     "parallel": 0,                              # optional: targets at once within an arm (0 = runner default)
     "libfuzzer": {"timeout": 5, "rss_limit_mb": 2048, "max_len": 4096, "len_control": 100},   # optional
@@ -24,20 +24,28 @@ An experiment is a JSON file (examples in runner/experiments/):
 Logical target names ("mac_ul_sch") pair the arms; the values are harness names from manifest.tsv.
 
 Reproducibility (all of it is written to experiment.json and run.json):
-  - Optional "parallel" and "libfuzzer" keys are passed to run.py only when present, and then identically to every
-    arm and rep; absent keys leave run.py's defaults (timeout 5, rss_limit_mb 2048, max_len 4096, no -len_control
-    flag). --parallel on the command line overrides "parallel". The effective values come from each run's run.json.
+  - Optional "parallel" and "libfuzzer" keys are passed to run.py only when present, and then as the same flags for
+    every arm and rep; absent keys leave run.py's defaults (timeout 5, rss_limit_mb 2048, max_len 4096, no
+    -len_control flag). --parallel on the command line overrides "parallel" (0 = run.py default; the effective
+    concurrency is capped by the number of targets). The effective values come from each run's run.json.
+    NOTE: the same flags do not mean the same engine settings. A binary that defines LLVMFuzzerCustomMutator (the
+    field-aware arm) runs libFuzzer with -len_control=0 unless -len_control is given explicitly, a baseline binary
+    with 100. If "libfuzzer.len_control" is absent in such an experiment, experiment.json gets
+    engine_default_differs: ["len_control"] and a warning is printed (the value is a team decision, not set here).
   - Seeds: rep k runs with --seed = base_seed + seed_stride * k (the same for every arm); within a run, segment n
     (after n restarts) uses libFuzzer -seed = rep seed + n. The default stride 1,000,000 is larger than any segment
-    count a time budget can produce (a 600 s MAC campaign restarts ~3,600 times), so ranges of different reps do
-    not overlap; a run that would reach the stride fails the experiment. (Before 2026-10-23 the stride was 1,000.)
-  - Seed corpus: if neither seed_corpora, seed_dir/--seed-dir nor an existing corpus/<layer>/<target>/ gives a seed for
-    a logical target, the experiment is refused instead of silently starting from an empty corpus. Pass
-    --seed-dir (or seed_corpora) explicitly; --allow-empty-seeds is for smoke tests only.
+    count seen with a 600 s budget (~3,600 restarts for MAC without the known-crash skip, measured with R1's
+    temporary MAC harness, oracle/noise-baseline.md), so ranges of different reps do not overlap; a target that
+    reaches seed_stride segments fails the experiment. (Before 2026-10-23 the stride was 1,000.)
+  - Seed corpus: seed_corpora / seed_dir (--seed-dir) win; otherwise the default lookup is corpus/<layer>/<target>/
+    then corpus/<layer>/ (README/hidden files do not count as seeds). If that finds nothing for a logical target the
+    experiment is refused instead of silently starting from an empty corpus: pass --seed-dir (or seed_corpora);
+    --allow-empty-seeds is for smoke tests only. An explicit but empty directory is allowed and reported in
+    experiment.json (empty_seed_targets) and on stderr.
 
 Usage
-  python3 runner/experiment.py runner/experiments/m4-prelim.json
-  python3 runner/experiment.py runner/experiments/m4-prelim.json --coverage      # + llvm-cov per rep
+  python3 runner/experiment.py runner/experiments/m4-prelim.json --seed-dir /path/to/seeds   # seed location pending
+  python3 runner/experiment.py runner/experiments/m4-prelim.json --seed-dir /path/to/seeds --coverage   # + llvm-cov
   python3 runner/experiment.py <exp.json> --arms baseline --seed-dir /tmp/seeds --out /tmp/exp
 
 Output: <out>/<name>-<stamp>/{experiment.json, <arm>/rep<k>/ (runner output), metrics.*}
@@ -70,7 +78,14 @@ LIBFUZZER_OPTIONS = {          # experiment key -> (run.py flag, minimum)
 ARM_CUSTOM_MUTATOR = {"baseline": False, "field-aware": True}
 
 
-def parse_run_options(cfg):
+def usable_seed_files(directory):
+    """Files of a default-lookup seed directory that count as seeds (README/markdown/hidden files do not)."""
+    return [q for q in sorted(Path(directory).iterdir())
+            if q.is_file() and not q.name.lower().startswith("readme") and not q.name.startswith(".")
+            and not q.name.endswith(".md")]
+
+
+def parse_run_options(cfg, reps=1):
     """Validated optional keys parallel / libfuzzer / seed_stride -> (parallel, libfuzzer dict, stride)."""
     def integer(value, name, minimum):
         if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
@@ -87,6 +102,11 @@ def parse_run_options(cfg):
     for key, value in libfuzzer.items():
         integer(value, "libfuzzer.%s" % key, LIBFUZZER_OPTIONS[key][1] if key in LIBFUZZER_OPTIONS else 0)
     stride = integer(cfg.get("seed_stride", REP_SEED_STRIDE), "seed_stride", 1)
+    base = integer(cfg.get("base_seed", 1000), "base_seed", 1)
+    last = base + stride * (reps - 1)
+    if last + stride > 2 ** 32 - 1:   # libFuzzer -seed is an unsigned 32-bit value; segment seeds add up to stride-1
+        raise ValueError("base_seed %d + seed_stride %d x %d reps exceeds the 32-bit libFuzzer seed range (%d)" %
+                         (base, stride, reps, 2 ** 32 - 1))
     return parallel, libfuzzer, stride
 
 
@@ -179,6 +199,7 @@ def prepare_inputs(cfg, arms, build_dir, seed_dir, exp_dir, cov_build_dir=None, 
     for i, logical in enumerate(sorted(logicals)):
         name = canonical.get(logical, next(iter(arms.values()))[logical])
         target = manifest.get(name, manifest[next(iter(arms.values()))[logical]])
+        default_lookup = False
         if logical in cfg.get("seed_corpora", {}):
             source = Path(cfg["seed_corpora"][logical]).resolve()
         elif seed_dir:
@@ -188,6 +209,9 @@ def prepare_inputs(cfg, arms, build_dir, seed_dir, exp_dir, cov_build_dir=None, 
                 raise ValueError("no shared seed directory for %s under %s" % (logical, base))
         else:
             source = runner.seed_dirs(target, SimpleNamespace(seed_dir=None))
+            if source is not None and not usable_seed_files(source):
+                source = None            # e.g. only corpus/<layer>/README.md: not a seed corpus
+            default_lookup = True
             if source is None and not allow_empty_seeds:
                 raise ValueError(
                     "no seed corpus for %s: no seed_corpora/seed_dir entry and none under corpus/<layer>/. "
@@ -199,9 +223,9 @@ def prepare_inputs(cfg, arms, build_dir, seed_dir, exp_dir, cov_build_dir=None, 
         snapshot = exp_dir / "seeds" / str(i)
         snapshot.mkdir(parents=True)
         if source is not None:
-            for p in source.iterdir():
-                if p.is_file():
-                    shutil.copyfile(p, snapshot / p.name)
+            files = usable_seed_files(source) if default_lookup else [q for q in source.iterdir() if q.is_file()]
+            for p in files:
+                shutil.copyfile(p, snapshot / p.name)
         seeds[logical] = {"source": str(source) if source is not None else None,
                           "snapshot": str(snapshot), **runner.corpus_manifest(snapshot)}
     return seeds, cov_maps, mutator_checks
@@ -255,7 +279,7 @@ def main():
         raise SystemExit(2)
 
     try:
-        cfg_parallel, libfuzzer, seed_stride = parse_run_options(cfg)
+        cfg_parallel, libfuzzer, seed_stride = parse_run_options(cfg, reps)
         parallel = args.parallel or cfg_parallel
         base_seed = cfg.get("base_seed", 1000)
         index["parallel_requested"] = parallel          # 0 = run.py default; the effective value is in each run
@@ -270,100 +294,119 @@ def main():
     index["seed_corpora"] = seeds
     index["coverage_targets"] = cov_maps
     index["custom_mutator_checks"] = mutator_checks
+    empty_targets = sorted(logical for logical, v in seeds.items() if not v["files"])
+    index["empty_seed_targets"] = empty_targets
+    if empty_targets:
+        print("WARNING: empty seed corpus for %s (explicit empty directory or --allow-empty-seeds): the campaigns "
+              "start from nothing" % ", ".join(empty_targets), file=sys.stderr)
+    # A binary with LLVMFuzzerCustomMutator runs with -len_control=0 by default, a plain one with 100: identical flags
+    # do not give identical engine settings. Only a warning here; the value is a team decision.
+    index["engine_default_differs"] = []
+    if "len_control" not in libfuzzer and "ok: custom mutator present" in mutator_checks.values():
+        index["engine_default_differs"] = ["len_control"]
+        print("WARNING: libfuzzer.len_control is not set but a field-aware binary defines LLVMFuzzerCustomMutator: "
+              "libFuzzer then uses -len_control=0 for it and 100 for the baseline binaries. Set "
+              "\"libfuzzer\": {\"len_control\": N} to run both arms with the same value (recorded as "
+              "engine_default_differs in experiment.json).", file=sys.stderr)
     (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
 
-    for k in range(reps):
-        seed = base_seed + seed_stride * k  # same libFuzzer seed for every arm within a rep
-        for arm, mapping in arms.items():
-            run_dir = exp_dir / arm
-            run_dir.mkdir(exist_ok=True)
-            seed_map = run_dir / "seed-map.json"
-            seed_map.write_text(json.dumps({binary: seeds[logical]["snapshot"]
-                                            for logical, binary in mapping.items()}, indent=2))
-            run_id = "rep%d" % k
-            cmd = [sys.executable, str(ROOT / "run.py"), "--build-dir", args.build_dir, "--out", str(run_dir),
-                   "--run-id", run_id, "--mode", arm, "--seed", str(seed), "--targets"] + list(mapping.values())
-            if budget.get("cases"):
-                cmd += ["--runs", str(budget["cases"])]
-            if budget.get("seconds"):
-                cmd += ["--time", str(budget["seconds"])]
-            cmd += ["--seed-map", str(seed_map)]
-            if parallel:
-                cmd += ["--parallel", str(parallel)]
-            cmd += libfuzzer_flags(libfuzzer)           # identical for every arm and rep
-            print("== rep %d/%d  arm %s" % (k + 1, reps, arm), flush=True)
-            rc = subprocess.run(cmd).returncode
-            entry = {"rep": k, "arm": arm, "seed": seed, "run_dir": str(run_dir / run_id), "runner_exit": rc,
-                     "targets": mapping}
-            index["runs"].append(entry)
-            (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
-            outputs = [run_dir / run_id / name for name in ("results.jsonl", "summary.json")]
-            if rc not in (0, 1) or not all(path.is_file() for path in outputs):
-                fail("runner infrastructure error in %s rep%d (see %s)" % (arm, k, run_dir / run_id))
-            records = [json.loads(line) for line in outputs[0].read_text().splitlines() if line.strip()]
-            effective = json.loads((run_dir / run_id / "run.json").read_text())
-            entry["parallel"] = effective.get("parallel")
-            entry["libfuzzer"] = effective.get("libfuzzer")
-            entry["max_segments"] = {t: 1 + max(r["segment"] for r in records if r["target"] == t)
-                                     for t in sorted({r["target"] for r in records})}
-            this_run = {"parallel": entry["parallel"], "libfuzzer": entry["libfuzzer"]}
-            if "effective" not in index:
-                index["effective"] = this_run
-            elif this_run != index["effective"]:
-                fail("%s rep%d ran with different parallel/libFuzzer settings than the first run: %s vs %s" %
-                     (arm, k, this_run, index["effective"]))
-            too_long = {t: n for t, n in entry["max_segments"].items() if n >= seed_stride}
-            if too_long:
-                fail("%s rep%d: %s restarted >= seed_stride (%d) times; seed ranges of different reps could "
-                     "overlap. Raise \"seed_stride\"" % (arm, k, ", ".join(sorted(too_long)), seed_stride))
-            for logical, binary in mapping.items():
-                actual = [r.get("seed_corpus_sha256") for r in records if r["target"] == binary]
-                if not actual or any(digest != seeds[logical]["sha256"] for digest in actual):
-                    fail("initial seed corpus mismatch in %s/%s" % (arm, logical))
-            salvaged = sorted({r["target"] for r in records if not r.get("timing_valid", True)})
-            truncated = sorted({r["target"] for r in records
-                                if not r.get("timing_valid", True) and r.get("exit_code") == 124})
-            if salvaged:
-                entry["salvaged_targets"] = salvaged
-                entry["truncated_targets"] = truncated
-                if not args.allow_salvaged:
-                    detail = ("; in %s the process stalled at the crash and was killed at deadline+grace (or a slow "
-                              "report close to the deadline), so the campaign is truncated and its metrics are not "
-                              "comparable" % ", ".join(truncated)) if truncated else \
-                        "; killed with -9/137 (the run restarted): finding times and exec/s are not valid"
-                    fail("%s rep%d: finding(s) classified from a report cut off by a kill (%s, contract §3.1) in %s%s. "
-                         "Run on a host without the hang, or pass --allow-salvaged"
-                         % (arm, k, runner.triage.SALVAGE_WARNING, ", ".join(salvaged), detail))
-            if args.coverage:
-                target_map = run_dir / "coverage-map.json"
-                target_map.write_text(json.dumps(cov_maps[arm], indent=2))
-                cov = subprocess.run([sys.executable, str(ROOT / "coverage.py"), "--cov-build-dir",
-                                      args.cov_build_dir, "--run-dir", str(run_dir / run_id),
-                                      "--target-map", str(target_map), "--targets"] +
-                                     list(mapping.values()))
-                entry["coverage_exit"] = cov.returncode
-            (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
-            if entry.get("coverage_exit", 0) != 0:
-                fail("coverage failed in %s rep%d" % (arm, k))
-            if args.coverage:
-                try:
-                    cov_result = json.loads((run_dir / run_id / "coverage.json").read_text())
-                    for binary in mapping.values():
-                        values = cov_result["targets"][binary]
-                        for metric in ("lines", "branches", "functions"):
-                            if values[metric]["percent"] is None:
-                                raise ValueError("missing %s for %s" % (metric, binary))
-                except (OSError, ValueError, KeyError, TypeError) as exc:
-                    fail("coverage output incomplete in %s rep%d: %s" % (arm, k, exc))
+    try:
+        for k in range(reps):
+            seed = base_seed + seed_stride * k  # same libFuzzer seed for every arm within a rep
+            for arm, mapping in arms.items():
+                run_dir = exp_dir / arm
+                run_dir.mkdir(exist_ok=True)
+                seed_map = run_dir / "seed-map.json"
+                seed_map.write_text(json.dumps({binary: seeds[logical]["snapshot"]
+                                                for logical, binary in mapping.items()}, indent=2))
+                run_id = "rep%d" % k
+                cmd = [sys.executable, str(ROOT / "run.py"), "--build-dir", args.build_dir, "--out", str(run_dir),
+                       "--run-id", run_id, "--mode", arm, "--seed", str(seed), "--targets"] + list(mapping.values())
+                if budget.get("cases"):
+                    cmd += ["--runs", str(budget["cases"])]
+                if budget.get("seconds"):
+                    cmd += ["--time", str(budget["seconds"])]
+                cmd += ["--seed-map", str(seed_map)]
+                if parallel:
+                    cmd += ["--parallel", str(parallel)]
+                cmd += libfuzzer_flags(libfuzzer)           # identical for every arm and rep
+                print("== rep %d/%d  arm %s" % (k + 1, reps, arm), flush=True)
+                rc = subprocess.run(cmd).returncode
+                entry = {"rep": k, "arm": arm, "seed": seed, "run_dir": str(run_dir / run_id), "runner_exit": rc,
+                         "targets": mapping}
+                index["runs"].append(entry)
+                (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
+                outputs = [run_dir / run_id / name for name in ("results.jsonl", "summary.json", "run.json")]
+                if rc not in (0, 1) or not all(path.is_file() for path in outputs):
+                    fail("runner infrastructure error in %s rep%d (see %s)" % (arm, k, run_dir / run_id))
+                records = [json.loads(line) for line in outputs[0].read_text().splitlines() if line.strip()]
+                effective = json.loads((run_dir / run_id / "run.json").read_text())
+                entry["parallel"] = effective.get("parallel")
+                entry["libfuzzer"] = effective.get("libfuzzer")
+                entry["max_segments"] = {t: 1 + max(r["segment"] for r in records if r["target"] == t)
+                                         for t in sorted({r["target"] for r in records})}
+                this_run = {"parallel": entry["parallel"], "libfuzzer": entry["libfuzzer"]}
+                if "effective" not in index:
+                    index["effective"] = this_run
+                elif this_run != index["effective"]:
+                    fail("%s rep%d ran with different parallel/libFuzzer settings than the first run: %s vs %s" %
+                         (arm, k, this_run, index["effective"]))
+                too_long = {t: n for t, n in entry["max_segments"].items() if n >= seed_stride}
+                if too_long:
+                    fail("%s rep%d: %s ran %s segments (the first run plus restarts), reaching seed_stride (%d); the seed "
+                         "ranges of different reps could overlap. Raise \"seed_stride\"" %
+                         (arm, k, ", ".join(sorted(too_long)), "/".join(str(too_long[t]) for t in sorted(too_long)),
+                          seed_stride))
+                for logical, binary in mapping.items():
+                    actual = [r.get("seed_corpus_sha256") for r in records if r["target"] == binary]
+                    if not actual or any(digest != seeds[logical]["sha256"] for digest in actual):
+                        fail("initial seed corpus mismatch in %s/%s" % (arm, logical))
+                salvaged = sorted({r["target"] for r in records if not r.get("timing_valid", True)})
+                truncated = sorted({r["target"] for r in records
+                                    if not r.get("timing_valid", True) and r.get("exit_code") == 124})
+                if salvaged:
+                    entry["salvaged_targets"] = salvaged
+                    entry["truncated_targets"] = truncated
+                    if not args.allow_salvaged:
+                        detail = ("; in %s the process stalled at the crash and was killed at deadline+grace (or a slow "
+                                  "report close to the deadline), so the campaign is truncated and its metrics are not "
+                                  "comparable" % ", ".join(truncated)) if truncated else \
+                            "; killed with -9/137 (the run restarted): finding times and exec/s are not valid"
+                        fail("%s rep%d: finding(s) classified from a report cut off by a kill (%s, contract §3.1) in %s%s. "
+                             "Run on a host without the hang, or pass --allow-salvaged"
+                             % (arm, k, runner.triage.SALVAGE_WARNING, ", ".join(salvaged), detail))
+                if args.coverage:
+                    target_map = run_dir / "coverage-map.json"
+                    target_map.write_text(json.dumps(cov_maps[arm], indent=2))
+                    cov = subprocess.run([sys.executable, str(ROOT / "coverage.py"), "--cov-build-dir",
+                                          args.cov_build_dir, "--run-dir", str(run_dir / run_id),
+                                          "--target-map", str(target_map), "--targets"] +
+                                         list(mapping.values()))
+                    entry["coverage_exit"] = cov.returncode
+                (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
+                if entry.get("coverage_exit", 0) != 0:
+                    fail("coverage failed in %s rep%d" % (arm, k))
+                if args.coverage:
+                    try:
+                        cov_result = json.loads((run_dir / run_id / "coverage.json").read_text())
+                        for binary in mapping.values():
+                            values = cov_result["targets"][binary]
+                            for metric in ("lines", "branches", "functions"):
+                                if values[metric]["percent"] is None:
+                                    raise ValueError("missing %s for %s" % (metric, binary))
+                    except (OSError, ValueError, KeyError, TypeError) as exc:
+                        fail("coverage output incomplete in %s rep%d: %s" % (arm, k, exc))
 
-    print("experiment: %s" % (exp_dir / "experiment.json"))
-    metrics = ROOT / "metrics.py"
-    if metrics.exists():
-        rc = subprocess.run([sys.executable, str(metrics), str(exp_dir)]).returncode
-        if rc != 0:
-            fail("metrics generation failed (exit %d)" % rc)
-    else:
-        fail("metrics.py is missing")
+        print("experiment: %s" % (exp_dir / "experiment.json"))
+        metrics = ROOT / "metrics.py"
+        if metrics.exists():
+            rc = subprocess.run([sys.executable, str(metrics), str(exp_dir)]).returncode
+            if rc != 0:
+                fail("metrics generation failed (exit %d)" % rc)
+        else:
+            fail("metrics.py is missing")
+    except Exception as exc:    # never leave experiment.json at status "running"
+        fail("unexpected error: %r" % (exc,))
     index["status"] = "completed"
     index["finished_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
