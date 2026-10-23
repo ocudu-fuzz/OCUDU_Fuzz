@@ -167,6 +167,46 @@ class ExperimentInputTests(unittest.TestCase):
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
         self.assertIn("field-aware arm binary %s does not define" % self.aware, index["error"])
 
+    def elf_variant(self, name, hook_source, extra_flags=()):
+        compiler = shutil.which("cc") or shutil.which("clang-18")
+        if not compiler or not shutil.which("nm"):
+            self.skipTest("C compiler and nm required")
+        src = self.base / (name + ".c")
+        src.write_text('#include <stdio.h>\n#include <stddef.h>\n' + hook_source +
+                       'int main(void){puts("stat::number_of_executed_units: 100");return 0;}\n')
+        out = self.base / name
+        subprocess.run([compiler, str(src), "-o", str(out), *extra_flags], check=True, timeout=30)
+        return out
+
+    HOOK = 'size_t LLVMFuzzerCustomMutator(unsigned char*d,size_t n,size_t m,unsigned s){(void)d;(void)m;(void)s;return n;}\n'
+
+    def test_weak_global_mutator_counts_as_present_but_local_does_not(self):
+        plain = self.elf_variant("plain_bin", "")
+        weak = self.elf_variant("weak_bin", "__attribute__((weak)) " + self.HOOK)
+        local = self.elf_variant("local_bin", "__attribute__((used)) static " + self.HOOK)
+        self.use_binaries(plain, weak)
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)  # W is accepted for field-aware
+        shutil.rmtree(self.base / "experiments")
+        self.use_binaries(plain, local)
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("local/non-exported", index["error"])
+        shutil.rmtree(self.base / "experiments")
+        self.use_binaries(local, local)  # a local mutator in the baseline arm is still contamination
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("baseline arm binary", index["error"])
+
+    def test_stripped_binary_is_refused(self):
+        plain = self.elf_variant("plain_bin", "")
+        stripped = self.elf_variant("stripped_bin", self.HOOK, ("-s",))
+        self.use_binaries(plain, stripped)
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertEqual(index["runs"], [])
+        self.assertIn("no symbols", index["error"])
+
     def test_empty_required_corpus_is_not_success(self):
         p = subprocess.run([sys.executable, str(ROOT / "runner/coverage.py"),
                             "--cov-build-dir", str(self.cov_build), "--corpus-root", str(self.base / "empty"),

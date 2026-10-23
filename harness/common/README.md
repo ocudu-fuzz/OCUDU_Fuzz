@@ -73,8 +73,8 @@ endforeach()
   이름만 FA 인 기본 복제품은 만들어지지 않는다.
 - mutator 소스를 `SOURCES` 에 넣으면 기본 바이너리까지 오염되는데, 빌드로는 막을 수 없다.
   `runner/experiment.py` 사전 검사(`nm`)가 `baseline` arm 에 mutator 가 있으면 실험을 거부한다.
-- `DEFINITIONS` 의 `R3_RLC_SN_BITS=<n>` 이 `targets.json` 의 `sn_bits` 와 다르면 configure 실패.
-- 헬퍼로 만든 FA 는 `harnesses/field_aware.tsv` 와 `build_info.txt` (`fa_mutator.<name>=…`) 에 mutator 출처가 남는다.
+- 위 헬퍼에 넘긴 `DEFINITIONS` 의 `R3_RLC_SN_BITS=<n>` (`-DR3_RLC_SN_BITS=<n>` 형태 포함)이 `targets.json` 의 `sn_bits` 와 다르면 configure 실패. **헬퍼 호출에 한한 검사**이고, 헬퍼를 거치지 않는 등록(R3 `harness/rlc` 의 기존 `r3_add_rlc_fuzzer`)은 검사하지 않는다.
+- 헬퍼로 만든 FA 는 `harnesses/field_aware.tsv` (빈 칸은 `-`) 와 `build_info.txt` (`fa_mutator.<name>=sources:… libs:…`, `scripts/fa_build_info.sh`) 에 mutator 출처가 남는다.
   헬퍼를 쓰지 않고 직접 만든 FA 는 기록되지 않는다.
 - 직접 작성한 CMake fragment는 `ocudu_fuzz_common`을 링크해 공통 헤더 경로를 받아야 한다.
 

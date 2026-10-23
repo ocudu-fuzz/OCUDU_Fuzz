@@ -82,6 +82,53 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown arm"):
             CONFIGS.synchronize(dict(config, arms={"random": {}}), PROFILES)
 
+    def test_arms_lookup_ignores_the_word_inside_other_values(self):
+        text = json.dumps({"note": 'see "arms": {x} and {"arms": 1}'}, indent=2)[:-2] + ',\n  "other": {"arms": {"inner": 1}},\n' \
+               '  "arms": {"baseline": {"a": "b"}},\n  "tail": [1, 2]\n}\n'
+        new = CONFIGS.replace_arms(text, {"baseline": {"c": "d"}})
+        self.assertEqual(json.loads(new)["other"], {"arms": {"inner": 1}})
+        self.assertEqual(json.loads(new)["arms"], {"baseline": {"c": "d"}})
+        self.assertEqual(json.loads(new)["note"], json.loads(text)["note"])
+        self.assertTrue(new.endswith('  "tail": [1, 2]\n}\n'))  # everything after the arms block is preserved
+        with self.assertRaisesRegex(ValueError, "no top-level"):
+            CONFIGS.replace_arms('{"x": {"arms": {}}}', {})
+
+    def make_repo_copy(self, base):
+        for rel in ("runner/experiment_configs.py", "harness/common/targets.json"):
+            (base / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / rel, base / rel)
+        (base / "runner/experiments").mkdir(exist_ok=True)
+
+    def test_write_validates_every_file_before_writing_any(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            self.make_repo_copy(base)
+            stale = {"name": "m4-prelim", "arms": {"baseline": {"old": "old_fuzzer"}}, "tail": 1}
+            bad = {"name": "m6-axis1", "arms": {"random": {}}}
+            (base / "runner/experiments/m4-prelim.json").write_text(json.dumps(stale))
+            (base / "runner/experiments/m6-axis1.json").write_text(json.dumps(bad))
+            before = {f.name: f.read_text() for f in (base / "runner/experiments").iterdir()}
+            p = subprocess.run([sys.executable, str(base / "runner/experiment_configs.py"), "--write"],
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+            self.assertIn("unknown arm", p.stderr)
+            self.assertEqual(before, {f.name: f.read_text() for f in (base / "runner/experiments").iterdir()})
+
+    def test_write_keeps_everything_but_arms(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            self.make_repo_copy(base)
+            text = '{\n  "name": "m4-prelim",\n  "arms": {"baseline": {"old": "old_fuzzer"}},\n  "reps": 3,\n  "note": "x"\n}\n'
+            for name in CONFIGS.EXPERIMENTS:
+                (base / "runner/experiments" / name).write_text(text)
+            p = subprocess.run([sys.executable, str(base / "runner/experiment_configs.py"), "--write"],
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            new = (base / "runner/experiments/m4-prelim.json").read_text()
+            self.assertTrue(new.startswith('{\n  "name": "m4-prelim",\n  "arms": {'))
+            self.assertTrue(new.endswith('},\n  "reps": 3,\n  "note": "x"\n}\n'))
+            self.assertEqual(json.loads(new)["arms"]["baseline"]["mac_ul_sch"], "mac_ul_sch_pdu_fuzzer")
+
     def test_write_rewrites_only_the_arms_block(self):
         for name in CONFIGS.EXPERIMENTS:
             text = (ROOT / "runner/experiments" / name).read_text()
@@ -273,13 +320,31 @@ class CMakeTests(unittest.TestCase):
         self.assertEqual(len(provenance), 2)
         self.assertTrue(provenance[1].startswith("rlc_am_status_sn12_fa_fuzzer\t") and "mutator.cpp" in provenance[1])
 
+    def test_build_info_lines_for_libs_only_and_sources_only_mutators(self):
+        # An empty column must not shift the other one (bash `read` with a tab IFS merges empty fields).
+        p = self.configure("add_library(test_mutator STATIC mutator.cpp)\n"
+                           "ocudu_fuzz_add_harness_pair(rlc_am_status_sn12 SOURCES input.cpp MUTATOR_LIBS test_mutator)\n"
+                           "ocudu_fuzz_add_harness_pair(rlc_am_status_sn18 SOURCES input.cpp MUTATOR_SOURCES mutator.cpp "
+                           "mutator_helper.cpp)\n")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        out = subprocess.run(["bash", "-c", 'source "$1"; print_fa_mutators "$2"', "x",
+                              str(ROOT / "scripts/fa_build_info.sh"), str(self.base / "build/harnesses/field_aware.tsv")],
+                             capture_output=True, text=True, check=True).stdout.splitlines()
+        lines = dict(line.split("=", 1) for line in out)
+        self.assertEqual(lines["fa_mutator.rlc_am_status_sn12_fa_fuzzer"], "sources: libs:test_mutator")
+        sources = lines["fa_mutator.rlc_am_status_sn18_fa_fuzzer"]
+        self.assertTrue(sources.startswith("sources:") and sources.endswith(" libs:"), sources)
+        self.assertIn("mutator.cpp,", sources)
+        self.assertIn("mutator_helper.cpp", sources)
+
     def test_field_aware_helper_requires_a_mutator(self):
         p = self.configure("ocudu_fuzz_add_field_aware(rlc_am_status_sn12 SOURCES input.cpp)\n")
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("MUTATOR_SOURCES or MUTATOR_LIBS is required", " ".join(p.stderr.split()))
 
     def test_sn_bits_must_match_catalog(self):
-        for call in ("ocudu_fuzz_add_harness_pair(rlc_am_status_sn12 SOURCES input.cpp DEFINITIONS R3_RLC_SN_BITS=18)",
+        for call in ("ocudu_fuzz_add_harness_pair(rlc_am_status_sn12 SOURCES input.cpp DEFINITIONS -DR3_RLC_SN_BITS=18)",
+                     "ocudu_fuzz_add_harness_pair(rlc_am_status_sn12 SOURCES input.cpp DEFINITIONS R3_RLC_SN_BITS=18)",
                      "ocudu_fuzz_add_field_aware(rlc_am_status_sn12 SOURCES input.cpp DEFINITIONS R3_RLC_SN_BITS=18 "
                      "MUTATOR_SOURCES mutator.cpp)"):
             with self.subTest(call=call.split("(")[0]):

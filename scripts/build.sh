@@ -21,6 +21,8 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=scripts/fa_build_info.sh
+source "${ROOT}/scripts/fa_build_info.sh"
 OCUDU_DIR="${ROOT}/third_party/ocudu"
 OCUDU_PIN="ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d"
 
@@ -105,13 +107,7 @@ cmake --build "${BUILD_DIR}" --target ocudu_fuzz_harnesses -j "${JOBS}"
     echo "extra_layers=${OCUDU_FUZZ_EXTRA_LAYERS:-}"
     echo "require_field_aware=${REQUIRE_FIELD_AWARE:-OFF}"
     # field-aware binary -> mutator sources/libs (harness/common: ocudu_fuzz_add_field_aware)
-    if [[ -f "${BUILD_DIR}/harnesses/field_aware.tsv" ]]; then
-        while IFS=$'\t' read -r fa_name fa_src fa_libs; do
-            if [[ -n "${fa_name}" && "${fa_name}" != "name" ]]; then
-                echo "fa_mutator.${fa_name}=sources:${fa_src} libs:${fa_libs}"
-            fi
-        done < "${BUILD_DIR}/harnesses/field_aware.tsv"
-    fi
+    print_fa_mutators "${BUILD_DIR}/harnesses/field_aware.tsv"
     if [[ "${BUILD_MODE}" == "fuzz" ]]; then
         echo "sanitizers=fuzzer,address,undefined(no-recover)"
     else

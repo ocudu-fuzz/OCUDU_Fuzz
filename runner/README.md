@@ -78,7 +78,7 @@ python3 runner/experiment_configs.py --write  # 목록 변경 시 "arms" 블록�
 ```
 
 정식 하니스와 mutator가 아직 없으면 기본/FA 전체 실험의 사전 검사가 실패하는 것이 정상이다.
-사전 검사는 `nm` 으로 `baseline` arm 바이너리에 `LLVMFuzzerCustomMutator` 정의가 없고 `field-aware` arm 에는 있는지도 본다
+사전 검사는 `nm` 으로 `baseline` arm 바이너리에 `LLVMFuzzerCustomMutator` 정의가 없고(`T t W w` 모두 오염으로 봄) `field-aware` arm 에는 전역 정의(`T`/`W`)가 있는지도 본다. 심볼이 없는(stripped) 바이너리는 검증할 수 없으므로 실험을 거부한다
 (결과: `experiment.json` 의 `custom_mutator_checks`). ELF 가 아닌 파일(테스트 mock)은 검사를 건너뛰고 그렇게 기록한다.
 `run.py --targets all`은 두 arm을 섞어 선택하므로 비교 실험에는 `experiment.py`의 arm별 목록을 쓴다.
 기본/FA는 순차 실행하며 arm 안에서 동시에 실행할 타깃 수는 `--parallel`로 지정한다.

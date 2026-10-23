@@ -47,11 +47,38 @@ def _block_end(text, start):
     raise ValueError("unbalanced JSON object")
 
 
+def _top_level_key_end(text, name):
+    """Index just after the colon that follows the top-level key `name` (depth 1, outside strings and values)."""
+    depth, i, n = 0, 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            token = text[i + 1:j]
+            k = j + 1
+            while k < n and text[k] in " \t\r\n":
+                k += 1
+            if depth == 1 and token == name and k < n and text[k] == ":":
+                return k + 1, i
+            i = j + 1
+            continue
+        if c in "{[":
+            depth += 1
+        elif c in "}]":
+            depth -= 1
+        i += 1
+    raise ValueError('no top-level "%s" key found' % name)
+
+
 def replace_arms(text, arms):
     """Replace the text of the top-level "arms" object only, keeping the rest of the file byte for byte."""
-    key = text.index('"arms"')
-    start = text.index("{", key)
-    indent = text[text.rfind("\n", 0, key) + 1:key]
+    after_colon, key = _top_level_key_end(text, "arms")
+    start = text.index("{", after_colon)
+    line_start = text.rfind("\n", 0, key) + 1
+    prefix = text[line_start:key]
+    indent = prefix if not prefix.strip() else ""  # key not first on its line (single-line JSON): no extra indent
     block = json.dumps(arms, indent=2, ensure_ascii=False).replace("\n", "\n" + indent)
     updated = text[:start] + block + text[_block_end(text, start):]
     if json.loads(updated)["arms"] != arms:
@@ -66,19 +93,22 @@ def main():
     action.add_argument("--write", action="store_true")
     args = parser.parse_args()
     profiles = json.loads(CATALOG.read_text())["targets"]
-    dirty = []
+    # Validate and compute every file first; write only if all of them succeeded (no half-updated set).
+    pending = {}
     for name in EXPERIMENTS:
         path = ROOT / "runner/experiments" / name
         text = path.read_text()
-        current = json.loads(text)
         try:
+            current = json.loads(text)
             updated = synchronize(current, profiles)
-        except ValueError as exc:
+            if current != updated:
+                pending[name] = (path, replace_arms(text, updated["arms"]) if args.write else None)
+        except (ValueError, KeyError) as exc:
             parser.exit(2, "ERROR: %s: %s\n" % (name, exc))
-        if current != updated:
-            dirty.append(name)
-            if args.write:
-                path.write_text(replace_arms(text, updated["arms"]))
+    dirty = list(pending)
+    if args.write:
+        for path, new_text in pending.values():
+            path.write_text(new_text)
     if args.check and dirty:
         parser.exit(2, "ERROR: target catalog differs from: %s (run --write)\n" % ", ".join(dirty))
     print("B-plan experiment target mappings are synchronized" + (" (rewrote %s)" % ", ".join(dirty) if dirty and args.write else ""))

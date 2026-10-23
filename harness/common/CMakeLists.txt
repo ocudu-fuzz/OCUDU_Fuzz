@@ -73,8 +73,9 @@ function(_ocudu_fuzz_check_profile profile definitions)
         message(FATAL_ERROR "Unknown harness profile '${profile}' (harness/common/targets.json)")
     endif()
     foreach(def IN LISTS definitions)
-        if(def MATCHES "^R3_RLC_SN_BITS=(.*)$" AND NOT CMAKE_MATCH_1 STREQUAL "${OCUDU_FUZZ_sn_bits_${profile}}")
-            message(FATAL_ERROR "${profile}: R3_RLC_SN_BITS=${CMAKE_MATCH_1} but targets.json sn_bits="
+        # Only the DEFINITIONS passed to this helper are inspected ("R3_RLC_SN_BITS=n" or "-DR3_RLC_SN_BITS=n").
+        if(def MATCHES "^(-D)?R3_RLC_SN_BITS=(.*)$" AND NOT CMAKE_MATCH_2 STREQUAL "${OCUDU_FUZZ_sn_bits_${profile}}")
+            message(FATAL_ERROR "${profile}: R3_RLC_SN_BITS=${CMAKE_MATCH_2} but targets.json sn_bits="
                                 "${OCUDU_FUZZ_sn_bits_${profile}}")
         endif()
     endforeach()
@@ -91,8 +92,15 @@ function(ocudu_fuzz_add_field_aware profile)
         LIBS ${ARG_LIBS} ${ARG_MUTATOR_LIBS} DEFINITIONS ${ARG_DEFINITIONS})
     target_link_options(${name} PRIVATE "LINKER:--require-defined=LLVMFuzzerCustomMutator")
     # Provenance for build_info.txt (scripts/build.sh): which mutator went into which FA binary.
+    # '-' for "none": tab is IFS whitespace in bash, so empty TSV fields would be merged by `read` (scripts/build.sh).
     string(REPLACE ";" "," mutator_sources "${ARG_MUTATOR_SOURCES}")
     string(REPLACE ";" "," mutator_libs "${ARG_MUTATOR_LIBS}")
+    if(mutator_sources STREQUAL "")
+        set(mutator_sources "-")
+    endif()
+    if(mutator_libs STREQUAL "")
+        set(mutator_libs "-")
+    endif()
     set_property(GLOBAL APPEND PROPERTY OCUDU_FUZZ_FA_MUTATORS "${name}\t${mutator_sources}\t${mutator_libs}")
 endfunction()
 

@@ -47,8 +47,10 @@ ROOT = Path(__file__).resolve().parent
 ARM_CUSTOM_MUTATOR = {"baseline": False, "field-aware": True}
 
 
-def defines_custom_mutator(path):
-    """True/False from nm for an ELF binary; None when the file is not ELF (test mocks), so not checkable."""
+def custom_mutator_state(path):
+    """How LLVMFuzzerCustomMutator is defined in an ELF binary (nm --defined-only), or None for non-ELF files
+    (test mocks). 'global' = T/W (what libFuzzer's weak reference can resolve to), 'local' = t/w/V/v and other
+    non-exported forms, 'absent' = not defined. A stripped binary (no defined symbols at all) is an error."""
     with open(path, "rb") as f:
         if f.read(4) != b"\x7fELF":
             return None
@@ -58,8 +60,13 @@ def defines_custom_mutator(path):
         raise ValueError("nm is required to check custom mutators: %s" % exc)
     if p.returncode != 0:
         raise ValueError("nm failed for %s: %s" % (path, p.stderr.strip()))
-    return any(len(parts) == 3 and parts[2] == "LLVMFuzzerCustomMutator" and parts[1] in "TtWw"
-               for parts in (line.split() for line in p.stdout.splitlines()))
+    rows = [line.split() for line in p.stdout.splitlines()]
+    if not any(len(parts) == 3 for parts in rows):
+        raise ValueError("%s has no symbols (stripped?): cannot verify the custom mutator" % path)
+    kinds = [parts[1] for parts in rows if len(parts) == 3 and parts[2] == "LLVMFuzzerCustomMutator"]
+    if any(kind in "TW" for kind in kinds):
+        return "global"
+    return "local" if kinds else "absent"
 
 
 def check_custom_mutators(arms, manifest):
@@ -70,14 +77,16 @@ def check_custom_mutators(arms, manifest):
         if want is None:
             continue
         for binary in mapping.values():
-            has = defines_custom_mutator(manifest[binary]["path"])
-            if has is None:
+            state = custom_mutator_state(manifest[binary]["path"])
+            if state is None:
                 checks[binary] = "skipped: not an ELF file"
                 continue
-            if has != want:
-                raise ValueError("%s arm binary %s %s LLVMFuzzerCustomMutator" %
-                                 (arm, binary, "defines" if has else "does not define"))
-            checks[binary] = "ok: custom mutator %s" % ("present" if has else "absent")
+            if want and state != "global":
+                raise ValueError("%s arm binary %s %s a global LLVMFuzzerCustomMutator (T/W)" %
+                                 (arm, binary, "has only a local/non-exported" if state == "local" else "does not define"))
+            if not want and state != "absent":
+                raise ValueError("%s arm binary %s defines LLVMFuzzerCustomMutator" % (arm, binary))
+            checks[binary] = "ok: custom mutator %s" % ("present" if want else "absent")
     return checks
 
 

@@ -146,7 +146,7 @@ FA 는 기본 이름의 `_fuzzer` 앞에 `_fa` 를 넣는다 (`<stem>_fa_fuzzer`
 - `ocudu_fuzz_add_field_aware(<id> …)`: FA 만. 기본 바이너리를 이미 직접 등록하는 레이어(R3 `harness/rlc`)용.
 - mutator 는 FA 에만 링크하고, FA 링크는 `LLVMFuzzerCustomMutator` 정의를 요구한다(`--require-defined`).
   `extern "C"` 누락·미링크면 링크 실패, static archive 안에 있으면 끌어온다.
-- `R3_RLC_SN_BITS=<n>` 정의가 `targets.json` 의 `sn_bits` 와 다르면 configure 실패.
+- 헬퍼 호출에 넘긴 `DEFINITIONS` 의 `R3_RLC_SN_BITS=<n>`(`-D` 접두 포함)이 `targets.json` 의 `sn_bits` 와 다르면 configure 실패. 헬퍼를 거치지 않는 등록(R3 `r3_add_rlc_fuzzer` 등)은 검사하지 않는다.
 - `REQUIRE_FIELD_AWARE=ON` 빌드는 14개 중 누락이 있으면 configure 실패. 이 검사는 mutator 의 field-aware 전략 구현 완료를 대신하지 않는다.
 - `runner/experiment.py` 사전 검사: `baseline` arm 바이너리에 `LLVMFuzzerCustomMutator` 정의가 있거나 `field-aware` arm 바이너리에 없으면 실험을 거부한다 (`nm`).
 
