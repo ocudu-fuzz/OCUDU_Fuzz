@@ -60,7 +60,7 @@ class MutationStatsTests(unittest.TestCase):
                 record, summary, _ = self.run_mock(mode)
                 self.assertIsNone(record["mutation"])
                 self.assertIsNone(summary["fallback_ratio"])
-                self.assertEqual(summary["mutate_calls"], 0)
+                self.assertIsNone(summary["mutate_calls"])
                 if mode == "valid-only":
                     self.assertEqual(record["valid"]["inputs"], 1000)               # valid ratio unaffected
 

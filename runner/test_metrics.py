@@ -245,6 +245,48 @@ class MetricsTests(unittest.TestCase):
         self.assertIn("첫 신규 crash: 발견 k/n · 중앙값 (s)", markdown)
         self.assertIn("| 2/5 · 20.00 | 10.00 |", markdown)
 
+    def test_median_covers_only_runs_with_a_time_value_and_says_so(self):
+        timed = self.record(finding=True, elapsed=10)
+        untimed = self.record(finding=True, elapsed=30)
+        untimed["elapsed_s"] = None                                  # found a crash, time unknown
+        result = metrics.experiment_metrics(self.experiment_directory([timed, untimed, self.record()]))
+        obs = result["observations"]["baseline"]["status12"]
+        self.assertEqual(obs["first_new_crash"]["found"], 2)
+        self.assertEqual((obs["first_new_crash_timed"], obs["first_crash_timed"]), (1, 1))
+        self.assertEqual(obs["first_new_crash_median_s"], 10)
+        markdown = metrics.markdown_experiment(result)
+        self.assertIn("2/3 · 10.00 (시간 확인 1) ⚠", markdown)
+        self.assertIn("10.00 (시간 확인 1/2) ⚠", markdown)
+
+    def test_fully_timed_median_has_no_warning(self):
+        result = metrics.experiment_metrics(self.experiment_directory([self.record(finding=True, elapsed=10), self.record()]))
+        markdown = metrics.markdown_experiment(result)
+        self.assertIn("| 1/2 · 10.00 | 10.00 |", markdown)
+        self.assertNotIn("⚠", markdown)
+
+    def test_markdown_title_and_seed_statement_are_accurate(self):
+        self.seeded_experiment()
+        result = metrics.experiment_metrics(self.base)
+        markdown = metrics.markdown_experiment(result)
+        self.assertNotIn("(평균 ± 표준편차)", markdown.splitlines()[0])
+        self.assertIn("첫 crash 는 발견 k/n · 중앙값", markdown.splitlines()[0])
+        self.assertIn("rep 안에서 모든 arm 동일", markdown)
+        # two arms with different seeds in the same rep: the claim must not be made
+        result["rows"].append(dict(result["rows"][0], arm="field-aware", seed=999))
+        self.assertIn("rep 안에서 arm 마다 seed 가 다름", metrics.markdown_experiment(result))
+
+    def test_csv_has_the_denominator_column_and_single_run_has_a_corpus_hash(self):
+        record = self.with_mutation(self.record(), 50, 5)
+        record["seed"], record["seed_corpus_sha256"] = 5, "cd" * 32
+        directory = self.run_directory("single2", [record])
+        p = subprocess.run([sys.executable, str(ROOT / "runner/metrics.py"), str(directory)],
+                           capture_output=True, text=True, timeout=10)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        with (directory / "metrics.csv").open() as stream:
+            row = next(csv.DictReader(stream))
+        self.assertEqual((row["mutate_calls"], row["fallback_ratio"], row["seed_corpus_sha256"]), ("50", "0.1", "cd" * 32))
+        self.assertIn("| 0.100 |", (directory / "metrics.md").read_text())          # markdown_run fallback column
+
     def test_no_discovery_gives_blank_median_not_zero(self):
         result = metrics.experiment_metrics(self.experiment_directory([self.record(), self.record()]))
         obs = result["observations"]["baseline"]["status12"]

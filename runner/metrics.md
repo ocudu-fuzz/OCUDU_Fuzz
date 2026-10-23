@@ -34,6 +34,10 @@ python3 runner/metrics.py out/runs/<run_id>                # 러너 실행 1회
 "발견 k/n(run 수) · 발견된 실행의 중앙값"으로 보여 주고 평균·표준편차는 쓰지 않는다. known 포함 `first_crash_s` 는 참고 열(중앙값)이다.
 JSON `observations[arm][target]` 에 `first_new_crash_median_s`·`first_crash_median_s` 가 있고, `aggregated` 의 평균·표준편차(발견된 실행만)는
 이전처럼 남아 있다. 최종 통계 방법(R4 결정)은 아래 그대로 미정이다.
+중앙값은 **시간 값이 있는 run 수 m** 에 대한 값이므로 발견 k 와 다를 수 있다(발견했지만 시간을 알 수 없는 run 이 있을 때, 예: 시간 지표가 무효화된
+run). 이때 Markdown 은 `k/n · 중앙값 (시간 확인 m) ⚠`, JSON 은 `first_new_crash_timed`·`first_crash_timed`(m) 를 함께 낸다.
+**"신규"(known 제외)는 `FINDING_CLASSES` 기준이라, 재현이 안 된 timeout·oom·leak(flaky 포함)도 finding 으로 들어간다 — R4 결정 필요**
+(noise-baseline 규칙 4: 재현 안 되는 timeout·oom 은 flaky 로 본다).
 
 현재 JSON `aggregated` 의 반복 평균·표준편차는 **발견된 실행에 한해서만** 계산한다. 예를 들어 5회 중 1회만 10초에
 발견됐다면 평균은 10초, n=1이며 나머지 4회는 미발견이다. 이를 전체 5회에서 10초에 발견한 결과로

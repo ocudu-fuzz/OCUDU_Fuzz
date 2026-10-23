@@ -286,7 +286,7 @@ def summarize(name, records):
             "corpus": last.get("corpus"), "infra_errors": sum(r["class"] == "infra_error" for r in records),
             "cases": records[-1]["cases_total"] if records else 0,
             "valid_ratio": round(vacc / vin, 4) if vin else None, "valid_inputs": vin,
-            "fallback_ratio": round(mfall / mcalls, 4) if mcalls else None, "mutate_calls": mcalls,
+            "fallback_ratio": round(mfall / mcalls, 4) if mcalls else None, "mutate_calls": mcalls or None,
             "first_finding_s": finding_time(first),
             "first_new_finding_s": finding_time(first_new),
             "warnings": sorted({w for r in records for w in r["warnings"]}),
