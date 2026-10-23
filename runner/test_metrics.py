@@ -149,6 +149,55 @@ class MetricsTests(unittest.TestCase):
         result = metrics.run_metrics(self.run_directory("old", [self.record(finding=True, elapsed=7)]))["rlc_status_fuzzer"]
         self.assertEqual((result["first_crash_s"], result["timing_invalid"]), (7, None))
         self.assertIsNotNone(result["exec_per_sec"])
+    def seeded_experiment(self, with_seed=True):
+        runs = []
+        for rep in range(2):
+            record = self.record(finding=rep == 0, elapsed=10)
+            if with_seed:
+                record["seed"] = 1000 + 1000000 * rep
+            directory = self.run_directory("seeded%d" % rep, [record])
+            run = {"arm": "baseline", "rep": rep, "run_dir": str(directory), "targets": {"status12": "rlc_status_fuzzer"}}
+            if with_seed:
+                run["seed"] = 1000 + 1000000 * rep
+            runs.append(run)
+        exp = {"name": "seeded", "reps": 2, "runs": runs}
+        if with_seed:
+            exp["seed_corpora"] = {"status12": {"sha256": "ab" * 32}}
+        (self.base / "experiment.json").write_text(json.dumps(exp))
+        return self.base
+
+    def test_seed_and_seed_corpus_hash_are_in_json_csv_and_markdown(self):
+        self.seeded_experiment()
+        p = subprocess.run([sys.executable, str(ROOT / "runner/metrics.py"), str(self.base)],
+                           capture_output=True, text=True, timeout=10)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        with (self.base / "metrics.csv").open() as stream:
+            reader = csv.DictReader(stream)
+            rows = list(reader)
+        self.assertEqual(reader.fieldnames[:3], ["arm", "rep", "seed"])
+        self.assertEqual([row["seed"] for row in rows], ["1000", "1001000"])
+        self.assertEqual({row["seed_corpus_sha256"] for row in rows}, {"ab" * 32})
+        result = json.loads((self.base / "metrics.json").read_text())
+        self.assertEqual([r["seed"] for r in result["rows"]], [1000, 1001000])
+        markdown = (self.base / "metrics.md").read_text()
+        self.assertIn("rep0 = 1000, rep1 = 1001000", markdown)
+        self.assertIn("abababababab", markdown)
+
+    def test_older_experiments_without_seeds_still_produce_blank_columns(self):
+        self.seeded_experiment(with_seed=False)
+        result = metrics.experiment_metrics(self.base)
+        self.assertEqual({r["seed"] for r in result["rows"]}, {None})
+        self.assertNotIn("재현 정보", metrics.markdown_experiment(result))
+
+    def test_single_run_reports_the_first_segment_seed(self):
+        record = self.record(elapsed=5)
+        record["seed"] = 77
+        directory = self.run_directory("single", [record])
+        self.assertEqual(metrics.run_metrics(directory)["rlc_status_fuzzer"]["seed"], 77)
+        p = subprocess.run([sys.executable, str(ROOT / "runner/metrics.py"), str(directory)],
+                           capture_output=True, text=True, timeout=10)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("| `rlc_status_fuzzer` | 77 |", (directory / "metrics.md").read_text())
 
     def test_cli_writes_outcomes_and_observation_time_to_csv(self):
         self.experiment_directory([self.record(finding=True, elapsed=10), self.record()])

@@ -10,6 +10,8 @@ Reads runner output (results.jsonl, summary.json, coverage.json) and computes, p
   unique_crash      distinct stack_hash among findings (all / known / new)            results.jsonl
   first_crash_s     seconds until the first finding (and first NEW finding)           results.jsonl "elapsed_s"
   libfuzzer_cov     libFuzzer edge counter (whole binary, for reference only)         summary.json
+  seed              libFuzzer -seed of the run's first segment (rep seed)             results.jsonl / experiment.json
+  seed_corpus_sha256 hash of the frozen initial seed corpus (experiments only)        experiment.json
 
 Records with "timing_valid": false (process killed after a cut-off sanitizer report, contract §3.1) still count as
 findings, but their time is unknown: first_crash_s / first_new_crash_s from such a record and the run's exec_per_sec
@@ -79,6 +81,8 @@ def run_metrics(run_dir):
         first_new = first_new_rec["elapsed_s"] if timed(first_new_rec) else None
         cov = coverage.get(target, {})
         out[target] = {
+            # libFuzzer -seed of segment 0 (the rep seed); later segments use seed + segment (runner/README.md)
+            "seed": recs[0].get("seed"),
             "valid_ratio": round(vacc / vin, 4) if vin else None,
             "exec_per_sec": int(cases / wall) if wall and not cut else None,
             "line_pct": cov.get("lines", {}).get("percent"),
@@ -129,6 +133,9 @@ def experiment_metrics(exp_dir):
         for target, vals in m.items():
             row = {"arm": run["arm"], "rep": run["rep"], "target": logical.get(target, target), "binary": target}
             row.update(vals)
+            row["seed"] = run.get("seed", vals.get("seed"))   # experiment.json's rep seed; records in older fixtures lack it
+            corpus = exp.get("seed_corpora", {}).get(row["target"], {})
+            row["seed_corpus_sha256"] = corpus.get("sha256")
             rows.append(row)
             per.setdefault((run["arm"], row["target"]), []).append(row)
     aggregated, observations = {}, {}
@@ -168,8 +175,8 @@ def experiment_metrics(exp_dir):
 
 def write_outputs(target_dir, result, rows):
     (target_dir / "metrics.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
-    keys = ["arm", "rep", "target", "binary"] + COLUMNS + ["crash_events", "wall_s", "crash_found", "new_crash_found",
-                                                           "timing_invalid"]
+    keys = ["arm", "rep", "seed", "target", "binary", "seed_corpus_sha256"] + COLUMNS + [
+        "crash_events", "wall_s", "crash_found", "new_crash_found", "timing_invalid"]
     with open(target_dir / "metrics.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore")
         w.writeheader()
@@ -191,6 +198,13 @@ def markdown_experiment(result):
                 arm, target, TRUNC if (arm, target) in cut_cells else "", fmt(a["valid_ratio"], 3), fmt(a["exec_per_sec"], 0), fmt(a["line_pct"], 1),
                 fmt(a["branch_pct"], 1), fmt(a["func_pct"], 1), fmt(a["unique_crash"], 1),
                 fmt(a["unique_crash_new"], 1), fmt(a["unique_crash_known"], 1), fmt(a["first_crash_s"], 2)))
+    seeds = sorted({(r["rep"], r["seed"]) for r in result["rows"] if r.get("seed") is not None})
+    if seeds:
+        lines += ["", "## 재현 정보", "",
+                  "- libFuzzer `-seed`: " + ", ".join("rep%s = %s" % rs for rs in seeds) +
+                  " (모든 arm 동일, 재시작 n 번째 segment 는 seed+n)"]
+        corpora = sorted({(r["target"], r["seed_corpus_sha256"]) for r in result["rows"] if r.get("seed_corpus_sha256")})
+        lines += ["- 초기 시드 corpus sha256: " + ", ".join("`%s` %s" % (t, h[:12]) for t, h in corpora)] if corpora else []
     lines += ["", "## 발견 여부와 관측 시간", "",
               "| arm | target | 실행 수 | crash 발견 / 미발견 | 신규 crash 발견 / 미발견 | 관측 시간 (s) |",
               "|---|---|---|---|---|---|"]
@@ -238,13 +252,13 @@ def markdown_experiment(result):
 
 def markdown_run(name, metrics):
     lines = ["# run %s" % name, "",
-             "| target | valid ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 첫 crash (s) | cases |",
-             "|---|---|---|---|---|---|---|---|---|"]
+             "| target | seed | valid ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 첫 crash (s) | cases |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     for t, m in sorted(metrics.items()):
         def v(x, d=1):
             return "–" if x is None else ("%.*f" % (d, x) if isinstance(x, float) else str(x))
-        lines.append("| `%s` | %s | %s | %s | %s | %s | %d (%d/%d) | %s | %d |" % (
-            t, v(m["valid_ratio"], 3), v(m["exec_per_sec"]), v(m["line_pct"]), v(m["branch_pct"]), v(m["func_pct"]),
+        lines.append("| `%s` | %s | %s | %s | %s | %s | %s | %d (%d/%d) | %s | %d |" % (
+            t, "–" if m["seed"] is None else m["seed"], v(m["valid_ratio"], 3), v(m["exec_per_sec"]), v(m["line_pct"]), v(m["branch_pct"]), v(m["func_pct"]),
             m["unique_crash"], m["unique_crash_new"], m["unique_crash_known"], v(m["first_crash_s"], 2), m["cases"]))
     cut = ["`%s`: %s" % (t, m["timing_invalid"]) for t, m in sorted(metrics.items()) if m.get("timing_invalid")]
     if cut:

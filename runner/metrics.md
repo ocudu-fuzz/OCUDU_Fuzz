@@ -23,6 +23,8 @@ python3 runner/metrics.py out/runs/<run_id>                # 러너 실행 1회
 | 첫 crash까지 걸린 시간 | 첫 finding 이 나온 segment 끝의 누적 시간 (전체 / 신규) | `elapsed_s` | 초 단위, 재시작 포함 |
 | 발견 여부·관측 시간 | 실행별 `crash_found`, `new_crash_found`, `wall_s` 및 발견/미발견 실행 수 | JSON rows·CSV·Markdown | 미발견을 포함한 최종 통계 처리 방식은 R4 결정 필요 |
 | Baseline delta | arm 평균 − baseline 평균 (valid ratio, coverage, unique crash) | 집계 | arm 이름이 `baseline` 인 쪽이 기준 |
+| (재현 정보) seed | run 의 libFuzzer `-seed` (rep seed; 재시작 n 번째 segment 는 seed+n) | `experiment.json` `runs[].seed` (단일 run 은 첫 record) | CSV `seed` 열(rep 다음), JSON rows, Markdown "재현 정보". 이전 기록에는 없으면 빈칸 |
+| (재현 정보) seed corpus 해시 | 초기 시드 corpus sha256 | `experiment.json` `seed_corpora` | CSV `seed_corpus_sha256` 열 (실험만) |
 | 재현율 | (M6, 축2) | — | 아직 없음. `oracle/triage.py repro` 가 기반 |
 
 ## 첫 crash 시간의 해석과 결정 필요 사항
