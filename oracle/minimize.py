@@ -12,12 +12,18 @@ Usage (also available as `python3 oracle/triage.py minimize ...` / `minimize-run
 
 `minimize` prints one JSON object. status (and `reason`):
   minimized               shorter input, same stack_hash 3/3                -> <out> holds the minimized input
-  already_minimal         nothing shorter was produced                      -> <out> is a copy of the original
-                          reason: no_shorter_input (libFuzzer "failed to minimize beyond") | no_candidate |
-                          minimizer_timeout (the outer deadline killed it)
+  already_minimal         libFuzzer ran normally (exit 0, "caused a crash") and produced nothing shorter -> <out> is a copy
+                          of the original; reason: no_shorter_input ("failed to minimize beyond") | no_candidate
   stopped_dedup_mismatch  libFuzzer refused a reduction that looked like a different bug ("mismatch in dedup tokens")
                                                                             -> <out> is a copy of the original
-  original_not_crashing   libFuzzer's first run did not crash               -> <out> is a copy of the original
+  original_not_crashing   libFuzzer exit 1 + "ERROR: the input ... did not crash" -> <out> is a copy of the original
+  minimizer_timeout       the overall deadline killed the process group and there was no shorter candidate to verify
+                                                                            -> <out> is a copy of the original
+  minimizer_error         anything else: exit code other than 0 / 1, exit 1 without the "did not crash" message (bad flag,
+                          missing input...), a killed process, or no "caused a crash" line; reason holds the exit code
+                          and the last log line                             -> <out> is a copy of the original
+(If the deadline expired but a shorter candidate had already been written it is verified like any other: the status is
+then minimized / slipped / flaky and `libfuzzer_exit` says "timeout".)
   slipped                 a shorter input never reproduced the stack_hash (0/3) -> <out> is the ORIGINAL, candidate in <out>.slipped
   flaky                   the shorter input reproduced it only 1-2 of 3 times   -> <out> is the ORIGINAL, candidate in <out>.flaky
   not_reproduced          the original does not crash (ok / infra / timeout of the repro itself)
@@ -48,6 +54,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -57,9 +64,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import triage  # noqa: E402
 
+REPO_ROOT = triage.ORACLE_DIR.parent        # run.json may record a build_dir relative to the repository root
 REPRO_TIMES = 3
 SLOW_CLASSES = ("timeout", "oom", "leak")
 NOT_A_FINDING = ("ok", "infra_error", "wall_timeout")
+DID_NOT_CRASH_RE = re.compile(r"^ERROR: the input .* did not crash", re.M)   # libFuzzer 18 -minimize_crash, exit code 1
 DEFAULT_MAX_STEPS = 10
 DEFAULT_SEED = 1
 
@@ -133,7 +142,19 @@ def read_log(path):
 def minimize(binary, input_path, out_path, max_total_time=60, runs=None, include_slow=False, include_known=False,
              repro_timeout=25, grace=30, dedup_token_length=3, seed=DEFAULT_SEED, max_steps=DEFAULT_MAX_STEPS):
     binary, input_path, out_path = str(binary), Path(input_path), Path(out_path)
+    if runs is not None and runs < 1:
+        raise ValueError("--runs must be >= 1")
+    if runs is None and max_total_time < 1:
+        raise ValueError("--max-total-time must be >= 1 (libFuzzer needs -runs or -max_total_time)")
+    if max_steps < 1:
+        raise ValueError("--max-steps must be >= 1")
+    if not input_path.is_file():
+        raise ValueError("input not found: %s" % input_path)
+    if out_path.resolve() == input_path.resolve():
+        raise ValueError("--out must differ from --input (the original is kept and must not be overwritten)")
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    for stale in (".slipped", ".flaky", ".candidate"):          # results of a previous run must not be mistaken for this one
+        out_path.with_name(out_path.name + stale).unlink(missing_ok=True)
     original, _ = triage.repro(binary, str(input_path), repro_timeout)
     result = {"input": str(input_path), "input_sha1": original["input_sha1"], "size": input_path.stat().st_size,
               "kind": original["kind"], "class": original["class"], "stack_hash": original["stack_hash"],
@@ -170,17 +191,22 @@ def minimize(binary, input_path, out_path, max_total_time=60, runs=None, include
     result["libfuzzer_exit"] = run_libfuzzer_minimizer(binary, input_path, candidate, max_total_time, runs, deadline,
                                                        log_path, dedup_token_length, seed)
     log = read_log(log_path)
+    exit_code = result["libfuzzer_exit"]
     shorter = candidate.exists() and candidate.stat().st_size < input_path.stat().st_size
     if not shorter:
         candidate.unlink(missing_ok=True)
-        if result["libfuzzer_exit"] == "timeout":
-            return finish("already_minimal", reason="minimizer_timeout")
+        if exit_code == "timeout":
+            return finish("minimizer_timeout", reason="killed at the overall deadline (%ds), nothing shorter written"
+                          % deadline)
         if "mismatch in dedup tokens" in log:
             return finish("stopped_dedup_mismatch", reason="libFuzzer: mismatch in dedup tokens")
-        if "caused a crash" not in log:
-            return finish("original_not_crashing", reason="libFuzzer's first run of the input did not crash")
-        return finish("already_minimal", reason="no_shorter_input" if "failed to minimize beyond" in log
-                      else "no_candidate")
+        if exit_code == 1 and DID_NOT_CRASH_RE.search(log):
+            return finish("original_not_crashing", reason="libFuzzer: the input did not crash")
+        if exit_code == 0 and "caused a crash" in log:
+            return finish("already_minimal", reason="no_shorter_input" if "failed to minimize beyond" in log
+                          else "no_candidate")
+        last = next((line for line in reversed(log.splitlines()) if line.strip()), "")
+        return finish("minimizer_error", reason="exit %s; last log line: %s" % (exit_code, last[:200]))
 
     hashes = []
     for _ in range(REPRO_TIMES):
@@ -218,7 +244,13 @@ def run_build_dir(run_dir):
 def minimize_run(run_dir, build_dir=None, include_known=False, include_slow=False, max_total_time=60,
                  dedup_token_length=3, seed=DEFAULT_SEED, max_steps=DEFAULT_MAX_STEPS):
     run_dir = Path(run_dir)
-    build_dir = build_dir or run_build_dir(run_dir) or str(triage.ORACLE_DIR.parent / "build" / "fuzz")
+    recorded = None if build_dir else run_build_dir(run_dir)
+    build_dir = build_dir or recorded or str(REPO_ROOT / "build" / "fuzz")
+    if recorded and not Path(recorded).is_absolute():
+        build_dir = str(REPO_ROOT / recorded)                    # relative to the repository root, not to the cwd
+    if not (Path(build_dir) / "harnesses" / "manifest.tsv").is_file():
+        raise ValueError("no harnesses/manifest.tsv under build dir %s%s; pass --build-dir" %
+                         (build_dir, " (from run.json: %s)" % recorded if recorded else ""))
     manifest = load_manifest(build_dir)
     results = []
     for summary in json.loads((run_dir / "summary.json").read_text()):
@@ -277,6 +309,14 @@ def add_arguments(sub):
 
 
 def dispatch(args):
+    try:
+        return _dispatch(args)
+    except ValueError as exc:
+        sys.stderr.write("ERROR: %s\n" % exc)
+        return 2
+
+
+def _dispatch(args):
     if args.cmd == "minimize":
         out = minimize(args.binary, args.input, args.out, args.max_total_time, args.runs or None,
                        args.include_slow, args.include_known, dedup_token_length=args.dedup_token_length,

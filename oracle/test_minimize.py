@@ -27,8 +27,17 @@ data = open(args[-1], "rb").read()
 if any(a == "-minimize_crash=1" for a in args):
     path = next(a.split("=", 1)[1] for a in args if a.startswith("-exact_artifact_path="))
     mode = os.environ.get("MOCK_MIN", "shrink")
-    if mode == "notcrash":
-        sys.exit(0)
+    if mode == "notcrash":    # real libFuzzer 18: these lines and exit code 1
+        print("CRASH_MIN: minimizing crash input: '%s' (%d bytes)" % (args[-1], len(data)))
+        print("ERROR: the input %s did not crash" % args[-1])
+        sys.exit(1)
+    if mode == "badflag":     # e.g. a missing input: exit 1 but no "did not crash"
+        print('ERROR: The required directory "%s" does not exist' % args[-1])
+        sys.exit(1)
+    if mode == "exit3":
+        sys.exit(3)
+    if mode == "killed":
+        os.kill(os.getpid(), 9)
     print("CRASH_MIN: '%s' (%d bytes) caused a crash. Will try to minimize it further" % (args[-1], len(data)))
     if mode == "shrink":
         open(path, "wb").write(data[:2])
@@ -42,6 +51,9 @@ if any(a == "-minimize_crash=1" for a in args):
         print("CRASH_MIN: failed to minimize beyond %s (%d bytes), exiting" % (args[-1], len(data)))
     elif mode == "dedup":
         print("CRASH_MIN: mismatch in dedup tokens (looks like a different bug). Won't minimize further")
+    elif mode == "hang-after-shrink":    # a shorter candidate is on disk when the deadline expires
+        open(path, "wb").write(data[:2])
+        time.sleep(60)
     elif mode == "hang":      # a step child that also hangs: it must die with the process group
         child = subprocess.Popen(["sleep", "60"])
         open(os.environ["MOCK_PIDFILE"], "w").write(str(child.pid))
@@ -140,7 +152,10 @@ class MinimizeTests(unittest.TestCase):
         cases = {"none": ("already_minimal", "no_shorter_input"),
                  "same-size": ("already_minimal", "no_candidate"),
                  "dedup": ("stopped_dedup_mismatch", "dedup tokens"),
-                 "notcrash": ("original_not_crashing", "did not crash")}
+                 "notcrash": ("original_not_crashing", "did not crash"),
+                 "badflag": ("minimizer_error", "exit 1"),          # exit 1 without the "did not crash" message
+                 "exit3": ("minimizer_error", "exit 3"),
+                 "killed": ("minimizer_error", "exit -9")}
         for mode, (status, reason) in cases.items():
             with self.subTest(mode=mode):
                 r = self.run_min(b"CCCC", mode=mode)
@@ -154,7 +169,8 @@ class MinimizeTests(unittest.TestCase):
         r = self.run_min(b"CCCC", mode="hang", max_total_time=1, max_steps=1, grace=1)    # deadline 1 x 1 + 1 = 2 s
         self.assertLess(time.monotonic() - started, 20)
         self.assertEqual(r["libfuzzer_exit"], "timeout")
-        self.assertEqual((r["status"], r["reason"]), ("already_minimal", "minimizer_timeout"))
+        self.assertEqual(r["status"], "minimizer_timeout")                  # not "already_minimal"
+        self.assertIn("killed at the overall deadline", r["reason"])
         self.assertEqual((self.base / "out/min.bin").read_bytes(), b"CCCC")
         pid = int((self.base / "pid").read_text())                 # the grandchild started by the mock
         for _ in range(50):
@@ -166,6 +182,41 @@ class MinimizeTests(unittest.TestCase):
         else:
             os.kill(pid, 9)
             self.fail("the step child survived the deadline")
+
+    def test_deadline_with_a_shorter_candidate_already_written_is_still_verified(self):
+        r = self.run_min(b"CCCCCC", mode="hang-after-shrink", max_total_time=1, max_steps=1, grace=1)
+        self.assertEqual(r["libfuzzer_exit"], "timeout")
+        self.assertEqual((r["status"], r["repro"]), ("minimized", "3/3"))
+        self.assertEqual((self.base / "out/min.bin").read_bytes(), b"CC")
+
+    def test_invalid_arguments_are_refused_before_anything_runs(self):
+        source = self.make_input(b"CCCC")
+        out = self.base / "o.bin"
+        for kwargs, text in (({"max_total_time": 0}, "--max-total-time"), ({"max_steps": 0}, "--max-steps"),
+                             ({"runs": 0}, "--runs")):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaisesRegex(ValueError, text):
+                    minimize.minimize(self.binary, source, out, **kwargs)
+        with self.assertRaisesRegex(ValueError, "--out must differ"):
+            minimize.minimize(self.binary, source, source)
+        with self.assertRaisesRegex(ValueError, "input not found"):
+            minimize.minimize(self.binary, self.base / "nope", out)
+        self.assertEqual(source.read_bytes(), b"CCCC")
+        self.assertFalse(out.exists())
+        p = subprocess.run([sys.executable, str(ORACLE / "triage.py"), "minimize", "--binary", str(self.binary),
+                            "--input", str(source), "--out", str(source)], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("ERROR: --out must differ", p.stderr)
+
+    def test_results_of_a_previous_run_are_cleaned_up(self):
+        out = self.base / "out"
+        out.mkdir()
+        for suffix in (".slipped", ".flaky", ".candidate"):
+            (out / ("min.bin" + suffix)).write_bytes(b"stale")
+        r = self.run_min(b"CCCCCC")                                     # a clean "minimized" run
+        self.assertEqual(r["status"], "minimized")
+        self.assertEqual(sorted(p.name for p in out.iterdir() if p.name.startswith("min.bin") and p.suffix != ".log"),
+                         ["min.bin"])
 
     def test_overall_deadline_scales_with_the_step_limit(self):
         # per-step time x max steps + grace: libFuzzer repeats steps, so a per-step limit alone is not a bound
@@ -248,6 +299,25 @@ class MinimizeTests(unittest.TestCase):
         self.assertTrue(any(w.startswith("stack_hash_mismatch") for w in result["warnings"]))
         stored = json.loads(next((run / "mock_fuzzer/minimized").glob("*.json")).read_text())
         self.assertEqual(stored["finding_stack_hash"], "deadbeefdeadbeef")
+
+    def test_relative_build_dir_from_run_json_is_resolved_against_the_repository_root(self):
+        run, _, _ = self.make_run()
+        root = self.base / "reporoot"
+        (root / "relbuild/harnesses").mkdir(parents=True)
+        (root / "relbuild/harnesses/manifest.tsv").write_text("name\tlayer\tpath\nmock_fuzzer\trlc\t%s\n" % self.binary)
+        (run / "run.json").write_text(json.dumps({"args": {"build_dir": "relbuild"}}))
+        old_root = minimize.REPO_ROOT
+        minimize.REPO_ROOT = root
+        self.addCleanup(setattr, minimize, "REPO_ROOT", old_root)
+        results = minimize.minimize_run(run, None, max_total_time=5, max_steps=1)       # cwd is not the repo root
+        self.assertEqual(results[0]["status"], "minimized")
+        self.assertEqual(results[0]["build_dir"], str(root / "relbuild"))
+
+    def test_missing_build_dir_gives_a_clear_error(self):
+        run, _, _ = self.make_run()
+        (run / "run.json").write_text(json.dumps({"args": {"build_dir": "no/such/build"}}))
+        with self.assertRaisesRegex(ValueError, "no harnesses/manifest.tsv under build dir .*no/such/build.*pass --build-dir"):
+            minimize.minimize_run(run, None)
 
     def test_dedup_token_option_only_touches_asan_options(self):
         with_tokens = minimize.minimizer_env(3)["ASAN_OPTIONS"]

@@ -36,10 +36,14 @@ python3 oracle/triage.py minimize --binary build/fuzz/harnesses/<target> --input
 # 실행 하나: summary.json 의 finding 마다 대표 artifact 를 <run>/<target>/minimized/<sha1>.{bin,json} 으로 (빌드 디렉터리는 run.json 에서)
 python3 oracle/triage.py minimize-run out/runs/<run_id> [--build-dir build/fuzz] [--include-known] [--include-slow]
 ```
-`status`(+`reason`): `minimized`(더 짧고 stack_hash 3/3 일치) · `already_minimal`(`no_shorter_input`/`no_candidate`/`minimizer_timeout`) ·
-`stopped_dedup_mismatch`(libFuzzer 가 "mismatch in dedup tokens" 로 다른 버그라며 중단) · `original_not_crashing`(libFuzzer 의 첫 실행이 크래시하지 않음) ·
+`status`(+`reason`): `minimized`(더 짧고 stack_hash 3/3 일치) · `already_minimal`(libFuzzer 가 정상 종료(0)했고 더 짧은 입력이 없음: `no_shorter_input`/`no_candidate`) ·
+`minimizer_timeout`(전체 deadline 에 걸려 kill 됐고 검증할 더 짧은 후보도 없음) · `minimizer_error`(종료코드 0/1 이 아니거나, 1 인데 "did not crash" 문자열이 없거나(잘못된 플래그·입력 없음), 죽음/-9, "caused a crash" 없음) ·
+`stopped_dedup_mismatch`(libFuzzer 가 "mismatch in dedup tokens" 로 다른 버그라며 중단) · `original_not_crashing`(libFuzzer 종료코드 1 + "ERROR: the input … did not crash") ·
 `slipped`(줄인 입력이 3회 모두 다른 해시 → 원본 유지, 후보는 `<out>.slipped`) · `flaky`(1~2/3 만 재현 → 원본 유지, `<out>.flaky`) ·
 `not_reproduced` · `stackless` · `skipped_slow`(timeout/oom/leak, `--include-slow`) · `skipped_known`(`--include-known`).
+시간 만료 시 이미 더 짧은 후보가 써져 있었다면 일반 후보처럼 3회 검증한다(`libfuzzer_exit: "timeout"`).
+인자 검증: `--max-total-time`/`--max-steps`/`--runs` ≥ 1, `--out` ≠ `--input`(원본 덮어쓰기 방지), 시작 시 이전 `<out>.slipped`/`.flaky`/`.candidate` 정리. `minimize-run` 은
+run.json 의 상대 `build_dir` 를 저장소 루트 기준으로 해석하고 manifest 가 없으면 `--build-dir` 를 안내하며 종료한다(종료코드 2).
 JSON 에는 minimizer 의 `seed`(기본 1, `--seed`), 단계 상한 `max_steps`, `custom_mutator`, libFuzzer 종료코드·로그 경로가 남는다.
 `minimize-run` 은 finding 의 `finding_stack_hash`(summary.json)를 함께 기록하고 재실행 해시와 다르면 `warnings` 에 `stack_hash_mismatch`
 (빌드가 다르면 해시를 직접 비교할 수 없다, noise-baseline N2).
