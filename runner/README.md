@@ -44,8 +44,10 @@ WSL2 처럼 리포트 도중 멈추는 환경에서는 `oracle/noise_baseline.py
 설정의 `seed_corpora`로 논리적 타깃별 경로를 지정하거나, `seed_dir/<logical>/`에 둔다.
 기존 `seed_dir/<baseline binary>/`도 지원한다. 지정한 경로가 없으면 기본 corpus로 넘어가지 않고 실패한다.
 시드 경로를 지정하지 않으면 baseline 바이너리의 기본 탐색 규칙(`corpus/<layer>/<target>/` → `corpus/<layer>/`, README·숨김 파일은
-시드로 치지 않음)을 한 번 적용하고, 시드가 없으면 **실험은 실패한다**(`--allow-empty-seeds` 는 스모크 전용, 아래 절). 명시한 빈
+시드로 치지 않음; 후보마다 따로 보므로 README 만 있는 `corpus/<layer>/<target>/` 가 `corpus/<layer>/` 의 시드를 가리지 않는다)을 한 번 적용하고, 시드가 없으면 **실험은 실패한다**(`--allow-empty-seeds` 는 스모크 전용, 아래 절). 명시한 빈
 디렉터리는 허용되며 stderr 경고와 `experiment.json` 의 `empty_seed_targets` 로 기록된다.
+**명시 경로(`--seed-dir`/`seed_dir`/`seed_corpora`)는 필터 없이 그 디렉터리의 파일을 전부 복사한다** — README·`.gitkeep` 도 시드가 되므로
+시드 디렉터리에는 시드 파일만 둘 것 (README/숨김 파일 제외는 기본 탐색에만 적용).
 
 ```json
 {
@@ -88,11 +90,11 @@ python3 runner/experiment.py <exp.json> --allow-empty-seeds   # 스모크 테스
 
 **seed 규칙.** rep k 의 `--seed` = `base_seed + seed_stride × k` (모든 arm 동일), 재시작 n 번째 segment 의 libFuzzer
 `-seed` = rep seed + n. 기본 `seed_stride` 는 1,000,000 으로, 600초 MAC 캠페인의 재시작 수(~3,600)보다 훨씬 커서 rep 사이
-seed 범위가 겹치지 않는다(재시작 수 ~3,600 은 R1 임시 MAC 하니스, known 크래시 skip OFF 로 잰 `oracle/noise-baseline.md` 값; 한 타깃의 segment 수가 stride 에 닿으면 실험 실패). **2026-10-23 이전에는 stride 가 1,000 이었다** — 그때의
+seed 범위가 겹치지 않는다(재시작 수 ~3,600 은 R1 임시 MAC 하니스, known 크래시 skip OFF 로 잰 `oracle/noise-baseline.md` 값; 한 타깃의 segment 수가 stride 를 넘으면 실험 실패: segment n 은 seed+n 을 쓰므로 N 개 segment 는 seed+N-1 까지 닿고 N > stride 일 때만 다음 rep 와 겹침). **2026-10-23 이전에는 stride 가 1,000 이었다** — 그때의
 기록은 MAC 재시작이 1,000 번을 넘으면 다음 rep 의 seed 와 겹칠 수 있었고, 같은 `base_seed`/rep 번호라도 새 규칙과 seed 값이 다르다.
 
 **선택 키(값이 없으면 현재 동작 그대로).** 실험 JSON 에 `"parallel": N` 과 `"libfuzzer": {"timeout", "rss_limit_mb", "max_len",
-"len_control"}` 를 줄 수 있다. 있는 키만 `run.py` 에 넘어가며 모든 arm·rep 에 **같은 플래그**로 전달된다(`--parallel` CLI 가 우선, `--parallel 0`/미지정 = 러너 기본값;
+"len_control"}` 를 줄 수 있다. 있는 키만 `run.py` 에 넘어가며 모든 arm·rep 에 **같은 플래그**로 전달된다(`--parallel N` CLI 가 우선; `0`/미지정이면 설정의 `parallel` 값, 설정에도 없으면 러너 기본값;
 실제 동시 실행 수는 타깃 수로 제한되어 `run.json` 의 `parallel` 에 기록, 요청값은 `parallel_requested`). 같은 플래그가 **같은 엔진 설정을 보장하지는
 않는다** — 아래 `len_control`.
 m4/m6 JSON 에는 값을 넣지 않았다 — `len_control`·`max_len`·병렬도는 R4·R2 결정 대기. 안 주면 `run.py` 기본값(timeout 5,
@@ -126,7 +128,7 @@ FA `-len_control=100` 과 baseline 미지정 → `lim` 이 460, 468/476, 484 …
 `harness/common/targets.json`의 7개 논리 타깃 목록을 사용한다. `m4-prelim.json`은 기본 7개,
 `m6-axis1.json`은 기본/FA 각각 7개를 지정한다. 논리 id와 기본 바이너리 이름은 기존 값(긴 이름)을 그대로 쓰고,
 FA 이름은 `<기본 이름에서 _fuzzer 를 뺀 것>_fa_fuzzer` 이다 (예: `rlc_am_status_sn12_fa_fuzzer`, `mac_ul_sch_pdu_fa_fuzzer`).
-예산·반복은 시간 예산 절(아래)을 따른다.
+예산·반복은 시간 예산 절(위)을 따른다.
 
 ```bash
 python3 runner/experiment_configs.py --check  # 공통 목록과 두 설정이 같은지 검사

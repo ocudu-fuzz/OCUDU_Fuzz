@@ -26,8 +26,8 @@ Logical target names ("mac_ul_sch") pair the arms; the values are harness names 
 Reproducibility (all of it is written to experiment.json and run.json):
   - Optional "parallel" and "libfuzzer" keys are passed to run.py only when present, and then as the same flags for
     every arm and rep; absent keys leave run.py's defaults (timeout 5, rss_limit_mb 2048, max_len 4096, no
-    -len_control flag). --parallel on the command line overrides "parallel" (0 = run.py default; the effective
-    concurrency is capped by the number of targets). The effective values come from each run's run.json.
+    -len_control flag). --parallel N on the command line overrides "parallel"; 0 or unset uses the config's value, and
+    without one run.py's default; the effective concurrency is capped by the number of targets. The effective values come from each run's run.json.
     NOTE: the same flags do not mean the same engine settings. A binary that defines LLVMFuzzerCustomMutator (the
     field-aware arm) runs libFuzzer with -len_control=0 unless -len_control is given explicitly, a baseline binary
     with 100. If "libfuzzer.len_control" is absent in such an experiment, experiment.json gets
@@ -36,7 +36,7 @@ Reproducibility (all of it is written to experiment.json and run.json):
     (after n restarts) uses libFuzzer -seed = rep seed + n. The default stride 1,000,000 is larger than any segment
     count seen with a 600 s budget (~3,600 restarts for MAC without the known-crash skip, measured with R1's
     temporary MAC harness, oracle/noise-baseline.md), so ranges of different reps do not overlap; a target that
-    reaches seed_stride segments fails the experiment. (Before 2026-10-23 the stride was 1,000.)
+    exceeds seed_stride segments fails the experiment. (Before 2026-10-23 the stride was 1,000.)
   - Seed corpus: seed_corpora / seed_dir (--seed-dir) win; otherwise the default lookup is corpus/<layer>/<target>/
     then corpus/<layer>/ (README/hidden files do not count as seeds). If that finds nothing for a logical target the
     experiment is refused instead of silently starting from an empty corpus: pass --seed-dir (or seed_corpora);
@@ -63,6 +63,7 @@ import argparse
 import datetime as dt
 import json
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -83,6 +84,17 @@ def usable_seed_files(directory):
     return [q for q in sorted(Path(directory).iterdir())
             if q.is_file() and not q.name.lower().startswith("readme") and not q.name.startswith(".")
             and not q.name.endswith(".md")]
+
+
+def default_seed_dir(target):
+    """First default candidate (corpus/<layer>/<target>/, then corpus/<layer>/) that holds usable seed files.
+
+    Unlike runner.seed_dirs() a candidate that only has README/.gitkeep/.md files does not hide the next one."""
+    layer = target["layer"].split(":")[-1]
+    for candidate in (runner.ROOT / "corpus" / layer / target["name"], runner.ROOT / "corpus" / layer):
+        if candidate.is_dir() and usable_seed_files(candidate):
+            return candidate
+    return None
 
 
 def parse_run_options(cfg, reps=1):
@@ -208,9 +220,7 @@ def prepare_inputs(cfg, arms, build_dir, seed_dir, exp_dir, cov_build_dir=None, 
             if source is None:
                 raise ValueError("no shared seed directory for %s under %s" % (logical, base))
         else:
-            source = runner.seed_dirs(target, SimpleNamespace(seed_dir=None))
-            if source is not None and not usable_seed_files(source):
-                source = None            # e.g. only corpus/<layer>/README.md: not a seed corpus
+            source = default_seed_dir(target)
             default_lookup = True
             if source is None and not allow_empty_seeds:
                 raise ValueError(
@@ -241,7 +251,8 @@ def main():
     ap.add_argument("--reps", type=int, default=None, help="override reps")
     ap.add_argument("--seed-dir", default=None, help="override seed_dir")
     ap.add_argument("--parallel", type=int, default=0,
-                    help="targets at once within an arm (overrides the config's \"parallel\"; default: runner)")
+                    help="targets at once within an arm (overrides the config's \"parallel\"; 0/unset = the config's value, "
+                         "else the runner default)")
     ap.add_argument("--allow-empty-seeds", action="store_true",
                     help="smoke tests only: start from an empty corpus when no seed corpus is found")
     ap.add_argument("--coverage", action="store_true", help="replay each rep's corpus on the coverage build")
@@ -250,6 +261,8 @@ def main():
                          "truncated campaigns (time metrics empty; cases, coverage, valid ratio and unique crashes "
                          "also stop at the crash): do not use them in comparison statistics")
     args = ap.parse_args()
+    if args.parallel < 0:
+        ap.error("--parallel must be >= 0 (0 or unset = the config's \"parallel\", else run.py's default)")
 
     cfg = json.loads(Path(args.config).read_text())
     reps = args.reps or cfg.get("reps", 3)
@@ -310,6 +323,9 @@ def main():
               "engine_default_differs in experiment.json).", file=sys.stderr)
     (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
 
+    def on_sigterm(signum, frame):
+        raise KeyboardInterrupt()
+    signal.signal(signal.SIGTERM, on_sigterm)
     try:
         for k in range(reps):
             seed = base_seed + seed_stride * k  # same libFuzzer seed for every arm within a rep
@@ -351,9 +367,11 @@ def main():
                 elif this_run != index["effective"]:
                     fail("%s rep%d ran with different parallel/libFuzzer settings than the first run: %s vs %s" %
                          (arm, k, this_run, index["effective"]))
-                too_long = {t: n for t, n in entry["max_segments"].items() if n >= seed_stride}
+                # Segment n uses seed + n, so a campaign of N segments reaches seed + N - 1: it overlaps the next rep
+                # only when N - 1 >= seed_stride, i.e. N > seed_stride.
+                too_long = {t: n for t, n in entry["max_segments"].items() if n > seed_stride}
                 if too_long:
-                    fail("%s rep%d: %s ran %s segments (the first run plus restarts), reaching seed_stride (%d); the seed "
+                    fail("%s rep%d: %s ran %s segments (the first run plus restarts), exceeding seed_stride (%d); the seed "
                          "ranges of different reps could overlap. Raise \"seed_stride\"" %
                          (arm, k, ", ".join(sorted(too_long)), "/".join(str(too_long[t]) for t in sorted(too_long)),
                           seed_stride))
@@ -405,7 +423,13 @@ def main():
                 fail("metrics generation failed (exit %d)" % rc)
         else:
             fail("metrics.py is missing")
-    except Exception as exc:    # never leave experiment.json at status "running"
+    except KeyboardInterrupt:   # Ctrl-C or SIGTERM (handler installed before the loop): do not leave "running"
+        index["status"] = "interrupted"
+        index["interrupted_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
+        print("ERROR: experiment interrupted", file=sys.stderr)
+        raise SystemExit(130)
+    except Exception as exc:    # an unexpected error ends as "failed", not "running" (SIGKILL cannot be caught)
         fail("unexpected error: %r" % (exc,))
     index["status"] = "completed"
     index["finished_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")

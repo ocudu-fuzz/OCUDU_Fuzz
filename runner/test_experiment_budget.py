@@ -146,6 +146,21 @@ class BudgetTests(unittest.TestCase):
         self.assertGreaterEqual(index["runs"][0]["parallel"], 1)  # run.py default, not the requested 0
         self.assertEqual(index["parallel_requested"], 0)
 
+    def test_negative_cli_parallel_is_rejected_before_anything_runs(self):
+        cfg = self.base / "config.json"
+        cfg.write_text(json.dumps(self.cfg))
+        p = subprocess.run([sys.executable, str(ROOT / "runner/experiment.py"), str(cfg), "--build-dir", str(self.build),
+                            "--out", str(self.base / "neg"), "--parallel", "-1"], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("--parallel must be >= 0", p.stderr)
+        self.assertFalse((self.base / "neg").exists())
+
+    def test_cli_parallel_zero_uses_the_config_value(self):
+        self.cfg["parallel"] = 1
+        p, _, index = self.experiment("--parallel", "0")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(index["parallel_requested"], 1)
+
     def test_cli_parallel_overrides_config_and_is_capped_by_the_target_count(self):
         self.cfg["parallel"] = 3
         p, _, index = self.experiment("--parallel", "2")
@@ -225,6 +240,7 @@ class BudgetTests(unittest.TestCase):
     # --- seed ranges -------------------------------------------------------------------------------------
     def test_seed_ranges_of_reps_do_not_overlap_even_for_a_restart_heavy_campaign(self):
         self.cfg["reps"] = 3
+        self.cfg["budget"] = {"seconds": 8}                                  # generous: the mock needs well under 1 s
         p, directory, index = self.experiment(env={"MOCK_CRASHES": "5"})   # exactly 5 restarts per campaign
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         seen = []
@@ -237,11 +253,24 @@ class BudgetTests(unittest.TestCase):
 
     def test_run_that_could_reach_the_next_reps_seeds_fails(self):
         self.cfg["seed_stride"] = 3
-        p, _, index = self.experiment(env={"MOCK_CRASHES": "5"})        # 6 segments >= stride 3
+        self.cfg["budget"] = {"seconds": 8}
+        p, _, index = self.experiment(env={"MOCK_CRASHES": "5"})        # 6 segments, seeds s..s+5 > stride 3
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
         self.assertEqual(index["status"], "failed")
-        self.assertIn("reaching seed_stride (3)", index["error"])
+        self.assertIn("exceeding seed_stride (3)", index["error"])
         self.assertIn("6 segments", index["error"])
+
+    def test_guard_boundary_n_segments_fit_exactly_when_n_equals_the_stride(self):
+        # 6 segments use seeds s..s+5; with stride 6 the next rep starts at s+6: no overlap, so no failure.
+        self.cfg["seed_stride"] = 6
+        self.cfg["budget"] = {"seconds": 8}
+        p, directory, index = self.experiment(env={"MOCK_CRASHES": "5"})
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.record_seeds(directory, 0), [100 + n for n in range(6)])
+        self.assertEqual(self.record_seeds(directory, 1), [106 + n for n in range(6)])
+        self.cfg["seed_stride"] = 5                                      # stride 5 < 6 segments: seed overlap
+        p, _, index = self.experiment(env={"MOCK_CRASHES": "5"})
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
 
     def test_committed_configs_leave_room_for_the_measured_restart_count(self):
         for name in ("m4-prelim.json", "m6-axis1.json"):
@@ -258,6 +287,41 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
         self.assertEqual(index["status"], "failed")
         self.assertIn("different parallel/libFuzzer settings", index["error"])
+
+    def test_sigterm_ends_as_interrupted_not_running(self):
+        import signal
+        import time
+        self.repo = ROOT
+        cfg = self.base / "config.json"
+        self.cfg["budget"] = {"seconds": 60}
+        cfg.write_text(json.dumps(self.cfg))
+        sleeper = self.base / "sleeper"
+        sleeper.write_text("#!/usr/bin/env python3\nimport time\nprint('#2\\tINITED cov: 1 ft: 1 corp: 1/1b')\n"
+                           "import sys; sys.stdout.flush(); time.sleep(30)\n")
+        sleeper.chmod(0o755)
+        self.paths[self.plain] = sleeper
+        self.paths[self.aware] = sleeper
+        self.write_manifest()
+        out = self.base / "interrupted"
+        proc = subprocess.Popen([sys.executable, str(ROOT / "runner/experiment.py"), str(cfg), "--build-dir",
+                                 str(self.build), "--out", str(out)], stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL)
+        try:
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                # run.py writes run.json when it starts, i.e. after experiment.py installed its SIGTERM handler
+                if out.exists() and list(out.glob("*/baseline/rep0/run.json")):
+                    break
+                time.sleep(0.2)
+            proc.send_signal(signal.SIGTERM)
+            proc.wait(timeout=30)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+        self.assertEqual(proc.returncode, 130)
+        index = json.loads(next(out.glob("*/experiment.json")).read_text())
+        self.assertEqual(index["status"], "interrupted")
+        self.assertIn("interrupted_at", index)
 
     def test_unexpected_errors_end_as_failed_not_running(self):
         self.repo_copy([('f.write(json.dumps(r, ensure_ascii=False) + "\\n")', 'f.write("{not json\\n")')])
@@ -334,17 +398,40 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(index["seed_dir"], str(self.base / "seeds"))
         self.assertEqual(index["empty_seed_targets"], [])
 
-    def test_default_lookup_in_corpus_layer_directory_is_used(self):
+    def test_default_lookup_in_the_target_directory_skips_readme(self):
         repo = self.repo_copy()
         seeds = repo / "corpus/rlc/rlc_status_fuzzer"
         seeds.mkdir(parents=True)
-        (seeds / "sample").write_bytes(b"layer seed")
+        (seeds / "sample").write_bytes(b"target seed")
         (seeds / "README.md").write_text("not a seed")
         self.cfg["seed_dir"] = None
         p, _, index = self.experiment()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(index["seed_corpora"]["status"]["source"], str(seeds))
         self.assertEqual([f["name"] for f in index["seed_corpora"]["status"]["files"]], ["sample"])  # README skipped
+
+    def test_default_lookup_falls_back_to_the_layer_directory_past_a_readme_only_target_directory(self):
+        repo = self.repo_copy()
+        target_dir = repo / "corpus/rlc/rlc_status_fuzzer"
+        target_dir.mkdir(parents=True)
+        (target_dir / "README.md").write_text("docs only")
+        (target_dir / ".gitkeep").write_text("")
+        layer_dir = repo / "corpus/rlc"
+        (layer_dir / "layer-seed").write_bytes(b"layer level seed")
+        (layer_dir / "README.md").write_text("docs, not a seed")
+        self.cfg["seed_dir"] = None
+        p, directory, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(index["seed_corpora"]["status"]["source"], str(layer_dir))
+        self.assertEqual([f["name"] for f in index["seed_corpora"]["status"]["files"]], ["layer-seed"])
+        self.assertEqual(sorted(q.name for q in (directory / "seeds/0").iterdir()), ["layer-seed"])  # README not copied
+
+    def test_explicit_seed_directory_is_copied_unfiltered(self):
+        seeds = self.base / "seeds" / self.plain
+        (seeds / "README.md").write_text("explicit paths are copied as they are")
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(sorted(f["name"] for f in index["seed_corpora"]["status"]["files"]), ["README.md", "sample"])
 
     def test_readme_only_layer_directory_does_not_bypass_the_refusal(self):
         repo = self.repo_copy()
