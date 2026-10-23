@@ -24,10 +24,7 @@
 | H7 | **알려진 크래시를 피하는 skip 코드를 기본 빌드에 넣지 않는다.** 알려진 크래시는 오라클의 `oracle/known_signatures.json` 으로 표시·집계한다. 탐색용 skip 이 필요하면 컴파일 정의(예: `-DOCUDU_FUZZ_SKIP_KNOWN`)로 opt-in 하고 결과에 표기 | 하니스마다 skip 이 다르면 baseline 비교(R4)가 무의미해짐 |
 | H8 | 실행 파일 이름은 `<대상>_fuzzer`. 폴더에 `CMakeLists.txt` 를 두면 자동 등록(`harness/common/README.md`). `ocudu_fuzz_add_harness()` 사용 권장 | 러너가 manifest 로 타깃을 찾음 |
 | H9 | 시드는 `corpus/<layer>/<target>/` (타깃 공용이면 `corpus/<layer>/`), 파일당 1MB 이하 | 러너 seed 탐색 순서와 동일 |
-
-| H10 | **파서 판정 직후 `ocudu_fuzz::count_input(accepted)` 를 입력당 한 번 호출한다** (`harness_common.h`). `accepted` = **파서가 오류 없이 PDU/헤더를 파싱했다고 반환함** (MAC `unpack()` 성공, RLC header/STATUS 파싱 `true`). false는 정상 거부이며 프로토콜 의미 유효성을 뜻하지 않음 | R4 지표 "valid ratio". 호출하지 않으면 그 타깃의 valid ratio 는 `null` |
-
-파서 반환 전에 발생한 할당 실패·크래시는 false 파싱 관측으로 임의 치환하지 않고 실행·오라클 결과와 구분한다. H10 호출은 기본/FA 모두 같은 위치에서 입력당 한 번이다.
+| H10 | **파서 판정 직후 `ocudu_fuzz::count_input(accepted)` 를 입력당 한 번 호출한다** (`harness_common.h`). `accepted` = 파서 초기 검증을 통과해 대상 함수까지 도달함 (예: MAC `unpack()` 성공, RLC header 파싱 `true`) | R4 지표 "valid ratio". 호출하지 않으면 그 타깃의 valid ratio 는 `null` |
 
 `LLVMFuzzerCustomMutator` (공통 mutation API, P5) 는 하니스 안에 둘 수 있다. 위 규칙과 충돌하지 않는다.
 단, baseline 과 field-aware 비교(R4 축1)를 위해 **custom mutator 가 들어간 하니스는 별도 실행 파일**(예: `<target>_fa_fuzzer`)로 만든다. libFuzzer 에는 custom mutator 를 끄는 플래그가 없다.
@@ -144,9 +141,21 @@ MAC 은 R2 findings 의 Sig A/B 가 재시작을 반복하며 각각 하나의 `
 
 FA 는 기본 이름의 `_fuzzer` 앞에 `_fa` 를 넣는다 (`<stem>_fa_fuzzer`, §1 끝 문단과 같은 규칙).
 
-R2/R3는 공통 `ocudu_fuzz_add_harness_pair()`로 같은 wrapper·SN 정의를 재사용할 수 있다.
-mutator는 FA에만 연결하며 제공되지 않으면 기본 타깃만 생성한다. `REQUIRE_FIELD_AWARE=ON` 빌드는
-7쌍 누락 시 configure 단계에서 실패한다. 이 검사는 mutator의 field-aware 전략 구현 완료를 대신하지 않는다.
+등록은 `harness/common` 헬퍼로 한다 (`harness/common/README.md`).
+- `ocudu_fuzz_add_harness_pair(<id> …)`: 같은 wrapper·SN 정의로 기본 + FA. mutator 를 안 주면 기본만 만든다.
+- `ocudu_fuzz_add_field_aware(<id> …)`: FA 만. 기본 바이너리를 이미 직접 등록하는 레이어(R3 `harness/rlc`)용.
+- mutator 는 FA 에만 링크하고, FA 링크는 `LLVMFuzzerCustomMutator` 정의를 요구한다(`--require-defined`).
+  `extern "C"` 누락·미링크면 링크 실패, static archive 안에 있으면 끌어온다.
+- `R3_RLC_SN_BITS=<n>` 정의가 `targets.json` 의 `sn_bits` 와 다르면 configure 실패.
+- `REQUIRE_FIELD_AWARE=ON` 빌드는 14개 중 누락이 있으면 configure 실패. 이 검사는 mutator 의 field-aware 전략 구현 완료를 대신하지 않는다.
+- `runner/experiment.py` 사전 검사: `baseline` arm 바이너리에 `LLVMFuzzerCustomMutator` 정의가 있거나 `field-aware` arm 바이너리에 없으면 실험을 거부한다 (`nm`).
+
+### H10 문구 명확화 — v1.2 제안 (P4 리뷰 대기, 확정 전까지 위 v1.1 문구가 기준)
+
+`count_input(accepted)` 의 `accepted` 는 **파서가 성공을 반환했는지**다 (MAC `unpack()` 성공, RLC header/STATUS 파싱 `true`).
+`false` 는 정상 거부이며 프로토콜 의미 유효성 판정이 아니다. 파서에 넘기기 전 입력 준비(`make_byte_buffer`)가
+실패하면 지금 R2·R3 하니스처럼 `count_input(false)` 를 호출한다 (분모에 포함). 파서 안에서 크래시한 입력은
+호출 전에 프로세스가 끝나 집계되지 않는다. 기본/FA 는 같은 위치에서 입력당 한 번 호출한다.
 
 실험은 arm별 7개를 명시한다. `--targets all`은 기본/FA 모두 선택하므로 최종 비교에는 사용하지 않는다.
 타깃 병렬도·실행 예산·coverage 파일 범위는 R4 정책을 따르며 이번 변경에서 새로 확정하지 않는다.

@@ -19,9 +19,9 @@
 ```bash
 ./scripts/build.sh
 ./runner/selftest.sh
-python3 runner/run.py --targets all --time 600                  # 모든 *_fuzzer, 타깃당 10분
+python3 runner/run.py --targets all --time 600                  # 모든 *_fuzzer(FA 포함), 타깃당 10분. 비교 실험은 experiment.py
 python3 runner/run.py --targets rlc_um_data_sn6_fuzzer --time 60 --seed-dir /tmp/seeds
-python3 runner/run.py --targets all --runs 10000 --mode baseline          # 케이스 예산 (R4 '케이스 수')
+python3 runner/run.py --targets rlc_um_data_sn6_fuzzer rlc_am_status_sn12_fuzzer --runs 10000 --mode baseline  # 케이스 예산 (R4 '케이스 수')
 python3 runner/experiment.py runner/experiments/m4-prelim.json --coverage  # baseline 3회 + coverage
 python3 runner/run.py --help
 ```
@@ -41,14 +41,14 @@ python3 runner/run.py --help
 
 ```json
 {
-  "name": "paired-status12",
+  "name": "paired-rlc-am-status-sn12",
   "reps": 1,
   "budget": {"cases": 1000},
-  "seed_corpora": {"status12": "/absolute/path/to/status12-seeds"},
-  "coverage_targets": {"status12": "rlc_am_status_sn12_fuzzer"},
+  "seed_corpora": {"rlc_am_status_sn12": "/absolute/path/to/rlc_am_status_sn12-seeds"},
+  "coverage_targets": {"rlc_am_status_sn12": "rlc_am_status_sn12_fuzzer"},
   "arms": {
-    "baseline": {"status12": "rlc_am_status_sn12_fuzzer"},
-    "field-aware": {"status12": "rlc_am_status_sn12_fa_fuzzer"}
+    "baseline": {"rlc_am_status_sn12": "rlc_am_status_sn12_fuzzer"},
+    "field-aware": {"rlc_am_status_sn12": "rlc_am_status_sn12_fa_fuzzer"}
   }
 }
 ```
@@ -74,10 +74,12 @@ FA 이름은 `<기본 이름에서 _fuzzer 를 뺀 것>_fa_fuzzer` 이다 (예: 
 
 ```bash
 python3 runner/experiment_configs.py --check  # 공통 목록과 두 설정이 같은지 검사
-python3 runner/experiment_configs.py --write  # 목록 변경 시 arm의 이름 대응만 재생성
+python3 runner/experiment_configs.py --write  # 목록 변경 시 "arms" 블록만 다시 씀 (예산·노트·형식 보존)
 ```
 
 정식 하니스와 mutator가 아직 없으면 기본/FA 전체 실험의 사전 검사가 실패하는 것이 정상이다.
+사전 검사는 `nm` 으로 `baseline` arm 바이너리에 `LLVMFuzzerCustomMutator` 정의가 없고 `field-aware` arm 에는 있는지도 본다
+(결과: `experiment.json` 의 `custom_mutator_checks`). ELF 가 아닌 파일(테스트 mock)은 검사를 건너뛰고 그렇게 기록한다.
 `run.py --targets all`은 두 arm을 섞어 선택하므로 비교 실험에는 `experiment.py`의 arm별 목록을 쓴다.
 기본/FA는 순차 실행하며 arm 안에서 동시에 실행할 타깃 수는 `--parallel`로 지정한다.
 기본 바이너리 이름이 바뀌지 않으므로 기존 시드 폴더(`corpus/<layer>/<기본 이름>/`)·과거 run record 를 그대로 쓴다.

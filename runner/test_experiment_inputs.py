@@ -121,6 +121,52 @@ class ExperimentInputTests(unittest.TestCase):
         self.assertEqual(index["status"], "failed")
         self.assertIn("coverage output incomplete", index["error"])
 
+    def elf_binaries(self):
+        """Two real ELF 'harnesses': plain (no custom mutator) and aware (defines LLVMFuzzerCustomMutator)."""
+        compiler = shutil.which("cc") or shutil.which("clang-18")
+        if not compiler or not shutil.which("nm"):
+            self.skipTest("C compiler and nm required")
+        body = '#include <stdio.h>\nint main(void){puts("stat::number_of_executed_units: 100");return 0;}\n'
+        hook = ('#include <stddef.h>\nsize_t LLVMFuzzerCustomMutator(unsigned char*d,size_t n,size_t m,unsigned s)'
+                '{(void)d;(void)m;(void)s;return n;}\n')
+        paths = {}
+        for name, source in ((self.plain, body), (self.aware, hook + body)):
+            src = self.base / (name + ".c")
+            src.write_text(source)
+            paths[name] = self.base / name
+            subprocess.run([compiler, str(src), "-o", str(paths[name])], check=True, timeout=30)
+        return paths
+
+    def use_binaries(self, plain, aware):
+        (self.build / "harnesses/manifest.tsv").write_text(
+            "name\tlayer\tpath\n%s\trlc\t%s\n%s\trlc\t%s\n" % (self.plain, plain, self.aware, aware))
+
+    def test_custom_mutator_presence_is_checked_per_arm(self):
+        paths = self.elf_binaries()
+        self.use_binaries(paths[self.plain], paths[self.aware])
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(index["custom_mutator_checks"],
+                         {self.plain: "ok: custom mutator absent", self.aware: "ok: custom mutator present"})
+
+    def test_baseline_with_custom_mutator_is_refused(self):
+        # e.g. the mutator source was put in SOURCES and contaminated the base binary
+        paths = self.elf_binaries()
+        self.use_binaries(paths[self.aware], paths[self.aware])
+        self.cfg["arms"]["field-aware"] = {"status": self.aware}
+        self.cfg["arms"]["baseline"] = {"status": self.plain}
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertEqual(index["runs"], [])
+        self.assertIn("baseline arm binary %s defines LLVMFuzzerCustomMutator" % self.plain, index["error"])
+
+    def test_field_aware_without_custom_mutator_is_refused(self):
+        paths = self.elf_binaries()
+        self.use_binaries(paths[self.plain], paths[self.plain])
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("field-aware arm binary %s does not define" % self.aware, index["error"])
+
     def test_empty_required_corpus_is_not_success(self):
         p = subprocess.run([sys.executable, str(ROOT / "runner/coverage.py"),
                             "--cov-build-dir", str(self.cov_build), "--corpus-root", str(self.base / "empty"),

@@ -102,6 +102,16 @@ cmake --build "${BUILD_DIR}" --target ocudu_fuzz_harnesses -j "${JOBS}"
     echo "assert_level=${ASSERT_LEVEL}"
     echo "compiler=$(${CXX} --version | head -1)"
     echo "build_mode=${BUILD_MODE}"
+    echo "extra_layers=${OCUDU_FUZZ_EXTRA_LAYERS:-}"
+    echo "require_field_aware=${REQUIRE_FIELD_AWARE:-OFF}"
+    # field-aware binary -> mutator sources/libs (harness/common: ocudu_fuzz_add_field_aware)
+    if [[ -f "${BUILD_DIR}/harnesses/field_aware.tsv" ]]; then
+        while IFS=$'\t' read -r fa_name fa_src fa_libs; do
+            if [[ -n "${fa_name}" && "${fa_name}" != "name" ]]; then
+                echo "fa_mutator.${fa_name}=sources:${fa_src} libs:${fa_libs}"
+            fi
+        done < "${BUILD_DIR}/harnesses/field_aware.tsv"
+    fi
     if [[ "${BUILD_MODE}" == "fuzz" ]]; then
         echo "sanitizers=fuzzer,address,undefined(no-recover)"
     else

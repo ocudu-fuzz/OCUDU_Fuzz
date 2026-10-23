@@ -60,32 +60,50 @@ function(ocudu_fuzz_add_harness name)
     target_link_options(${name} PRIVATE ${OCUDU_FUZZ_LINK_FLAGS})
 endfunction()
 
-# Shared wrapper sources and definitions; only FA executables link the custom mutator.
-# Omitting a mutator leaves the FA target unbuilt rather than disguising a baseline as field-aware.
+# B-plan helpers (targets.json). Names come from the catalog; SOURCES/LIBS/DEFINITIONS are the harness wrapper.
+#   ocudu_fuzz_add_harness_pair(<id> SOURCES ... [LIBS ...] [DEFINITIONS ...] [MUTATOR_SOURCES ...] [MUTATOR_LIBS ...])
+#       base binary + (if a mutator is given) the field-aware binary
+#   ocudu_fuzz_add_field_aware(<id> SOURCES ... [LIBS ...] [DEFINITIONS ...] MUTATOR_SOURCES ... | MUTATOR_LIBS ...)
+#       field-aware binary only, for layers that already register the base binary themselves (R3 harness/rlc)
+# The mutator goes into the field-aware binary only. Its link requires LLVMFuzzerCustomMutator to be defined
+# (--require-defined): a missing extern "C", a mutator that was not linked, or one hidden in a static archive
+# (also behind an INTERFACE target) is pulled in or fails the link, never a silent baseline named *_fa_fuzzer.
+function(_ocudu_fuzz_check_profile profile definitions)
+    if(NOT profile IN_LIST OCUDU_FUZZ_PROFILES)
+        message(FATAL_ERROR "Unknown harness profile '${profile}' (harness/common/targets.json)")
+    endif()
+    foreach(def IN LISTS definitions)
+        if(def MATCHES "^R3_RLC_SN_BITS=(.*)$" AND NOT CMAKE_MATCH_1 STREQUAL "${OCUDU_FUZZ_sn_bits_${profile}}")
+            message(FATAL_ERROR "${profile}: R3_RLC_SN_BITS=${CMAKE_MATCH_1} but targets.json sn_bits="
+                                "${OCUDU_FUZZ_sn_bits_${profile}}")
+        endif()
+    endforeach()
+endfunction()
+
+function(ocudu_fuzz_add_field_aware profile)
+    cmake_parse_arguments(ARG "" "" "SOURCES;LIBS;DEFINITIONS;MUTATOR_SOURCES;MUTATOR_LIBS" ${ARGN})
+    _ocudu_fuzz_check_profile("${profile}" "${ARG_DEFINITIONS}")
+    if(NOT ARG_MUTATOR_SOURCES AND NOT ARG_MUTATOR_LIBS)
+        message(FATAL_ERROR "ocudu_fuzz_add_field_aware(${profile}): MUTATOR_SOURCES or MUTATOR_LIBS is required")
+    endif()
+    set(name "${OCUDU_FUZZ_field_aware_${profile}}")
+    ocudu_fuzz_add_harness(${name} SOURCES ${ARG_SOURCES} ${ARG_MUTATOR_SOURCES}
+        LIBS ${ARG_LIBS} ${ARG_MUTATOR_LIBS} DEFINITIONS ${ARG_DEFINITIONS})
+    target_link_options(${name} PRIVATE "LINKER:--require-defined=LLVMFuzzerCustomMutator")
+    # Provenance for build_info.txt (scripts/build.sh): which mutator went into which FA binary.
+    string(REPLACE ";" "," mutator_sources "${ARG_MUTATOR_SOURCES}")
+    string(REPLACE ";" "," mutator_libs "${ARG_MUTATOR_LIBS}")
+    set_property(GLOBAL APPEND PROPERTY OCUDU_FUZZ_FA_MUTATORS "${name}\t${mutator_sources}\t${mutator_libs}")
+endfunction()
+
 function(ocudu_fuzz_add_harness_pair profile)
     cmake_parse_arguments(ARG "" "" "SOURCES;LIBS;DEFINITIONS;MUTATOR_SOURCES;MUTATOR_LIBS" ${ARGN})
-    if(NOT profile IN_LIST OCUDU_FUZZ_PROFILES)
-        message(FATAL_ERROR "Unknown harness profile: ${profile}")
-    endif()
+    _ocudu_fuzz_check_profile("${profile}" "${ARG_DEFINITIONS}")
     ocudu_fuzz_add_harness(${OCUDU_FUZZ_base_${profile}}
         SOURCES ${ARG_SOURCES} LIBS ${ARG_LIBS} DEFINITIONS ${ARG_DEFINITIONS})
     if(ARG_MUTATOR_SOURCES OR ARG_MUTATOR_LIBS)
-        set(mutator_libs "")
-        foreach(lib IN LISTS ARG_MUTATOR_LIBS)
-            if(NOT TARGET ${lib})
-                message(FATAL_ERROR "MUTATOR_LIBS entries must be CMake targets: ${lib}")
-            endif()
-            get_target_property(lib_type ${lib} TYPE)
-            if(lib_type STREQUAL "STATIC_LIBRARY")
-                # libFuzzer's weak callback reference alone does not extract a static archive member.
-                list(APPEND mutator_libs "-Wl,--whole-archive" ${lib} "-Wl,--no-whole-archive")
-            else()
-                list(APPEND mutator_libs ${lib})
-            endif()
-        endforeach()
-        ocudu_fuzz_add_harness(${OCUDU_FUZZ_field_aware_${profile}}
-            SOURCES ${ARG_SOURCES} ${ARG_MUTATOR_SOURCES}
-            LIBS ${ARG_LIBS} ${mutator_libs} DEFINITIONS ${ARG_DEFINITIONS})
+        ocudu_fuzz_add_field_aware(${profile} SOURCES ${ARG_SOURCES} LIBS ${ARG_LIBS} DEFINITIONS ${ARG_DEFINITIONS}
+            MUTATOR_SOURCES ${ARG_MUTATOR_SOURCES} MUTATOR_LIBS ${ARG_MUTATOR_LIBS})
     else()
         message(STATUS "OCUDU_Fuzz: ${profile} field-aware not registered (mutator not provided)")
     endif()
@@ -153,3 +171,7 @@ endif()
 
 list(JOIN OCUDU_FUZZ_MANIFEST_LINES "\n" manifest_body)
 file(GENERATE OUTPUT "${OCUDU_FUZZ_BIN_DIR}/manifest.tsv" CONTENT "name\tlayer\tpath\n${manifest_body}\n")
+get_property(fa_mutators GLOBAL PROPERTY OCUDU_FUZZ_FA_MUTATORS)
+list(JOIN fa_mutators "\n" fa_body)
+file(GENERATE OUTPUT "${OCUDU_FUZZ_BIN_DIR}/field_aware.tsv"
+     CONTENT "name\tmutator_sources\tmutator_libs\n${fa_body}\n")
