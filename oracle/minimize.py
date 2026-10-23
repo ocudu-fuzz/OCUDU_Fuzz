@@ -2,24 +2,45 @@
 """Crash input minimization for OCUDU_Fuzz (owner: R1, M3 "크래시 최소화 + dedup").
 
 Shrinks a crashing input with libFuzzer's `-minimize_crash=1` and VERIFIES the result with the oracle: the minimized
-input must reproduce the same stack_hash (kind + top frames) three times, otherwise the minimizer slipped onto a different
-bug and the original input is kept. libFuzzer's own dedup token check needs sanitizer `dedup_token_length`, which
-oracle/sanitizer.env does not set, so the stack_hash check here is the real guard.
+input must reproduce the same stack_hash (kind + top frames) three times, otherwise the original input is kept.
+libFuzzer's own dedup check needs sanitizer `dedup_token_length`, which oracle/sanitizer.env does not set, so it is
+switched on as an auxiliary guard (--dedup-token-length); the stack_hash check here is what we rely on.
 
 Usage (also available as `python3 oracle/triage.py minimize ...` / `minimize-run ...`)
   python3 oracle/minimize.py minimize --binary build/fuzz/harnesses/<target> --input crash-<sha1> --out min.bin
   python3 oracle/minimize.py minimize-run out/runs/<run_id> [--build-dir build/fuzz] [--include-known]
 
-`minimize` prints one JSON object. status:
-  minimized          shorter input, same stack_hash 3/3                      -> <out> holds the minimized input
-  already_minimal    libFuzzer found nothing shorter                         -> <out> is a copy of the original
-  slipped            a shorter input crashed with a different stack_hash     -> <out> is the ORIGINAL, candidate in <out>.slipped
-  not_reproduced     the original does not crash (ok / infra / timeout of the repro itself)
-  stackless          crashes, but without a stack there is no hash to verify with (kept as is)
-  skipped_slow       class timeout / oom / leak: too slow or flaky to minimize by default (--include-slow)
-  skipped_known      matches oracle/known_signatures.json (--include-known)
+`minimize` prints one JSON object. status (and `reason`):
+  minimized               shorter input, same stack_hash 3/3                -> <out> holds the minimized input
+  already_minimal         nothing shorter was produced                      -> <out> is a copy of the original
+                          reason: no_shorter_input (libFuzzer "failed to minimize beyond") | no_candidate |
+                          minimizer_timeout (the outer deadline killed it)
+  stopped_dedup_mismatch  libFuzzer refused a reduction that looked like a different bug ("mismatch in dedup tokens")
+                                                                            -> <out> is a copy of the original
+  original_not_crashing   libFuzzer's first run did not crash               -> <out> is a copy of the original
+  slipped                 a shorter input never reproduced the stack_hash (0/3) -> <out> is the ORIGINAL, candidate in <out>.slipped
+  flaky                   the shorter input reproduced it only 1-2 of 3 times   -> <out> is the ORIGINAL, candidate in <out>.flaky
+  not_reproduced          the original does not crash (ok / infra / timeout of the repro itself)
+  stackless               crashes, but without a stack there is no hash to verify with (kept as is)
+  skipped_slow            class timeout / oom / leak: too slow or flaky to minimize by default (--include-slow)
+  skipped_known           matches oracle/known_signatures.json (--include-known)
+The JSON also records the libFuzzer `-seed`, the step limit, `custom_mutator` (see below) and the libFuzzer exit code/log.
+
+Time limits: libFuzzer applies -max_total_time to EACH minimization step and keeps going while a step shrinks the input,
+so this tool owns the overall deadline: max_steps x per-step time + grace (--max-steps, default 10; with --runs: 600 s +
+grace). On expiry the whole process group (libFuzzer and its step children) is killed (SIGKILL) — an outer limit is
+mandatory because a sanitizer report can hang the process (contract §3.1, WSL2).
+
+Field-aware binaries: libFuzzer's minimizer mutates with the binary's own mutation machinery, which is the custom mutator
+when LLVMFuzzerCustomMutator is defined (from libFuzzer's behaviour as remembered; its source is not in this container —
+[추정]). The JSON records `custom_mutator: true` for such binaries. Prefer minimizing with the baseline binary of the same
+logical target (same parser, plain mutations); the stack_hash found on one binary can be re-checked on the other with
+`triage.py repro`.
+
 `minimize-run` writes <run>/<target>/minimized/<orig_sha1>.{bin,json} for the representative artifact of every
-finding in summary.json (known findings are skipped unless --include-known) and prints a JSON list.
+finding in summary.json (known findings are skipped unless --include-known) and prints a JSON list. The build directory
+defaults to the one recorded in the run's run.json; the finding's stack_hash from summary.json is recorded as
+`finding_stack_hash` and a mismatch with the re-run hash is reported in `warnings`.
 Never writes into artifacts/ (those files keep the run.py / drop_from_corpus meaning).
 """
 
@@ -28,6 +49,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -38,6 +60,8 @@ import triage  # noqa: E402
 REPRO_TIMES = 3
 SLOW_CLASSES = ("timeout", "oom", "leak")
 NOT_A_FINDING = ("ok", "infra_error", "wall_timeout")
+DEFAULT_MAX_STEPS = 10
+DEFAULT_SEED = 1
 
 
 def sha1_file(path):
@@ -54,35 +78,72 @@ def minimizer_env(dedup_token_length=3):
     return env
 
 
-def run_libfuzzer_minimizer(binary, input_path, candidate, max_total_time, runs, outer_timeout, log_path,
-                            dedup_token_length=3):
-    """Returns the exit code, or 'timeout' when the outer wall-clock limit killed it (mandatory, see WSL2 note in
-    contract §3.1: a sanitizer report can hang the process)."""
+def has_custom_mutator(binary):
+    """True/False from nm, None when it cannot be told (not ELF / nm failed / stripped)."""
+    try:
+        with open(binary, "rb") as f:
+            if f.read(4) != b"\x7fELF":
+                return None
+        p = subprocess.run(["nm", "--defined-only", str(binary)], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    rows = [line.split() for line in p.stdout.splitlines()]
+    if p.returncode != 0 or not any(len(r) == 3 for r in rows):
+        return None
+    return any(len(r) == 3 and r[2] == "LLVMFuzzerCustomMutator" and r[1] in "TtWw" for r in rows)
+
+
+def kill_group(proc):
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        proc.kill()
+    proc.wait()
+
+
+def run_libfuzzer_minimizer(binary, input_path, candidate, max_total_time, runs, deadline_s, log_path,
+                            dedup_token_length=3, seed=DEFAULT_SEED):
+    """Returns the exit code, or 'timeout' when the overall deadline killed the process group."""
     cmd = [str(binary), "-minimize_crash=1", "-exact_artifact_path=%s" % candidate, "-timeout=10",
            "-rss_limit_mb=2048", "-error_exitcode=%d" % triage.EXIT_LIBFUZZER,
-           "-timeout_exitcode=%d" % triage.EXIT_TIMEOUT]
+           "-timeout_exitcode=%d" % triage.EXIT_TIMEOUT, "-seed=%d" % seed]
     cmd += ["-runs=%d" % runs] if runs else ["-max_total_time=%d" % max_total_time]
     cmd.append(str(input_path))
     with open(log_path, "wb") as log:
+        # own session/process group: the step children libFuzzer starts must die with it
+        proc = subprocess.Popen(cmd, env=minimizer_env(dedup_token_length), stdout=log, stderr=subprocess.STDOUT,
+                                start_new_session=True)
         try:
-            return subprocess.run(cmd, env=minimizer_env(dedup_token_length), stdout=log, stderr=subprocess.STDOUT,
-                                  timeout=outer_timeout).returncode
+            return proc.wait(timeout=deadline_s)
         except subprocess.TimeoutExpired:
+            kill_group(proc)
             return "timeout"
+        except BaseException:
+            kill_group(proc)
+            raise
+
+
+def read_log(path):
+    try:
+        return Path(path).read_text(errors="replace")
+    except OSError:
+        return ""
 
 
 def minimize(binary, input_path, out_path, max_total_time=60, runs=None, include_slow=False, include_known=False,
-             repro_timeout=25, grace=30, dedup_token_length=3):
+             repro_timeout=25, grace=30, dedup_token_length=3, seed=DEFAULT_SEED, max_steps=DEFAULT_MAX_STEPS):
     binary, input_path, out_path = str(binary), Path(input_path), Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     original, _ = triage.repro(binary, str(input_path), repro_timeout)
     result = {"input": str(input_path), "input_sha1": original["input_sha1"], "size": input_path.stat().st_size,
               "kind": original["kind"], "class": original["class"], "stack_hash": original["stack_hash"],
               "known": original["known"], "minimized": None, "minimized_sha1": None, "minimized_size": None,
-              "repro": None, "status": None, "libfuzzer_exit": None, "libfuzzer_log": None}
+              "repro": None, "status": None, "reason": None, "libfuzzer_exit": None, "libfuzzer_log": None,
+              "seed": seed, "max_steps": max_steps, "max_total_time_per_step": max_total_time,
+              "custom_mutator": has_custom_mutator(binary), "warnings": []}
 
-    def finish(status, keep=True):
-        result["status"] = status
+    def finish(status, keep=True, reason=None):
+        result["status"], result["reason"] = status, reason
         if keep and status != "minimized":
             shutil.copyfile(input_path, out_path)
             result["minimized"] = str(out_path)
@@ -97,17 +158,29 @@ def minimize(binary, input_path, out_path, max_total_time=60, runs=None, include
         return finish("skipped_known", keep=False)
     if original["stack_hash"] is None:
         return finish("stackless")
+    if result["custom_mutator"]:
+        result["warnings"].append("custom_mutator: the minimizer mutates with LLVMFuzzerCustomMutator; consider the "
+                                  "baseline binary of the same target")
 
     candidate = out_path.with_name(out_path.name + ".candidate")
     candidate.unlink(missing_ok=True)
     log_path = out_path.with_name(out_path.name + ".libfuzzer.log")
     result["libfuzzer_log"] = str(log_path)
-    result["libfuzzer_exit"] = run_libfuzzer_minimizer(binary, input_path, candidate, max_total_time, runs,
-                                                       (max_total_time if not runs else 600) + grace, log_path,
-                                                       dedup_token_length)
-    if not candidate.exists() or candidate.stat().st_size >= input_path.stat().st_size:
+    deadline = (600 if runs else max_total_time * max_steps) + grace
+    result["libfuzzer_exit"] = run_libfuzzer_minimizer(binary, input_path, candidate, max_total_time, runs, deadline,
+                                                       log_path, dedup_token_length, seed)
+    log = read_log(log_path)
+    shorter = candidate.exists() and candidate.stat().st_size < input_path.stat().st_size
+    if not shorter:
         candidate.unlink(missing_ok=True)
-        return finish("already_minimal")
+        if result["libfuzzer_exit"] == "timeout":
+            return finish("already_minimal", reason="minimizer_timeout")
+        if "mismatch in dedup tokens" in log:
+            return finish("stopped_dedup_mismatch", reason="libFuzzer: mismatch in dedup tokens")
+        if "caused a crash" not in log:
+            return finish("original_not_crashing", reason="libFuzzer's first run of the input did not crash")
+        return finish("already_minimal", reason="no_shorter_input" if "failed to minimize beyond" in log
+                      else "no_candidate")
 
     hashes = []
     for _ in range(REPRO_TIMES):
@@ -120,8 +193,9 @@ def minimize(binary, input_path, out_path, max_total_time=60, runs=None, include
         result.update(minimized=str(out_path), minimized_sha1=sha1_file(out_path),
                       minimized_size=out_path.stat().st_size, status="minimized")
         return result
-    candidate.replace(out_path.with_name(out_path.name + ".slipped"))
-    return finish("slipped")
+    suffix = ".flaky" if ok else ".slipped"          # 1-2 of 3: unstable; 0 of 3: another bug
+    candidate.replace(out_path.with_name(out_path.name + suffix))
+    return finish("flaky" if ok else "slipped")
 
 
 def load_manifest(build_dir):
@@ -133,60 +207,83 @@ def load_manifest(build_dir):
     return rows
 
 
-def minimize_run(run_dir, build_dir, include_known=False, include_slow=False, max_total_time=60):
+def run_build_dir(run_dir):
+    """build_dir recorded by run.py in run.json (args.build_dir), or None."""
+    try:
+        return json.loads((Path(run_dir) / "run.json").read_text())["args"]["build_dir"]
+    except (OSError, KeyError, ValueError):
+        return None
+
+
+def minimize_run(run_dir, build_dir=None, include_known=False, include_slow=False, max_total_time=60,
+                 dedup_token_length=3, seed=DEFAULT_SEED, max_steps=DEFAULT_MAX_STEPS):
     run_dir = Path(run_dir)
+    build_dir = build_dir or run_build_dir(run_dir) or str(triage.ORACLE_DIR.parent / "build" / "fuzz")
     manifest = load_manifest(build_dir)
     results = []
     for summary in json.loads((run_dir / "summary.json").read_text()):
         target = summary["target"]
         for finding in summary["findings"]:
             artifact = finding.get("first_artifact")
+            base = {"target": target, "finding_stack_hash": finding.get("stack_hash"), "build_dir": str(build_dir)}
             if not artifact:
-                results.append({"target": target, "stack_hash": finding.get("stack_hash"), "status": "no_artifact"})
+                results.append(dict(base, status="no_artifact"))
                 continue
             artifact = Path(artifact) if Path(artifact).is_absolute() else run_dir / artifact
             if not artifact.is_file():
-                results.append({"target": target, "stack_hash": finding.get("stack_hash"), "status": "artifact_missing",
-                                "input": str(artifact)})
+                results.append(dict(base, status="artifact_missing", input=str(artifact)))
                 continue
             if target not in manifest:
-                results.append({"target": target, "status": "binary_not_in_manifest"})
+                results.append(dict(base, status="binary_not_in_manifest"))
                 continue
             out_dir = run_dir / target / "minimized"
             sha = sha1_file(artifact)
             r = minimize(manifest[target], artifact, out_dir / (sha + ".bin"), max_total_time=max_total_time,
-                         include_known=include_known, include_slow=include_slow)
-            r["target"] = target
+                         include_known=include_known, include_slow=include_slow,
+                         dedup_token_length=dedup_token_length, seed=seed, max_steps=max_steps)
+            r.update(base)
+            if r["stack_hash"] and base["finding_stack_hash"] and r["stack_hash"] != base["finding_stack_hash"]:
+                r["warnings"].append("stack_hash_mismatch: the artifact reproduced %s but summary.json recorded %s "
+                                     "(different build? hashes of different build flags are not comparable)" %
+                                     (r["stack_hash"], base["finding_stack_hash"]))
             (out_dir / (sha + ".json")).write_text(json.dumps(r, indent=2, ensure_ascii=False))
             results.append(r)
     return results
 
 
 def add_arguments(sub):
+    def common(p):
+        p.add_argument("--max-total-time", type=int, default=60,
+                       help="libFuzzer -max_total_time PER minimization step (s); the overall deadline is "
+                            "max-steps x this + 30 s")
+        p.add_argument("--max-steps", type=int, default=DEFAULT_MAX_STEPS,
+                       help="steps assumed when computing the overall deadline (libFuzzer repeats steps while they shrink)")
+        p.add_argument("--seed", type=int, default=DEFAULT_SEED, help="libFuzzer -seed of the minimizer (recorded)")
+        p.add_argument("--include-slow", action="store_true", help="also minimize timeout / oom / leak findings")
+        p.add_argument("--include-known", action="store_true",
+                       help="also minimize findings matching known_signatures.json")
+        p.add_argument("--dedup-token-length", type=int, default=3,
+                       help="ASAN_OPTIONS dedup_token_length for the libFuzzer step (0 = off; the stack_hash check stays)")
     m = sub.add_parser("minimize", help="minimize one crash input and verify the stack_hash")
     m.add_argument("--binary", required=True)
     m.add_argument("--input", required=True)
     m.add_argument("--out", required=True)
-    m.add_argument("--max-total-time", type=int, default=60, help="libFuzzer minimization time limit (s)")
     m.add_argument("--runs", type=int, default=0, help="use -runs=N instead of a time limit")
-    m.add_argument("--include-slow", action="store_true", help="also minimize timeout / oom / leak findings")
-    m.add_argument("--include-known", action="store_true", help="also minimize findings matching known_signatures.json")
-    m.add_argument("--dedup-token-length", type=int, default=3,
-                   help="ASAN_OPTIONS dedup_token_length for the libFuzzer step (0 = off; the stack_hash check stays)")
+    common(m)
     r = sub.add_parser("minimize-run", help="minimize the representative artifact of every finding of a run")
     r.add_argument("run_dir")
-    r.add_argument("--build-dir", default=str(triage.ORACLE_DIR.parent / "build" / "fuzz"))
-    r.add_argument("--max-total-time", type=int, default=60)
-    r.add_argument("--include-slow", action="store_true")
-    r.add_argument("--include-known", action="store_true")
+    r.add_argument("--build-dir", default=None, help="default: the build_dir recorded in <run_dir>/run.json")
+    common(r)
 
 
 def dispatch(args):
     if args.cmd == "minimize":
         out = minimize(args.binary, args.input, args.out, args.max_total_time, args.runs or None,
-                       args.include_slow, args.include_known, dedup_token_length=args.dedup_token_length)
+                       args.include_slow, args.include_known, dedup_token_length=args.dedup_token_length,
+                       seed=args.seed, max_steps=args.max_steps)
     else:
-        out = minimize_run(args.run_dir, args.build_dir, args.include_known, args.include_slow, args.max_total_time)
+        out = minimize_run(args.run_dir, args.build_dir, args.include_known, args.include_slow, args.max_total_time,
+                           args.dedup_token_length, args.seed, args.max_steps)
     print(json.dumps(out, ensure_ascii=False))
     return 0
 
