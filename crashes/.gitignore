@@ -1,0 +1,5 @@
+# 캠페인이 떨구는 raw 크래시 재현 파일(crash-<sha1>, oom-*, timeout-*)은 커밋하지 않는다.
+# triage 후 보존할 대표 입력(keeper)만 findings/ 로 옮겨 커밋한다.
+*
+!.gitignore
+!README.md
