@@ -1,13 +1,14 @@
 # 지표 정의서 (R4)
 
-> 갱신: 2026-10-19 (R1 실측 #15·#16·#17·#18 반영, 컬럼명은 runner/metrics.py 기준). 값·정책 중 decision-log 기록 전인 것은 "(제안)"으로 표시.
+> 갱신: 2026-10-26 (D18 반영: unique crash 집계 기준·"신규" 정의). 컬럼명은 runner/metrics.py 기준. 값·정책 중 decision-log 기록 전인 것은 "(제안)"으로 표시.
 
 | 지표 | 정의 | 측정 시점 |
 |---|---|---|
 | Valid ratio | 하니스가 파서 판정 직후 호출하는 `count_input(ok)`에서 `ok == true`인 케이스 수 / 전체 케이스 수. `ok` = 파서가 오류 없이 PDU(헤더)를 파싱함. MAC·RLC, 두 arm 모두 같은 기준 | M3부터 |
 | Exec/s | 초당 처리 케이스 수(mutation·실행·판정 전체 포함, 크래시 재시작 시간 포함 wall-clock). skip 정책(ON/OFF)을 반드시 함께 표기 | M4 예비 수치 |
 | Coverage | llvm-cov line/branch/function/region. 분모는 하니스별 타깃 파일 목록 기준 %를 주 지표로, lib/mac·lib/rlc 디렉터리 기준 %는 참고용으로 함께 기록(전체 OCUDU 아님). libFuzzer cov/ft는 노이즈 판단·진행 추이용 보조 | M3~M5 |
-| Unique crash | 자동 집계: stack_hash 기준 dedup 후 종류 수(known 시그니처 제외). 원인 규명: root cause 묶음 수를 수동 컬럼으로 별도 보고 | M4 이후 |
+| Unique crash | 자동 집계: **최소화 전 stack_hash** 기준 dedup 후 종류 수(known 시그니처 제외). "신규" 대표 지표는 sanitizer·abort·deadly_signal 클래스만 센다. timeout·oom·leak·target_exited·libfuzzer는 합산하지 않고 "기타 finding" 열로 따로 보고한다. 원인 규명: root cause 묶음 수를 수동 컬럼으로 별도 보고 | M4 이후 |
+| 기타 finding | 신규(known 제외)이지만 sanitizer·abort·deadly_signal이 아닌 클래스(timeout, oom, leak, target_exited, libfuzzer)의 stack_hash 기준 종류 수. 대표 지표와 합산하지 않고 클래스별로 나눠 적는다. 클래스 의미는 R1 확인 대기 | M4 이후 |
 | 첫 crash 시각 (제안) | 실험 시작부터 첫 신규 crash(known 제외)까지의 wall-clock. metrics.csv의 `first_new_crash_s`를 쓴다(known 포함 `first_crash_s`는 참고용으로만 기록). 미발견 run은 0초나 예산값으로 대체하지 않고 값을 비워 둔다. 보고는 "발견 k/n(run 수)"와 발견된 run의 중앙값으로 하며, 평균·표준편차·유의성 검정은 하지 않는다 | M4 이후 |
 | Fallback 비율 p (제안) | field-aware `mutate()`가 필드 변형을 적용하지 못해 libFuzzer 기본 변형으로 되돌린(fallback) 호출 수 / 전체 `mutate()` 호출 수. field-aware arm에만 해당하고 default arm은 해당 없음. 하니스가 H10 valid 카운터처럼 공유 메모리 카운터로 기록하고 metrics.csv의 `fallback_ratio` 컬럼에 남김(정의는 R4, 카운터·컬럼은 R1) | field-aware 연결 후 |
 | 재현율 | 우리 crash 중 OCUDU 기존 테스트/OSS-Fuzz로 재현되는 비율(%) | M6 |
@@ -22,4 +23,7 @@
 - known 크래시(#15 known_signatures)는 unique crash에 넣지 않고 적중 횟수·첫 적중 시각을 arm별로 따로 기록. 원인 불명 UE 종료는 규명 전까지 성과로 집계하지 않음
 - 첫 crash 시각을 신규 기준으로 두는 이유(제안): known 시그니처는 매 run 초반에 즉시 나와서 arm 간 정보가 없다. 미발견 run을 예산값(예: 600초)으로 대체해 평균을 내면 "못 찾음"이 "늦게 찾음"으로 바뀌어 평균이 왜곡되므로, 발견 비율과 발견된 run의 중앙값만 보고한다
 - Fallback 비율을 함께 보고하는 이유(제안): p가 높으면 field-aware arm이 실제로는 기본 변형에 가깝게 돌았다는 뜻이라 두 arm의 차이가 희석된다. 그래서 arm 간 비교 결과를 해석할 때 p를 반드시 같이 적는다
+- Unique crash를 최소화 전 해시로 세는 이유(D18): 최소화는 3/3 같은 해시일 때만 채택되므로 해시가 바뀌지 않는다. 최소화는 재현·보고용 산출물이고 집계 기준은 아니다
+- timeout·oom·leak 등을 대표 지표에서 빼는 이유: 파서 정확성 버그와 자원 한도 초과는 성격이 달라 한 숫자로 합치면 "크래시 몇 개"의 의미가 흐려진다. 숨기지 않고 별도 열로 둔다
+- 혼합 비율(P11 채택 시): field-aware가 의도적으로 libFuzzer 기본 변형을 부르는 호출과, 필드 변형을 적용하지 못해 되돌아간 fallback은 서로 다른 값이다. `count_mutation(bool fallback)` 같은 별도 카운터로 나눠 세어 fallback 비율 p와 섞지 않는다(제안, 호출 위치는 R2 결정)
 - Baseline delta 통계: 5 vs 5이면 Mann-Whitney 정확검정의 최소 양측 p ≈ 0.008로 유의성 판단 가능, 3 vs 3은 최소 p = 0.1이라 유의성을 주장하지 않음
