@@ -352,7 +352,8 @@ class BudgetTests(unittest.TestCase):
         m6 = json.loads((ROOT / "runner/experiments/m6-axis1.json").read_text())
         self.assertEqual((m4["reps"], m4["budget"]), (1, {"seconds": 600}))
         self.assertEqual((m6["reps"], m6["budget"]), (5, {"seconds": 600}))
-        self.assertEqual(list(m4["arms"]), ["baseline"])               # D18 8: M4 = baseline only
+        self.assertEqual(list(m4["arms"]), ["baseline", "field-aware"])  # D24: M4 = baseline + field-aware (D18 8 changed)
+        self.assertEqual(m4["arms"]["field-aware"], m6["arms"]["field-aware"])
         for cfg in (m4, m6):
             # D18 (10-26): parallel 4, -len_control=100 for both arms, timeout/rss/max_len recorded explicitly
             self.assertEqual(cfg["parallel"], 4)
@@ -363,6 +364,18 @@ class BudgetTests(unittest.TestCase):
             self.assertFalse({"seed_stride", "seed_corpora"} & set(cfg))
             self.assertIsNone(cfg["seed_dir"])                          # default lookup (D18 4); seeds not yet committed
         self.assertIn("len_control", m6["note"])
+
+    def test_arms_baseline_filters_before_the_manifest_and_nm_preflight(self):
+        self.elf_pair()
+        missing = "rlc_status_fa_not_built_fuzzer"                  # in the config, not in the manifest (FA not built yet)
+        self.cfg = dict(self.cfg, reps=1, arms={"baseline": {"status": self.plain}, "field-aware": {"status": missing}})
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)       # both arms: the unknown FA binary is refused
+        self.assertIn("unknown binaries", index["error"])
+        p, _, index = self.experiment("--arms", "baseline")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual({r["arm"] for r in index["runs"]}, {"baseline"})
+        self.assertEqual(set(index["custom_mutator_checks"]), {self.plain})   # no nm check for the field-aware arm
 
     # --- seeds -------------------------------------------------------------------------------------------
     def test_missing_seeds_fail_instead_of_silently_starting_empty(self):

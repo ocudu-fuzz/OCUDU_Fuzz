@@ -9,7 +9,7 @@
 | `run.py` | 하니스들을 시간 예산만큼 병렬 실행, 크래시 후 재시작, run record(JSONL)·요약 기록 |
 | `selftest.sh` | `r1_contract_probe` 로 종료코드·분류가 계약과 같은지 확인 (빌드 후 매번) |
 | `experiment.py` | R4 축1 비교 실험: 비교군(baseline / field-aware) × N회 반복, 같은 seed·예산, 비교군 순차 실행 |
-| `experiments/*.json` | 실험 설정 (`m4-prelim.json` = M4 예비 타깃당 600초 × 1회, `m6-axis1.json` = M6 타깃·arm 당 600초 × 5회; 시간 예산) |
+| `experiments/*.json` | 실험 설정 (`m4-prelim.json` = M4 예비 타깃·arm 당 600초 × 1회(baseline·field-aware), `m6-axis1.json` = M6 타깃·arm 당 600초 × 5회(baseline·field-aware); 시간 예산) |
 | `metrics.py` | 지표 수집기: R4 지표(valid ratio, exec/s, coverage, unique crash, 첫 crash 시간, baseline delta) → json/csv/md. [설명](metrics.md) |
 | `coverage.py` | corpus 를 coverage 빌드로 재실행 → llvm-cov line/branch/function (MAC/RLC 파일 한정) |
 | [`coverage-baseline.md`](coverage-baseline.md) | 2026-10-12 coverage 기준값 |
@@ -22,7 +22,7 @@
 python3 runner/run.py --targets all --time 600                  # 모든 *_fuzzer(FA 포함), 타깃당 10분. 비교 실험은 experiment.py
 python3 runner/run.py --targets rlc_um_data_sn6_fuzzer --time 60 --seed-dir /tmp/seeds
 python3 runner/run.py --targets rlc_um_data_sn6_fuzzer rlc_am_status_sn12_fuzzer --runs 10000 --mode baseline  # 케이스 예산 (R4 '케이스 수')
-python3 runner/experiment.py runner/experiments/m4-prelim.json --seed-dir /path/to/seeds --coverage  # baseline 600초 × 1회 + coverage (시드 위치 지정 필요, 아래 "시간 예산 실험")
+python3 runner/experiment.py runner/experiments/m4-prelim.json --seed-dir /path/to/seeds --coverage  # baseline + field-aware 600초 × 1회 + coverage (두 arm 한 실험; --arms baseline 은 사전 점검용; 시드 위치 지정 필요, 아래 "시간 예산 실험")
 python3 runner/run.py --help
 ```
 
@@ -76,8 +76,8 @@ coverage의 타깃 누락·빈 corpus는 종료 코드 2이며, 성공 코드가
 
 ## 시간 예산 실험 (m4-prelim / m6-axis1)
 
-`m4-prelim.json` = 타깃 7개 × baseline arm, 600초 × 1회. `m6-axis1.json` = 7개 × baseline·field-aware, 600초 × 5회
-(출처: `eval/baseline-design.md`). D18 ⑧(10-26): M4 는 baseline 7타깃 × 600초 × 1회이고 FA 는 소수 타깃 확인만 하므로 `m4-prelim.json` 은 baseline arm 만 둔다.
+`m4-prelim.json` = 타깃 7개 × baseline·field-aware, 600초 × 1회. `m6-axis1.json` = 7개 × baseline·field-aware, 600초 × 5회
+(출처: `eval/baseline-design.md`). D24(10-26): M4 = baseline 7 + field-aware 7 × 600초 × 1회 (D18 ⑧ 변경). RLC FA 연결(10-28) 후 두 arm 을 한 실험(같은 시드 snapshot·같은 머신)으로 실행한다. `--arms baseline` 은 FA 바이너리 없이 baseline 만 돌려 보는 사전 점검용이고, arm 을 따로 돌린 결과는 baseline delta 가 없어 M4 비교에 합치지 않는다.
 예산은 타깃마다 따로 센다(`run.py` 가 타깃별 deadline, 크래시 후 재시작해도 deadline 까지 사용).
 
 **실행 전 필수: 시드 위치.** D18 ④ 로 시드는 `corpus/<layer>/<기본 바이너리 이름>/`(1MB 이하)에 커밋하기로 결정됐고 커밋은 D22 목표 10-28 이다. JSON 의 `seed_dir` 는 `null`(기본 탐색 규칙 사용)이다. 시드를 못 찾으면
@@ -119,16 +119,15 @@ FA `-len_control=100` 과 baseline 미지정 → `lim` 이 460, 468/476, 484 …
 
 | 실험 | P=1 (R4 문서 가정) | P=4 (D18 고정) | P=7 (CPU ≥14개 기본값) |
 |---|---|---|---|
-| M4 baseline 7개 × 1회 | 70분 | 20분 | 10분 |
-| M4 두 arm (FA 포함 시) | 140분 | 40분 | 20분 |
+| M4 baseline 만 (사전 점검, `--arms baseline`) | 70분 | 20분 | 10분 |
+| M4 두 arm (D24: baseline + FA) | 140분 | 40분 | 20분 |
 | M6 7개 × 2 arm × 5회 | 700분 | 200분 | 100분 |
 
 (coverage 재실행 시간 제외. 병렬 실행은 exec/s 에 영향을 주지만 D18 ③ 으로 병렬도는 4 로 고정되고, 같은 실험의 모든 arm·rep 은 동일 머신에서 돌린다(D22).)
 
 ## B안 타깃 이름·설정 동기화
 
-`harness/common/targets.json`의 7개 논리 타깃 목록을 사용한다. `m4-prelim.json`은 기본 7개,
-`m6-axis1.json`은 기본/FA 각각 7개를 지정한다. 논리 id와 기본 바이너리 이름은 기존 값(긴 이름)을 그대로 쓰고,
+`harness/common/targets.json`의 7개 논리 타깃 목록을 사용한다. `m4-prelim.json`·`m6-axis1.json`은 기본/FA 각각 7개를 지정한다. 논리 id와 기본 바이너리 이름은 기존 값(긴 이름)을 그대로 쓰고,
 FA 이름은 `<기본 이름에서 _fuzzer 를 뺀 것>_fa_fuzzer` 이다 (예: `rlc_am_status_sn12_fa_fuzzer`, `mac_ul_sch_pdu_fa_fuzzer`).
 예산·반복은 시간 예산 절(위)을 따른다.
 
