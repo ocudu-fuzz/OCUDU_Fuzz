@@ -11,6 +11,10 @@ Reads runner output (results.jsonl, summary.json, coverage.json) and computes, p
   first_crash_s     seconds until the first finding (and first NEW finding)           results.jsonl "elapsed_s"
   libfuzzer_cov     libFuzzer edge counter (whole binary, for reference only)         summary.json
 
+Records with "timing_valid": false (process killed after a cut-off sanitizer report, contract §3.1) still count as
+findings, but their time is unknown: first_crash_s / first_new_crash_s from such a record and the run's exec_per_sec
+are left empty (None) and "timing_invalid" says why.
+
 For an experiment (runner/experiment.py output) it also aggregates repetitions (mean, sample stdev, n) and the
 baseline delta = <arm> mean - baseline mean for every other arm (R4 "Baseline delta").
 Unique crashes are counted by stack_hash before minimization; minimization is the M3 step.
@@ -56,12 +60,27 @@ def run_metrics(run_dir):
         vacc = sum(r["valid"]["accepted"] for r in recs if r.get("valid"))
         cases = recs[-1].get("cases_total") or sum(r["stats"].get("execs", 0) for r in recs)
         wall = recs[-1].get("elapsed_s") or sum(r["duration_s"] for r in recs)
-        first = findings[0]["elapsed_s"] if findings else None
-        first_new = next((r["elapsed_s"] for r in findings if not r["known"]), None)
+        timed = lambda r: r is not None and r.get("timing_valid", True)  # noqa: E731
+        cut = sum(not timed(r) for r in recs)
+        # Exit 124 = killed at deadline+grace after the process stalled at the crash: the campaign stops there
+        # (truncated). -9/137 = killed earlier, the runner restarts: only the time metrics are unknown.
+        truncated = any(not timed(r) and r.get("exit_code") == 124 for r in recs)
+        if cut and truncated:
+            timing_invalid = ("%d segment(s) killed after a cut-off report (report_despite_kill); stalled until "
+                              "deadline+grace, campaign truncated: finding time and exec/s unknown" % cut)
+        elif cut:
+            timing_invalid = ("%d segment(s) killed (-9/137) after a cut-off report (report_despite_kill); the "
+                              "run restarted: finding time and exec/s unknown" % cut)
+        else:
+            timing_invalid = None
+        first_rec = findings[0] if findings else None
+        first_new_rec = next((r for r in findings if not r["known"]), None)
+        first = first_rec["elapsed_s"] if timed(first_rec) else None
+        first_new = first_new_rec["elapsed_s"] if timed(first_new_rec) else None
         cov = coverage.get(target, {})
         out[target] = {
             "valid_ratio": round(vacc / vin, 4) if vin else None,
-            "exec_per_sec": int(cases / wall) if wall else None,
+            "exec_per_sec": int(cases / wall) if wall and not cut else None,
             "line_pct": cov.get("lines", {}).get("percent"),
             "branch_pct": cov.get("branches", {}).get("percent"),
             "func_pct": cov.get("functions", {}).get("percent"),
@@ -74,6 +93,8 @@ def run_metrics(run_dir):
             "cases": cases,
             "wall_s": round(wall, 2),
             "libfuzzer_cov": summary.get(target, {}).get("cov"),
+            "timing_invalid": timing_invalid,
+            "truncated": truncated,
             "crash_found": bool(findings),
             "new_crash_found": any(not r["known"] for r in findings),
             "new_findings": sorted({(r["stack_hash"], r["kind"], r["frames"][0] if r["frames"] else "")
@@ -122,6 +143,7 @@ def experiment_metrics(exp_dir):
             "first_new_crash": {"found": new_found, "not_found": total - new_found},
             "wall_s": agg([r["wall_s"] for r in rs]),
         }
+    truncated = sorted({(r["arm"], r["target"]) for r in rows if r.get("truncated")})
     delta = {}
     base = aggregated.get("baseline", {})
     for arm, targets in aggregated.items():
@@ -133,13 +155,16 @@ def experiment_metrics(exp_dir):
                     c: (round(vals[c]["mean"] - base[target][c]["mean"], 4)
                         if vals[c]["mean"] is not None and base[target][c]["mean"] is not None else None)
                     for c in DELTA_COLUMNS}
+                delta[arm][target]["truncated"] = (arm, target) in truncated or ("baseline", target) in truncated
     return {"experiment": exp["name"], "reps": exp["reps"], "rows": rows,
-            "aggregated": aggregated, "observations": observations, "delta": delta}
+            "aggregated": aggregated, "observations": observations, "delta": delta,
+            "truncated": [{"arm": arm, "target": target} for arm, target in truncated]}
 
 
 def write_outputs(target_dir, result, rows):
     (target_dir / "metrics.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
-    keys = ["arm", "rep", "target", "binary"] + COLUMNS + ["crash_events", "wall_s", "crash_found", "new_crash_found"]
+    keys = ["arm", "rep", "target", "binary"] + COLUMNS + ["crash_events", "wall_s", "crash_found", "new_crash_found",
+                                                           "timing_invalid"]
     with open(target_dir / "metrics.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore")
         w.writeheader()
@@ -147,14 +172,18 @@ def write_outputs(target_dir, result, rows):
             w.writerow(r)
 
 
+TRUNC = " ⚠절단"  # marks (arm, target) cells that include a campaign truncated by a kill (contract §3.1)
+
+
 def markdown_experiment(result):
+    cut_cells = {(t["arm"], t["target"]) for t in result.get("truncated", [])}
     lines = ["# %s — %d회 반복 (평균 ± 표준편차)" % (result["experiment"], result["reps"]), "",
              "| arm | target | valid ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 발견된 실행의 첫 crash (s) |",
              "|---|---|---|---|---|---|---|---|---|"]
     for arm, targets in result["aggregated"].items():
         for target, a in sorted(targets.items()):
-            lines.append("| %s | `%s` | %s | %s | %s | %s | %s | %s (%s/%s) | %s |" % (
-                arm, target, fmt(a["valid_ratio"], 3), fmt(a["exec_per_sec"], 0), fmt(a["line_pct"], 1),
+            lines.append("| %s | `%s`%s | %s | %s | %s | %s | %s | %s (%s/%s) | %s |" % (
+                arm, target, TRUNC if (arm, target) in cut_cells else "", fmt(a["valid_ratio"], 3), fmt(a["exec_per_sec"], 0), fmt(a["line_pct"], 1),
                 fmt(a["branch_pct"], 1), fmt(a["func_pct"], 1), fmt(a["unique_crash"], 1),
                 fmt(a["unique_crash_new"], 1), fmt(a["unique_crash_known"], 1), fmt(a["first_crash_s"], 2)))
     lines += ["", "## 발견 여부와 관측 시간", "",
@@ -162,9 +191,22 @@ def markdown_experiment(result):
               "|---|---|---|---|---|---|"]
     for arm, targets in result["observations"].items():
         for target, obs in sorted(targets.items()):
-            lines.append("| %s | `%s` | %d | %d / %d | %d / %d | %s |" % (
-                arm, target, obs["runs"], obs["first_crash"]["found"], obs["first_crash"]["not_found"],
+            lines.append("| %s | `%s`%s | %d | %d / %d | %d / %d | %s |" % (
+                arm, target, TRUNC if (arm, target) in cut_cells else "", obs["runs"], obs["first_crash"]["found"], obs["first_crash"]["not_found"],
                 obs["first_new_crash"]["found"], obs["first_new_crash"]["not_found"], fmt(obs["wall_s"])))
+    cut = [r for r in result["rows"] if r.get("truncated")]
+    invalid_only = [r for r in result["rows"] if r.get("timing_invalid") and not r.get("truncated")]
+    if invalid_only:
+        lines += ["", "## 시간 지표 무효 (리포트 도중 -9/137 로 죽음, 재시작함, 계약 §3.1)", "",
+                  "아래 실행은 발견 시각을 알 수 없어 첫 crash 시간·exec/s 평균에서 뺐다 (캠페인은 계속 진행되어 절단은 아님).", ""]
+        lines += ["- %s rep%s `%s`: %s" % (r["arm"], r["rep"], r["target"], r["timing_invalid"]) for r in invalid_only]
+    if cut:
+        lines += ["", "## ⚠ 절단된 캠페인 (리포트 도중 강제 종료, 계약 §3.1) — 비교 통계에 쓰지 말 것", "",
+                  "아래 실행은 크래시 시점에 프로세스가 멈춰 deadline+grace 에 kill 된 **절단 캠페인**이다. finding 은 집계했지만",
+                  "발견 시각을 알 수 없어 첫 crash 시간·exec/s 평균에서 뺐고, cases·coverage·valid ratio·unique crash 도 그 시점까지만의",
+                  "값이라 다른 실행과 비교할 수 없다. 표의 해당 (arm, target) 에 ⚠절단 표시. 또 `crash 발견` 횟수에는 포함되지만",
+                  "`첫 crash` 평균의 n 에는 빠지므로 두 값이 어긋날 수 있다.", ""]
+        lines += ["- %s rep%s `%s`: %s" % (r["arm"], r["rep"], r["target"], r["timing_invalid"]) for r in cut]
     lines += ["", "첫 crash 평균·표준편차는 발견된 실행만의 값이다. 미발견 실행은 0초나 예산값으로 대체하지 않는다.",
               "각 실행의 관측 시간은 rows/CSV의 wall_s에 남긴다. 미발견을 포함한 최종 통계 처리 방식은 R4 결정 필요."]
     if result["delta"]:
@@ -173,7 +215,7 @@ def markdown_experiment(result):
                   "|---|---|---|---|---|---|---|---|"]
         for arm, targets in result["delta"].items():
             for target, d in sorted(targets.items()):
-                lines.append("| %s | `%s` | %s |" % (arm, target, " | ".join(
+                lines.append("| %s | `%s`%s | %s |" % (arm, target, TRUNC if d.get("truncated") else "", " | ".join(
                     "–" if d[c] is None else "%+.3g" % d[c] for c in DELTA_COLUMNS)))
     lines += ["", "unique crash = stack_hash 기준 (minimization 전). exec/s = 케이스 / 재시작 포함 wall-clock."]
     return "\n".join(lines) + "\n"
@@ -189,6 +231,9 @@ def markdown_run(name, metrics):
         lines.append("| `%s` | %s | %s | %s | %s | %s | %d (%d/%d) | %s | %d |" % (
             t, v(m["valid_ratio"], 3), v(m["exec_per_sec"]), v(m["line_pct"]), v(m["branch_pct"]), v(m["func_pct"]),
             m["unique_crash"], m["unique_crash_new"], m["unique_crash_known"], v(m["first_crash_s"], 2), m["cases"]))
+    cut = ["`%s`: %s" % (t, m["timing_invalid"]) for t, m in sorted(metrics.items()) if m.get("timing_invalid")]
+    if cut:
+        lines += [""] + cut
     return "\n".join(lines) + "\n"
 
 
