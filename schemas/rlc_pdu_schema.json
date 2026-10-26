@@ -1,7 +1,7 @@
 {
   "format": "r3-rlc-field-catalog",
   "format_version": 1,
-  "status": "R3 W2 proposal; shared mutation adapter not yet agreed",
+  "status": "R3 loader input format complete; shared runtime integration and v2.1 approval pending",
   "owner": "R3",
   "artifact_id": "A-03",
   "source_revision": "ef6f83ce1c",
@@ -75,7 +75,8 @@
               "bit_offset": 0,
               "bit_width": 2,
               "kind": "enum",
-              "value": 0
+              "value": 0,
+              "priority": 3
             },
             {
               "name": "R",
@@ -83,7 +84,8 @@
               "bit_width": 6,
               "kind": "reserved",
               "transmit_value": 0,
-              "receiver_rule": "ignore"
+              "receiver_rule": "ignore",
+              "priority": 2
             }
           ]
         },
@@ -99,7 +101,8 @@
               "bit_offset": 0,
               "bit_width": 2,
               "kind": "enum",
-              "value": 1
+              "value": 1,
+              "priority": 3
             },
             {
               "name": "SN",
@@ -107,7 +110,8 @@
               "bit_width": 6,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 63
+              "maximum": 63,
+              "priority": 3
             }
           ]
         },
@@ -123,7 +127,8 @@
               "bit_offset": 0,
               "bit_width": 2,
               "kind": "enum",
-              "value": 2
+              "value": 2,
+              "priority": 3
             },
             {
               "name": "SN",
@@ -131,7 +136,8 @@
               "bit_width": 6,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 63
+              "maximum": 63,
+              "priority": 3
             },
             {
               "name": "SO",
@@ -139,7 +145,8 @@
               "bit_width": 16,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 65535
+              "maximum": 65535,
+              "priority": 3
             }
           ]
         },
@@ -155,7 +162,8 @@
               "bit_offset": 0,
               "bit_width": 2,
               "kind": "enum",
-              "value": 3
+              "value": 3,
+              "priority": 3
             },
             {
               "name": "SN",
@@ -163,7 +171,8 @@
               "bit_width": 6,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 63
+              "maximum": 63,
+              "priority": 3
             },
             {
               "name": "SO",
@@ -171,7 +180,8 @@
               "bit_width": 16,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 65535
+              "maximum": 65535,
+              "priority": 3
             }
           ]
         }
@@ -200,7 +210,8 @@
               "bit_offset": 0,
               "bit_width": 2,
               "kind": "enum",
-              "value": 0
+              "value": 0,
+              "priority": 3
             },
             {
               "name": "R",
@@ -208,7 +219,8 @@
               "bit_width": 6,
               "kind": "reserved",
               "transmit_value": 0,
-              "receiver_rule": "ignore"
+              "receiver_rule": "ignore",
+              "priority": 2
             }
           ]
         },
@@ -224,7 +236,8 @@
               "bit_offset": 0,
               "bit_width": 2,
               "kind": "enum",
-              "value": 1
+              "value": 1,
+              "priority": 3
             },
             {
               "name": "R",
@@ -232,7 +245,8 @@
               "bit_width": 2,
               "kind": "reserved",
               "transmit_value": 0,
-              "receiver_rule": "ignore"
+              "receiver_rule": "ignore",
+              "priority": 2
             },
             {
               "name": "SN",
@@ -240,7 +254,8 @@
               "bit_width": 12,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 4095
+              "maximum": 4095,
+              "priority": 3
             }
           ]
         },
@@ -256,7 +271,8 @@
               "bit_offset": 0,
               "bit_width": 2,
               "kind": "enum",
-              "value": 2
+              "value": 2,
+              "priority": 3
             },
             {
               "name": "R",
@@ -264,7 +280,8 @@
               "bit_width": 2,
               "kind": "reserved",
               "transmit_value": 0,
-              "receiver_rule": "ignore"
+              "receiver_rule": "ignore",
+              "priority": 2
             },
             {
               "name": "SN",
@@ -272,7 +289,8 @@
               "bit_width": 12,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 4095
+              "maximum": 4095,
+              "priority": 3
             },
             {
               "name": "SO",
@@ -280,7 +298,8 @@
               "bit_width": 16,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 65535
+              "maximum": 65535,
+              "priority": 3
             }
           ]
         },
@@ -296,7 +315,8 @@
               "bit_offset": 0,
               "bit_width": 2,
               "kind": "enum",
-              "value": 3
+              "value": 3,
+              "priority": 3
             },
             {
               "name": "R",
@@ -304,7 +324,8 @@
               "bit_width": 2,
               "kind": "reserved",
               "transmit_value": 0,
-              "receiver_rule": "ignore"
+              "receiver_rule": "ignore",
+              "priority": 2
             },
             {
               "name": "SN",
@@ -312,7 +333,8 @@
               "bit_width": 12,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 4095
+              "maximum": 4095,
+              "priority": 3
             },
             {
               "name": "SO",
@@ -320,7 +342,8 @@
               "bit_width": 16,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 65535
+              "maximum": 65535,
+              "priority": 3
             }
           ]
         }
@@ -349,20 +372,23 @@
               "bit_offset": 0,
               "bit_width": 1,
               "kind": "enum",
-              "value": 1
+              "value": 1,
+              "priority": 2
             },
             {
               "name": "P",
               "bit_offset": 1,
               "bit_width": 1,
-              "kind": "flag"
+              "kind": "flag",
+              "priority": 1
             },
             {
               "name": "SI",
               "bit_offset": 2,
               "bit_width": 2,
               "kind": "enum",
-              "value": 0
+              "value": 0,
+              "priority": 3
             },
             {
               "name": "SN",
@@ -370,7 +396,8 @@
               "bit_width": 12,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 4095
+              "maximum": 4095,
+              "priority": 3
             }
           ]
         },
@@ -386,20 +413,23 @@
               "bit_offset": 0,
               "bit_width": 1,
               "kind": "enum",
-              "value": 1
+              "value": 1,
+              "priority": 2
             },
             {
               "name": "P",
               "bit_offset": 1,
               "bit_width": 1,
-              "kind": "flag"
+              "kind": "flag",
+              "priority": 1
             },
             {
               "name": "SI",
               "bit_offset": 2,
               "bit_width": 2,
               "kind": "enum",
-              "value": 1
+              "value": 1,
+              "priority": 3
             },
             {
               "name": "SN",
@@ -407,7 +437,8 @@
               "bit_width": 12,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 4095
+              "maximum": 4095,
+              "priority": 3
             }
           ]
         },
@@ -423,20 +454,23 @@
               "bit_offset": 0,
               "bit_width": 1,
               "kind": "enum",
-              "value": 1
+              "value": 1,
+              "priority": 2
             },
             {
               "name": "P",
               "bit_offset": 1,
               "bit_width": 1,
-              "kind": "flag"
+              "kind": "flag",
+              "priority": 1
             },
             {
               "name": "SI",
               "bit_offset": 2,
               "bit_width": 2,
               "kind": "enum",
-              "value": 2
+              "value": 2,
+              "priority": 3
             },
             {
               "name": "SN",
@@ -444,7 +478,8 @@
               "bit_width": 12,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 4095
+              "maximum": 4095,
+              "priority": 3
             },
             {
               "name": "SO",
@@ -452,7 +487,8 @@
               "bit_width": 16,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 65535
+              "maximum": 65535,
+              "priority": 3
             }
           ]
         },
@@ -468,20 +504,23 @@
               "bit_offset": 0,
               "bit_width": 1,
               "kind": "enum",
-              "value": 1
+              "value": 1,
+              "priority": 2
             },
             {
               "name": "P",
               "bit_offset": 1,
               "bit_width": 1,
-              "kind": "flag"
+              "kind": "flag",
+              "priority": 1
             },
             {
               "name": "SI",
               "bit_offset": 2,
               "bit_width": 2,
               "kind": "enum",
-              "value": 3
+              "value": 3,
+              "priority": 3
             },
             {
               "name": "SN",
@@ -489,7 +528,8 @@
               "bit_width": 12,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 4095
+              "maximum": 4095,
+              "priority": 3
             },
             {
               "name": "SO",
@@ -497,7 +537,8 @@
               "bit_width": 16,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 65535
+              "maximum": 65535,
+              "priority": 3
             }
           ]
         }
@@ -526,20 +567,23 @@
               "bit_offset": 0,
               "bit_width": 1,
               "kind": "enum",
-              "value": 1
+              "value": 1,
+              "priority": 2
             },
             {
               "name": "P",
               "bit_offset": 1,
               "bit_width": 1,
-              "kind": "flag"
+              "kind": "flag",
+              "priority": 1
             },
             {
               "name": "SI",
               "bit_offset": 2,
               "bit_width": 2,
               "kind": "enum",
-              "value": 0
+              "value": 0,
+              "priority": 3
             },
             {
               "name": "R",
@@ -547,7 +591,8 @@
               "bit_width": 2,
               "kind": "reserved",
               "transmit_value": 0,
-              "receiver_rule": "ignore"
+              "receiver_rule": "ignore",
+              "priority": 2
             },
             {
               "name": "SN",
@@ -555,7 +600,8 @@
               "bit_width": 18,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 262143
+              "maximum": 262143,
+              "priority": 3
             }
           ]
         },
@@ -571,20 +617,23 @@
               "bit_offset": 0,
               "bit_width": 1,
               "kind": "enum",
-              "value": 1
+              "value": 1,
+              "priority": 2
             },
             {
               "name": "P",
               "bit_offset": 1,
               "bit_width": 1,
-              "kind": "flag"
+              "kind": "flag",
+              "priority": 1
             },
             {
               "name": "SI",
               "bit_offset": 2,
               "bit_width": 2,
               "kind": "enum",
-              "value": 1
+              "value": 1,
+              "priority": 3
             },
             {
               "name": "R",
@@ -592,7 +641,8 @@
               "bit_width": 2,
               "kind": "reserved",
               "transmit_value": 0,
-              "receiver_rule": "ignore"
+              "receiver_rule": "ignore",
+              "priority": 2
             },
             {
               "name": "SN",
@@ -600,7 +650,8 @@
               "bit_width": 18,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 262143
+              "maximum": 262143,
+              "priority": 3
             }
           ]
         },
@@ -616,20 +667,23 @@
               "bit_offset": 0,
               "bit_width": 1,
               "kind": "enum",
-              "value": 1
+              "value": 1,
+              "priority": 2
             },
             {
               "name": "P",
               "bit_offset": 1,
               "bit_width": 1,
-              "kind": "flag"
+              "kind": "flag",
+              "priority": 1
             },
             {
               "name": "SI",
               "bit_offset": 2,
               "bit_width": 2,
               "kind": "enum",
-              "value": 2
+              "value": 2,
+              "priority": 3
             },
             {
               "name": "R",
@@ -637,7 +691,8 @@
               "bit_width": 2,
               "kind": "reserved",
               "transmit_value": 0,
-              "receiver_rule": "ignore"
+              "receiver_rule": "ignore",
+              "priority": 2
             },
             {
               "name": "SN",
@@ -645,7 +700,8 @@
               "bit_width": 18,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 262143
+              "maximum": 262143,
+              "priority": 3
             },
             {
               "name": "SO",
@@ -653,7 +709,8 @@
               "bit_width": 16,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 65535
+              "maximum": 65535,
+              "priority": 3
             }
           ]
         },
@@ -669,20 +726,23 @@
               "bit_offset": 0,
               "bit_width": 1,
               "kind": "enum",
-              "value": 1
+              "value": 1,
+              "priority": 2
             },
             {
               "name": "P",
               "bit_offset": 1,
               "bit_width": 1,
-              "kind": "flag"
+              "kind": "flag",
+              "priority": 1
             },
             {
               "name": "SI",
               "bit_offset": 2,
               "bit_width": 2,
               "kind": "enum",
-              "value": 3
+              "value": 3,
+              "priority": 3
             },
             {
               "name": "R",
@@ -690,7 +750,8 @@
               "bit_width": 2,
               "kind": "reserved",
               "transmit_value": 0,
-              "receiver_rule": "ignore"
+              "receiver_rule": "ignore",
+              "priority": 2
             },
             {
               "name": "SN",
@@ -698,7 +759,8 @@
               "bit_width": 18,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 262143
+              "maximum": 262143,
+              "priority": 3
             },
             {
               "name": "SO",
@@ -706,7 +768,8 @@
               "bit_width": 16,
               "kind": "uint",
               "minimum": 0,
-              "maximum": 65535
+              "maximum": 65535,
+              "priority": 3
             }
           ]
         }
@@ -728,14 +791,16 @@
           "bit_offset": 0,
           "bit_width": 1,
           "kind": "enum",
-          "value": 0
+          "value": 0,
+          "priority": 2
         },
         {
           "name": "CPT",
           "bit_offset": 1,
           "bit_width": 3,
           "kind": "enum",
-          "value": 0
+          "value": 0,
+          "priority": 2
         },
         {
           "name": "ACK_SN",
@@ -743,13 +808,15 @@
           "bit_width": 12,
           "kind": "uint",
           "minimum": 0,
-          "maximum": 4095
+          "maximum": 4095,
+          "priority": 3
         },
         {
           "name": "E1",
           "bit_offset": 16,
           "bit_width": 1,
-          "kind": "flag"
+          "kind": "flag",
+          "priority": 3
         },
         {
           "name": "R",
@@ -757,7 +824,8 @@
           "bit_width": 7,
           "kind": "reserved",
           "transmit_value": 0,
-          "receiver_rule": "ignore"
+          "receiver_rule": "ignore",
+          "priority": 2
         }
       ],
       "nacks": {
@@ -783,25 +851,29 @@
                 "bit_width": 12,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 4095
+                "maximum": 4095,
+                "priority": 3
               },
               {
                 "name": "E1",
                 "bit_offset": 12,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E2",
                 "bit_offset": 13,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E3",
                 "bit_offset": 14,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "R",
@@ -809,7 +881,8 @@
                 "bit_width": 1,
                 "kind": "reserved",
                 "transmit_value": 0,
-                "receiver_rule": "ignore"
+                "receiver_rule": "ignore",
+                "priority": 2
               }
             ]
           },
@@ -826,25 +899,29 @@
                 "bit_width": 12,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 4095
+                "maximum": 4095,
+                "priority": 3
               },
               {
                 "name": "E1",
                 "bit_offset": 12,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E2",
                 "bit_offset": 13,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E3",
                 "bit_offset": 14,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "R",
@@ -852,7 +929,8 @@
                 "bit_width": 1,
                 "kind": "reserved",
                 "transmit_value": 0,
-                "receiver_rule": "ignore"
+                "receiver_rule": "ignore",
+                "priority": 2
               },
               {
                 "name": "NACK_range",
@@ -860,7 +938,8 @@
                 "bit_width": 8,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 255
+                "maximum": 255,
+                "priority": 3
               }
             ]
           },
@@ -877,25 +956,29 @@
                 "bit_width": 12,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 4095
+                "maximum": 4095,
+                "priority": 3
               },
               {
                 "name": "E1",
                 "bit_offset": 12,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E2",
                 "bit_offset": 13,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E3",
                 "bit_offset": 14,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "R",
@@ -903,7 +986,8 @@
                 "bit_width": 1,
                 "kind": "reserved",
                 "transmit_value": 0,
-                "receiver_rule": "ignore"
+                "receiver_rule": "ignore",
+                "priority": 2
               },
               {
                 "name": "SOstart",
@@ -911,7 +995,8 @@
                 "bit_width": 16,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 65535
+                "maximum": 65535,
+                "priority": 3
               },
               {
                 "name": "SOend",
@@ -919,7 +1004,8 @@
                 "bit_width": 16,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 65535
+                "maximum": 65535,
+                "priority": 3
               }
             ]
           },
@@ -936,25 +1022,29 @@
                 "bit_width": 12,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 4095
+                "maximum": 4095,
+                "priority": 3
               },
               {
                 "name": "E1",
                 "bit_offset": 12,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E2",
                 "bit_offset": 13,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E3",
                 "bit_offset": 14,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "R",
@@ -962,7 +1052,8 @@
                 "bit_width": 1,
                 "kind": "reserved",
                 "transmit_value": 0,
-                "receiver_rule": "ignore"
+                "receiver_rule": "ignore",
+                "priority": 2
               },
               {
                 "name": "SOstart",
@@ -970,7 +1061,8 @@
                 "bit_width": 16,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 65535
+                "maximum": 65535,
+                "priority": 3
               },
               {
                 "name": "SOend",
@@ -978,7 +1070,8 @@
                 "bit_width": 16,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 65535
+                "maximum": 65535,
+                "priority": 3
               },
               {
                 "name": "NACK_range",
@@ -986,7 +1079,8 @@
                 "bit_width": 8,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 255
+                "maximum": 255,
+                "priority": 3
               }
             ]
           }
@@ -1009,14 +1103,16 @@
           "bit_offset": 0,
           "bit_width": 1,
           "kind": "enum",
-          "value": 0
+          "value": 0,
+          "priority": 2
         },
         {
           "name": "CPT",
           "bit_offset": 1,
           "bit_width": 3,
           "kind": "enum",
-          "value": 0
+          "value": 0,
+          "priority": 2
         },
         {
           "name": "ACK_SN",
@@ -1024,13 +1120,15 @@
           "bit_width": 18,
           "kind": "uint",
           "minimum": 0,
-          "maximum": 262143
+          "maximum": 262143,
+          "priority": 3
         },
         {
           "name": "E1",
           "bit_offset": 22,
           "bit_width": 1,
-          "kind": "flag"
+          "kind": "flag",
+          "priority": 3
         },
         {
           "name": "R",
@@ -1038,7 +1136,8 @@
           "bit_width": 1,
           "kind": "reserved",
           "transmit_value": 0,
-          "receiver_rule": "ignore"
+          "receiver_rule": "ignore",
+          "priority": 2
         }
       ],
       "nacks": {
@@ -1064,25 +1163,29 @@
                 "bit_width": 18,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 262143
+                "maximum": 262143,
+                "priority": 3
               },
               {
                 "name": "E1",
                 "bit_offset": 18,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E2",
                 "bit_offset": 19,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E3",
                 "bit_offset": 20,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "R",
@@ -1090,7 +1193,8 @@
                 "bit_width": 3,
                 "kind": "reserved",
                 "transmit_value": 0,
-                "receiver_rule": "ignore"
+                "receiver_rule": "ignore",
+                "priority": 2
               }
             ]
           },
@@ -1107,25 +1211,29 @@
                 "bit_width": 18,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 262143
+                "maximum": 262143,
+                "priority": 3
               },
               {
                 "name": "E1",
                 "bit_offset": 18,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E2",
                 "bit_offset": 19,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E3",
                 "bit_offset": 20,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "R",
@@ -1133,7 +1241,8 @@
                 "bit_width": 3,
                 "kind": "reserved",
                 "transmit_value": 0,
-                "receiver_rule": "ignore"
+                "receiver_rule": "ignore",
+                "priority": 2
               },
               {
                 "name": "NACK_range",
@@ -1141,7 +1250,8 @@
                 "bit_width": 8,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 255
+                "maximum": 255,
+                "priority": 3
               }
             ]
           },
@@ -1158,25 +1268,29 @@
                 "bit_width": 18,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 262143
+                "maximum": 262143,
+                "priority": 3
               },
               {
                 "name": "E1",
                 "bit_offset": 18,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E2",
                 "bit_offset": 19,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E3",
                 "bit_offset": 20,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "R",
@@ -1184,7 +1298,8 @@
                 "bit_width": 3,
                 "kind": "reserved",
                 "transmit_value": 0,
-                "receiver_rule": "ignore"
+                "receiver_rule": "ignore",
+                "priority": 2
               },
               {
                 "name": "SOstart",
@@ -1192,7 +1307,8 @@
                 "bit_width": 16,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 65535
+                "maximum": 65535,
+                "priority": 3
               },
               {
                 "name": "SOend",
@@ -1200,7 +1316,8 @@
                 "bit_width": 16,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 65535
+                "maximum": 65535,
+                "priority": 3
               }
             ]
           },
@@ -1217,25 +1334,29 @@
                 "bit_width": 18,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 262143
+                "maximum": 262143,
+                "priority": 3
               },
               {
                 "name": "E1",
                 "bit_offset": 18,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E2",
                 "bit_offset": 19,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "E3",
                 "bit_offset": 20,
                 "bit_width": 1,
-                "kind": "flag"
+                "kind": "flag",
+                "priority": 3
               },
               {
                 "name": "R",
@@ -1243,7 +1364,8 @@
                 "bit_width": 3,
                 "kind": "reserved",
                 "transmit_value": 0,
-                "receiver_rule": "ignore"
+                "receiver_rule": "ignore",
+                "priority": 2
               },
               {
                 "name": "SOstart",
@@ -1251,7 +1373,8 @@
                 "bit_width": 16,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 65535
+                "maximum": 65535,
+                "priority": 3
               },
               {
                 "name": "SOend",
@@ -1259,7 +1382,8 @@
                 "bit_width": 16,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 65535
+                "maximum": 65535,
+                "priority": 3
               },
               {
                 "name": "NACK_range",
@@ -1267,7 +1391,8 @@
                 "bit_width": 8,
                 "kind": "uint",
                 "minimum": 0,
-                "maximum": 255
+                "maximum": 255,
+                "priority": 3
               }
             ]
           }
@@ -1323,5 +1448,32 @@
     ],
     "truncation": "zero bytes; before/inside/after every selected header and extension boundary",
     "overflow": "max+1 is not representable; use explicit raw-wire or truncation probes, never silently mask and label it as encoded overflow"
+  },
+  "loader_contract": {
+    "format": "r3-rlc-loader-view",
+    "format_version": 1,
+    "field_key": "name",
+    "compatibility_field_key": "id",
+    "required_field_members": [
+      "name",
+      "bit_offset",
+      "bit_width",
+      "kind",
+      "priority"
+    ],
+    "scalar_kinds": [
+      "uint",
+      "enum",
+      "flag",
+      "reserved"
+    ],
+    "priority_policy": {
+      "SI_SN_SO_ACK_NACK_E": 3,
+      "D/C_CPT_reserved": 2,
+      "P": 1
+    },
+    "priority_scope": "R3 scheduling weights; larger means higher selection weight; not a measured effectiveness claim",
+    "structural_kind": "chain; emitted under structures, never as a fixed-width scalar field",
+    "adapter": "mutation/rlc/schema_adapter.py"
   }
 }

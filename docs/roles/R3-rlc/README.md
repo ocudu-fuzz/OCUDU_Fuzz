@@ -21,7 +21,7 @@ W1(10/05)·W2(10/12) R3 범위에 해당하는 문서·필드 스키마·파서 
 
 ## 스키마 읽는 법과 재검증
 
-A-03은 `r3-rlc-field-catalog` 형식의 **wire field catalog**이다. JSON Schema(문서 검증용 규격)나 공통 mutation API 구현체가 아니다. P5 합의 후 공통 loader/resolver에서 이 형식을 읽거나 합의한 형식으로 변환해야 한다.
+A-03은 `r3-rlc-field-catalog` 형식의 **wire field catalog**이다. JSON Schema(문서 검증용 규격)나 공통 mutation API 구현체가 아니다. 2026-10-20에 정수형 priority와 name/id별 로더 입력 변환·검증을 완료했다. [로더 입력 인계 문서](loader-schema-handoff.md)에 형식과 실행 명령을 정리했다. 공통 runtime 로더·resolver 연결과 v2.1 계약 확정은 후속 작업이다.
 
 - `bit_offset`은 MSB0, network byte order 기준이며 PDU 시작을 원점으로 한다.
 - data profile은 SI별 `variants`에 완전한 헤더 필드를 열거한다. `select`는 variant 선택 조건이며 PDU wire 값이다.
