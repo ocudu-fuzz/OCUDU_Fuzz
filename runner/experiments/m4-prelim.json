@@ -1,8 +1,10 @@
 {
   "name": "m4-prelim",
-  "note": "R4 baseline-design.md M4 예비 실험: 타깃·arm 당 600초 x 1회 (시간 예산). arm 은 baseline 만 — FA arm 포함 여부는 R4 결정, FA 바이너리는 P5 확정 후. 시드 위치는 팀 결정 대기라 실행 시 --seed-dir 필수. libFuzzer len_control/max_len·병렬도는 결정 전이라 값을 넣지 않음(러너 기본값).",
+  "note": "R4 baseline-design.md M4 예비 실험: 타깃·arm 당 600초 x 1회 (시간 예산). arm 은 baseline 만 (D18 ⑧, 10-26: FA 는 소수 타깃 확인만 별도). 시드는 D18 ④ 에 따라 corpus/<layer>/<기본 바이너리 이름>/ 에 커밋 예정이라 그 전에는 --seed-dir 필요. 병렬도 4·libFuzzer timeout 5/rss_limit_mb 2048/max_len 4096/len_control 100 은 D18 ①③(10-26) 결정값을 명시 기록.",
   "reps": 1,
   "budget": {"seconds": 600},
+  "parallel": 4,
+  "libfuzzer": {"timeout": 5, "rss_limit_mb": 2048, "max_len": 4096, "len_control": 100},
   "seed_dir": null,
   "base_seed": 1000,
   "arms": {

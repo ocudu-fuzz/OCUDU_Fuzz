@@ -9,6 +9,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "runner"))      # experiment.py imports run.py as a sibling module
+import experiment  # noqa: E402
 
 # Mock harness. MOCK_CRASHES=N: the first N runs of each campaign (counted per corpus directory) report a finding right
 # after INITED and exit 86, so run.py restarts exactly N times; the next run exits 0. Deterministic, no timing involved.
@@ -345,15 +347,21 @@ class BudgetTests(unittest.TestCase):
         run_json = json.loads((Path(index["runs"][0]["run_dir"]) / "run.json").read_text())
         self.assertEqual(run_json["budget"], {"seconds": None, "cases": 100, "time_cap_s": 7 * 24 * 3600})
 
-    def test_committed_configs_use_time_budgets_and_leave_open_decisions_unset(self):
+    def test_committed_configs_use_time_budgets_and_the_d18_engine_settings(self):
         m4 = json.loads((ROOT / "runner/experiments/m4-prelim.json").read_text())
         m6 = json.loads((ROOT / "runner/experiments/m6-axis1.json").read_text())
         self.assertEqual((m4["reps"], m4["budget"]), (1, {"seconds": 600}))
         self.assertEqual((m6["reps"], m6["budget"]), (5, {"seconds": 600}))
-        self.assertEqual(list(m4["arms"]), ["baseline"])               # FA arm in M4: R4 decision
+        self.assertEqual(list(m4["arms"]), ["baseline"])               # D18 8: M4 = baseline only
         for cfg in (m4, m6):
-            self.assertFalse({"libfuzzer", "parallel", "seed_stride", "seed_corpora"} & set(cfg))
-            self.assertIsNone(cfg["seed_dir"])                          # location pending: --seed-dir required
+            # D18 (10-26): parallel 4, -len_control=100 for both arms, timeout/rss/max_len recorded explicitly
+            self.assertEqual(cfg["parallel"], 4)
+            self.assertEqual(cfg["libfuzzer"], {"timeout": 5, "rss_limit_mb": 2048, "max_len": 4096, "len_control": 100})
+            parallel, libfuzzer, _ = experiment.parse_run_options(cfg, cfg["reps"])   # accepted by the real validator
+            self.assertEqual((parallel, libfuzzer), (4, cfg["libfuzzer"]))
+            self.assertIn("--libfuzzer-arg=-len_control=100", experiment.libfuzzer_flags(libfuzzer))
+            self.assertFalse({"seed_stride", "seed_corpora"} & set(cfg))
+            self.assertIsNone(cfg["seed_dir"])                          # default lookup (D18 4); seeds not yet committed
         self.assertIn("len_control", m6["note"])
 
     # --- seeds -------------------------------------------------------------------------------------------

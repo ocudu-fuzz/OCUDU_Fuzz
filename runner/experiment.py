@@ -31,7 +31,8 @@ Reproducibility (all of it is written to experiment.json and run.json):
     NOTE: the same flags do not mean the same engine settings. A binary that defines LLVMFuzzerCustomMutator (the
     field-aware arm) runs libFuzzer with -len_control=0 unless -len_control is given explicitly, a baseline binary
     with 100. If "libfuzzer.len_control" is absent in such an experiment, experiment.json gets
-    engine_default_differs: ["len_control"] and a warning is printed (the value is a team decision, not set here).
+    engine_default_differs: ["len_control"] and a warning is printed. D18 1 sets len_control 100 in
+    m4-prelim/m6-axis1, so the warning only applies to configs without an explicit value.
   - Seeds: rep k runs with --seed = base_seed + seed_stride * k (the same for every arm); within a run, segment n
     (after n restarts) uses libFuzzer -seed = rep seed + n. The default stride 1,000,000 is larger than any segment
     count seen with a 600 s budget (~3,600 restarts for MAC without the known-crash skip, measured with R1's
@@ -44,7 +45,7 @@ Reproducibility (all of it is written to experiment.json and run.json):
     experiment.json (empty_seed_targets) and on stderr.
 
 Usage
-  python3 runner/experiment.py runner/experiments/m4-prelim.json --seed-dir /path/to/seeds   # seed location pending
+  python3 runner/experiment.py runner/experiments/m4-prelim.json --seed-dir /path/to/seeds   # until seeds are committed (D18 4)
   python3 runner/experiment.py runner/experiments/m4-prelim.json --seed-dir /path/to/seeds --coverage   # + llvm-cov
   python3 runner/experiment.py <exp.json> --arms baseline --seed-dir /tmp/seeds --out /tmp/exp
 
@@ -226,8 +227,9 @@ def prepare_inputs(cfg, arms, build_dir, seed_dir, exp_dir, cov_build_dir=None, 
                 raise ValueError(
                     "no seed corpus for %s: no seed_corpora/seed_dir entry and none under corpus/<layer>/. "
                     "Starting from an empty corpus would silently change the experiment; pass --seed-dir <dir> "
-                    "(<dir>/%s/ or <dir>/%s/) or set seed_corpora (the shared seed location is still a team "
-                    "decision). --allow-empty-seeds is for smoke tests only." % (logical, logical, name))
+                    "(<dir>/%s/ or <dir>/%s/) or set seed_corpora (D18 4: seeds go to "
+                    "corpus/<layer>/<baseline binary name>/; until they are committed, pass --seed-dir). "
+                    "--allow-empty-seeds is for smoke tests only." % (logical, logical, name))
         if source is not None and not source.is_dir():
             raise ValueError("seed directory does not exist: %s" % source)
         snapshot = exp_dir / "seeds" / str(i)
@@ -313,7 +315,8 @@ def main():
         print("WARNING: empty seed corpus for %s (explicit empty directory or --allow-empty-seeds): the campaigns "
               "start from nothing" % ", ".join(empty_targets), file=sys.stderr)
     # A binary with LLVMFuzzerCustomMutator runs with -len_control=0 by default, a plain one with 100: identical flags
-    # do not give identical engine settings. Only a warning here; the value is a team decision.
+    # do not give identical engine settings. Only a warning here; D18 1 sets 100 in m4/m6, so it applies only to
+    # configs without an explicit value.
     index["engine_default_differs"] = []
     if "len_control" not in libfuzzer and "ok: custom mutator present" in mutator_checks.values():
         index["engine_default_differs"] = ["len_control"]

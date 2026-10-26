@@ -72,15 +72,15 @@ WSL2 처럼 리포트 도중 멈추는 환경에서는 `oracle/noise_baseline.py
 정확한 디렉터리를 읽고 초기 corpus 해시를 각 record에 남긴다. 실험은 해시가 다르면 실패한다.
 coverage의 타깃 누락·빈 corpus는 종료 코드 2이며, 성공 코드가 반환돼도 필수 측정값이 없으면 실험은 실패한다.
 
-결정 필요(R4): 최종 coverage 재실행 바이너리와 대상 파일 범위, 타깃 병렬도.
+결정 필요(R4): 최종 coverage 재실행 바이너리와 대상 파일 범위. (타깃 병렬도는 D18 ③ 으로 4 고정, 아래 "시간 예산 실험")
 
 ## 시간 예산 실험 (m4-prelim / m6-axis1)
 
 `m4-prelim.json` = 타깃 7개 × baseline arm, 600초 × 1회. `m6-axis1.json` = 7개 × baseline·field-aware, 600초 × 5회
-(출처: `eval/baseline-design.md`). M4 에 FA arm 을 넣을지는 R4 결정이라 arm 구성은 그대로다.
+(출처: `eval/baseline-design.md`). D18 ⑧(10-26): M4 는 baseline 7타깃 × 600초 × 1회이고 FA 는 소수 타깃 확인만 하므로 `m4-prelim.json` 은 baseline arm 만 둔다.
 예산은 타깃마다 따로 센다(`run.py` 가 타깃별 deadline, 크래시 후 재시작해도 deadline 까지 사용).
 
-**실행 전 필수: 시드 위치.** 공유 시드 위치는 팀 결정 대기라 JSON 의 `seed_dir` 는 `null` 이다. 시드를 못 찾으면
+**실행 전 필수: 시드 위치.** D18 ④ 로 시드는 `corpus/<layer>/<기본 바이너리 이름>/`(1MB 이하)에 커밋하기로 결정됐고 커밋은 D22 목표 10-28 이다. JSON 의 `seed_dir` 는 `null`(기본 탐색 규칙 사용)이다. 시드를 못 찾으면
 (`corpus/<layer>/…` 가 비어 있는 지금 main 이 그렇다) 실험은 조용히 빈 corpus 로 돌지 않고 preflight 에서 실패한다:
 ```bash
 python3 runner/experiment.py runner/experiments/m4-prelim.json --seed-dir /path/to/seeds   # <dir>/<논리 id>/ 또는 <dir>/<기본 바이너리>/
@@ -97,15 +97,17 @@ seed 범위가 겹치지 않는다(재시작 수 ~3,600 은 R1 임시 MAC 하니
 "len_control"}` 를 줄 수 있다. 있는 키만 `run.py` 에 넘어가며 모든 arm·rep 에 **같은 플래그**로 전달된다(`--parallel N` CLI 가 우선; `0`/미지정이면 설정의 `parallel` 값, 설정에도 없으면 러너 기본값;
 실제 동시 실행 수는 타깃 수로 제한되어 `run.json` 의 `parallel` 에 기록, 요청값은 `parallel_requested`). 같은 플래그가 **같은 엔진 설정을 보장하지는
 않는다** — 아래 `len_control`.
-m4/m6 JSON 에는 값을 넣지 않았다 — `len_control`·`max_len`·병렬도는 R4·R2 결정 대기. 안 주면 `run.py` 기본값(timeout 5,
-rss_limit_mb 2048, max_len 4096, `-len_control` 미지정, 병렬 = min(타깃 수, CPU/2))이다.
+**D18(10-26) 결정값.** `m4-prelim.json`·`m6-axis1.json` 은 `"parallel": 4`, `"libfuzzer": {"timeout": 5, "rss_limit_mb": 2048,
+"max_len": 4096, "len_control": 100}` 을 명시한다(D18 ①③: `-len_control=100` 을 두 arm 에 명시, 병렬도 4 고정). timeout·rss_limit_mb·max_len 은 `run.py` 기본값과
+같은 값이지만 기록·재현을 위해 일부러 명시한 것이다. 키를 빼면 `run.py` 기본값(병렬 = min(타깃 수, CPU/2), `-len_control` 미지정)이 쓰인다.
+ASLR 상태 기록(D18 ③)은 이 PR 에 구현돼 있지 않다(별도 작업).
 
-**`len_control` 비대칭 (값은 미정, R4 결정).** `LLVMFuzzerCustomMutator` 를 가진 바이너리(FA arm)는 `-len_control` 을 명시하지 않으면
+**`len_control` 비대칭 (값은 D18 ① 로 100 확정).** `LLVMFuzzerCustomMutator` 를 가진 바이너리(FA arm)는 `-len_control` 을 명시하지 않으면
 libFuzzer 가 기본값을 0 으로 바꾼다(로그: `INFO: found LLVMFuzzerCustomMutator … Disabling -len_control by default.`). baseline 은 100.
 직접 관찰(상태 줄 `lim:` 값, 같은 시드, `-max_len=4096`, 이 컨테이너의 libFuzzer 18): FA 미지정·`-len_control=0` → `lim` 이 처음부터 4096 으로 고정,
 FA `-len_control=100` 과 baseline 미지정 → `lim` 이 460, 468/476, 484 … 로 점진 증가. 이 INFO 줄은 `-len_control` 을 명시해도 계속 찍히므로
 줄만으로 실제 값을 알 수 없다. libFuzzer 소스(FuzzerDriver.cpp)는 이 컨테이너에 없어 플래그 해석 순서는 **소스 미확인**(관찰만).
-그래서 `libfuzzer.len_control` 없이 FA 바이너리를 포함하면 `experiment.json` 에 `engine_default_differs: ["len_control"]` 를 기록하고 경고를 출력한다.
+그래서 `libfuzzer.len_control` 없이 FA 바이너리를 포함하면 `experiment.json` 에 `engine_default_differs: ["len_control"]` 를 기록하고 경고를 출력한다. D18 설정은 `len_control: 100` 을 명시하므로 이 경고는 나오지 않는다.
 
 **기록.** `experiment.json`: `budget`, `reps`, `seed_rule`, `parallel_requested`, `libfuzzer_requested`, `allow_empty_seeds`, `empty_seed_targets`, `engine_default_differs`,
 실제 적용값 `effective`(첫 run 의 `run.json` 에서 읽음; 이후 run 이 다르면 실패)와 run 별 `parallel`·`libfuzzer`·`max_segments`.
@@ -115,13 +117,13 @@ FA `-len_control=100` 과 baseline 미지정 → `lim` 이 460, 468/476, 484 …
 **예상 소요 (계산값, 실측 아님).** 예산은 타깃당 600초이고 arm·rep 은 순차, arm 안의 타깃은 병렬이다. 병렬도 P 일 때 한 arm·rep 은
 약 ⌈7/P⌉ × 10분(+ 종료 여유 최대 30초). R4 문서의 140분/700분은 타깃까지 순차(P=1)일 때 값이다.
 
-| 실험 | P=1 (R4 문서 가정) | P=4 (CPU 8개 기본값) | P=7 (CPU ≥14개 기본값) |
+| 실험 | P=1 (R4 문서 가정) | P=4 (D18 고정) | P=7 (CPU ≥14개 기본값) |
 |---|---|---|---|
 | M4 baseline 7개 × 1회 | 70분 | 20분 | 10분 |
 | M4 두 arm (FA 포함 시) | 140분 | 40분 | 20분 |
 | M6 7개 × 2 arm × 5회 | 700분 | 200분 | 100분 |
 
-(coverage 재실행 시간 제외. 병렬 실행은 exec/s 에 영향을 주므로 R4 "동일 머신 단독 실행"과의 정합은 병렬도 결정 때 함께 정해야 한다.)
+(coverage 재실행 시간 제외. 병렬 실행은 exec/s 에 영향을 주지만 D18 ③ 으로 병렬도는 4 로 고정되고, 같은 실험의 모든 arm·rep 은 동일 머신에서 돌린다(D22).)
 
 ## B안 타깃 이름·설정 동기화
 
