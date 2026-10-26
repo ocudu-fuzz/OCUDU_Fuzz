@@ -1,6 +1,6 @@
 {
   "name": "m6-axis1",
-  "note": "R4 baseline-design.md M6 축1: 100,000 케이스 x 3회. field-aware 바이너리 이름은 P5 구현 후 확정 (예: <target>_fa_fuzzer).",
+  "note": "R4 baseline-design.md M6 축1: 7개 논리 타깃 x 기본/field-aware (B안, 이름은 harness/common/targets.json). FA mutator 인계 필요. 100,000 케이스 x 3회는 기존값 유지이며 R4 예산·반복 확정 후 별도 조정.",
   "reps": 3,
   "budget": {"cases": 100000},
   "seed_dir": null,
@@ -8,11 +8,21 @@
   "arms": {
     "baseline": {
       "mac_ul_sch": "mac_ul_sch_pdu_fuzzer",
-      "rlc_am_status_sn12": "rlc_am_status_sn12_fuzzer"
+      "rlc_um_data_sn6": "rlc_um_data_sn6_fuzzer",
+      "rlc_um_data_sn12": "rlc_um_data_sn12_fuzzer",
+      "rlc_am_data_sn12": "rlc_am_data_sn12_fuzzer",
+      "rlc_am_data_sn18": "rlc_am_data_sn18_fuzzer",
+      "rlc_am_status_sn12": "rlc_am_status_sn12_fuzzer",
+      "rlc_am_status_sn18": "rlc_am_status_sn18_fuzzer"
     },
     "field-aware": {
       "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer",
-      "rlc_am_status_sn12": "rlc_am_status_sn12_fa_fuzzer"
+      "rlc_um_data_sn6": "rlc_um_data_sn6_fa_fuzzer",
+      "rlc_um_data_sn12": "rlc_um_data_sn12_fa_fuzzer",
+      "rlc_am_data_sn12": "rlc_am_data_sn12_fa_fuzzer",
+      "rlc_am_data_sn18": "rlc_am_data_sn18_fa_fuzzer",
+      "rlc_am_status_sn12": "rlc_am_status_sn12_fa_fuzzer",
+      "rlc_am_status_sn18": "rlc_am_status_sn18_fa_fuzzer"
     }
   }
 }

@@ -15,11 +15,14 @@
 #   CC / CXX       기본 clang-18 / clang++-18
 #   JOBS           병렬 빌드 수 (기본: nproc)
 #   OCUDU_FUZZ_EXTRA_LAYERS  커밋하지 않는 로컬 실험용 하니스 디렉터리(;로 구분)
+#   REQUIRE_FIELD_AWARE     ON 이면 공통 목록의 7쌍(14개)이 모두 등록돼야 configure 성공
 #
 # 결과: ${BUILD_DIR}/harnesses/ 에 하니스 바이너리 + manifest.tsv
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=scripts/fa_build_info.sh
+source "${ROOT}/scripts/fa_build_info.sh"
 OCUDU_DIR="${ROOT}/third_party/ocudu"
 OCUDU_PIN="ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d"
 
@@ -87,6 +90,7 @@ cmake -S "${OCUDU_DIR}" -B "${BUILD_DIR}" -G Ninja \
     -DENABLE_LIBNUMA=OFF -DENABLE_TRX_DRIVER=OFF -DENABLE_PLUGINS=OFF -DENABLE_EXPORT=OFF \
     -DCMAKE_PROJECT_ocudu_INCLUDE="${ROOT}/harness/common/cmake/ocudu_fuzz_hook.cmake" \
     -DOCUDU_FUZZ_ROOT="${ROOT}" \
+    -DOCUDU_FUZZ_REQUIRE_FIELD_AWARE="${REQUIRE_FIELD_AWARE:-OFF}" \
     -DOCUDU_FUZZ_EXTRA_LAYERS="${OCUDU_FUZZ_EXTRA_LAYERS:-}"
 
 # 3. 하니스와 그 의존 라이브러리만 빌드 (gNB 전체 빌드 아님)
@@ -100,6 +104,10 @@ cmake --build "${BUILD_DIR}" --target ocudu_fuzz_harnesses -j "${JOBS}"
     echo "assert_level=${ASSERT_LEVEL}"
     echo "compiler=$(${CXX} --version | head -1)"
     echo "build_mode=${BUILD_MODE}"
+    echo "extra_layers=${OCUDU_FUZZ_EXTRA_LAYERS:-}"
+    echo "require_field_aware=${REQUIRE_FIELD_AWARE:-OFF}"
+    # field-aware binary -> mutator sources/libs (harness/common: ocudu_fuzz_add_field_aware)
+    print_fa_mutators "${BUILD_DIR}/harnesses/field_aware.tsv"
     if [[ "${BUILD_MODE}" == "fuzz" ]]; then
         echo "sanitizers=fuzzer,address,undefined(no-recover)"
     else

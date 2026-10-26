@@ -26,6 +26,8 @@ Usage
   python3 runner/experiment.py <exp.json> --arms baseline --seed-dir /tmp/seeds --out /tmp/exp
 
 Output: <out>/<name>-<stamp>/{experiment.json, <arm>/rep<k>/ (runner output), metrics.*}
+Preflight also checks the arm/binary pairing: every "baseline" binary must NOT define LLVMFuzzerCustomMutator
+and every "field-aware" binary must (nm --defined-only); otherwise the experiment is refused.
 Arms run one after another (never concurrently) so exec/s is not polluted (R4 "동일 머신 단독 실행").
 A run with a finding classified from a report cut off by a kill (warning report_despite_kill, contract §3.1, seen on
 WSL2) fails the experiment: the process stalled at the crash and was killed at deadline+grace, so that target's
@@ -46,6 +48,51 @@ from types import SimpleNamespace
 import run as runner
 
 ROOT = Path(__file__).resolve().parent
+# Arm name -> must the binary define LLVMFuzzerCustomMutator? Other arm names are not checked.
+ARM_CUSTOM_MUTATOR = {"baseline": False, "field-aware": True}
+
+
+def custom_mutator_state(path):
+    """How LLVMFuzzerCustomMutator is defined in an ELF binary (nm --defined-only), or None for non-ELF files
+    (test mocks). 'global' = T/W (what libFuzzer's weak reference can resolve to), 'local' = t/w/V/v and other
+    non-exported forms, 'absent' = not defined. A stripped binary (no defined symbols at all) is an error."""
+    with open(path, "rb") as f:
+        if f.read(4) != b"\x7fELF":
+            return None
+    try:
+        p = subprocess.run(["nm", "--defined-only", str(path)], capture_output=True, text=True)
+    except OSError as exc:
+        raise ValueError("nm is required to check custom mutators: %s" % exc)
+    if p.returncode != 0:
+        raise ValueError("nm failed for %s: %s" % (path, p.stderr.strip()))
+    rows = [line.split() for line in p.stdout.splitlines()]
+    if not any(len(parts) == 3 for parts in rows):
+        raise ValueError("%s has no symbols (stripped?): cannot verify the custom mutator" % path)
+    kinds = [parts[1] for parts in rows if len(parts) == 3 and parts[2] == "LLVMFuzzerCustomMutator"]
+    if any(kind in "TW" for kind in kinds):
+        return "global"
+    return "local" if kinds else "absent"
+
+
+def check_custom_mutators(arms, manifest):
+    """Refuse a baseline binary with a custom mutator or a field-aware binary without one."""
+    checks = {}
+    for arm, mapping in arms.items():
+        want = ARM_CUSTOM_MUTATOR.get(arm)
+        if want is None:
+            continue
+        for binary in mapping.values():
+            state = custom_mutator_state(manifest[binary]["path"])
+            if state is None:
+                checks[binary] = "skipped: not an ELF file"
+                continue
+            if want and state != "global":
+                raise ValueError("%s arm binary %s %s a global LLVMFuzzerCustomMutator (T/W)" %
+                                 (arm, binary, "has only a local/non-exported" if state == "local" else "does not define"))
+            if not want and state != "absent":
+                raise ValueError("%s arm binary %s defines LLVMFuzzerCustomMutator" % (arm, binary))
+            checks[binary] = "ok: custom mutator %s" % ("present" if want else "absent")
+    return checks
 
 
 def prepare_inputs(cfg, arms, build_dir, seed_dir, exp_dir, cov_build_dir=None):
@@ -60,6 +107,7 @@ def prepare_inputs(cfg, arms, build_dir, seed_dir, exp_dir, cov_build_dir=None):
         missing = set(mapping.values()) - manifest.keys()
         if missing:
             raise ValueError("%s has unknown binaries: %s" % (arm, sorted(missing)))
+    mutator_checks = check_custom_mutators(arms, manifest)
 
     cov_maps = {}
     if cov_build_dir is not None:
@@ -101,7 +149,7 @@ def prepare_inputs(cfg, arms, build_dir, seed_dir, exp_dir, cov_build_dir=None):
                     shutil.copyfile(p, snapshot / p.name)
         seeds[logical] = {"source": str(source) if source is not None else None,
                           "snapshot": str(snapshot), **runner.corpus_manifest(snapshot)}
-    return seeds, cov_maps
+    return seeds, cov_maps, mutator_checks
 
 
 def main():
@@ -148,12 +196,13 @@ def main():
         raise SystemExit(2)
 
     try:
-        seeds, cov_maps = prepare_inputs(cfg, arms, args.build_dir, seed_dir, exp_dir,
+        seeds, cov_maps, mutator_checks = prepare_inputs(cfg, arms, args.build_dir, seed_dir, exp_dir,
                                         args.cov_build_dir if args.coverage else None)
     except (OSError, ValueError, TypeError, SystemExit) as exc:
         fail("experiment preflight failed: %s" % exc)
     index["seed_corpora"] = seeds
     index["coverage_targets"] = cov_maps
+    index["custom_mutator_checks"] = mutator_checks
     (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
 
     for k in range(reps):
