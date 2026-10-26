@@ -11,7 +11,7 @@
 | 고정 조건 | 동일 seed corpus, 동일 실행 시간(또는 동일 케이스 수) |
 | 측정 지표 | valid ratio, unique crash 수, coverage(line/branch), 첫 crash까지 걸린 시간 |
 | 가설 | field-aware가 같은 시간 내 valid ratio·coverage·crash 발견 모두 우세 — "파서 앞단 즉시 discard" 회피 여부가 관건 |
-| 위험 | random이 우연히 먼저 터지는 case 존재 가능 → 반복 실행(N회) 후 평균·분산으로 판단, 1회 비교는 근거로 못 씀 |
+| 위험 | default(libFuzzer 기본 변형)가 우연히 먼저 터지는 case 존재 가능 → 반복 실행(N회) 후 평균·분산으로 판단, 1회 비교는 근거로 못 씀 |
 
 ## 축 2 — 우리 crash를 오픈소스가 잡아내나
 
@@ -25,11 +25,13 @@
 ## 측정 조건 고정
 - 동일 머신, 동일 sanitizer 빌드
 - 동일 corpus로 시작해서 갈라지게
-- 최소 3회 실행 평균(분산 보고)
-- crash dedup: ASan stack hash 기준, minimization 후 집계
+- M4 예비는 1회(경향 확인용, 비교 결론 없음), M6 본 실험은 5회 반복(분산 보고). 3회는 유의성을 주장할 수 없어 쓰지 않는다
+- crash dedup: ASan stack hash 기준, **최소화 전 해시**로 집계(D18). 최소화는 3/3 같은 해시일 때만 채택되므로 해시가 바뀌지 않고, 재현·보고용 산출물로만 쓴다
 - "원인 불명 UE 종료"는 root cause 규명 전까지 unique crash로 집계 안 함
 
-## 실행 파라미터 (R1 실측 반영, 2026-10-14) — 초안, decision-log 기록 전
+## 실행 파라미터 (R1 실측 반영 2026-10-14, D18 반영 2026-10-26)
+
+> D18(decision-log, #46)로 확정·제안된 값을 반영했다. 병렬도·len_control·시드 위치의 근거는 #27 R4 결정과 R2 회신(2026-10-26).
 
 ### 왜 케이스 수에서 시간으로 바꿨나
 R1 실측(#15, #18): RLC 52K~429K exec/s, MAC 8,174 exec/s(known 크래시 skip 시 78,436).
@@ -38,25 +40,43 @@ R1 실측(#15, #18): RLC 52K~429K exec/s, MAC 8,174 exec/s(known 크래시 skip 
 ### 실험 규모
 | 항목 | M4 예비 | M6 본 실험 |
 |---|---|---|
-| 예산 | 타깃·arm당 10분 | 타깃·arm당 10분 |
+| 예산 | 타깃당 600초 | 타깃·arm당 600초 |
 | 반복 | 1회 | 5회 |
 | 타깃 | MAC 1 + RLC 6 = 7개 | 동일 |
-| arm | default 바이트 변형 vs field-aware | 동일 |
-| 총 소요(순차) | 7×2×10분 = 140분 | 7×2×5×10분 = 700분(약 11.7시간) |
+| arm | baseline 7개만. field-aware는 mutator 완성 전이라 제외(아래 passthrough 확인만 예외) | baseline vs field-aware |
+| 총 소요(병렬도 4) | 약 40분(두 arm 기준, R1 계산값) | 약 200분(R1 계산값) |
+| 총 소요(순차, 참고) | 7×2×10분 = 140분 | 7×2×5×10분 = 700분 |
 
 - 연장 규칙: 10분 시점에도 coverage가 계속 오르는 타깃만 연장하되, 두 arm에 동일하게 적용한다.
-- 값은 R1 머신 기준 잠정치. 머신·코어 수가 확정되면 재계산한다.
+- 소요 시간은 R1이 순차 소요를 병렬도 4로 나눠 계산한 값이며 실측이 아니다. 첫 M4 배치의 실제 소요로 확인한다.
+- 시드 목록·run.json의 `libfuzzer`·`parallel`·`budget` 기록은 R1 runner(#41)를 따른다.
+
+### 고정 실행 조건 (D18, 두 arm 공통)
+| 항목 | 값 | 이유·비고 |
+|---|---|---|
+| `-len_control` | 두 arm 모두 100 명시 | custom mutator를 링크한 바이너리는 미지정 시 기본값이 100→0으로 바뀌어 입력 길이 분포가 달라진다(R1 #41 관측: FA 미지정 시 lim 4096 고정, baseline은 점진 증가). 비교축 1은 mutation 전략만 달라야 한다 |
+| `-max_len` / `-timeout` / `-rss_limit_mb` | 4096 / 5 / 2048 | 현재 기본값 그대로 두고 JSON `libfuzzer` 키에 명시해 기록 |
+| 타깃 병렬도 | 4, 모든 arm·rep 동일 | run.json에 기록. exec/s는 **같은 실험 안에서 arm 간에만** 비교하고, 병렬도가 다른 실험과는 절대값을 비교하지 않는다 |
+| ASLR | 강제하지 않고 상태만 run.json에 기록 | 시간 예산 실험은 어차피 비트 단위로 재현되지 않음. R1 관측(표본 작음: 시드 1개·1,000케이스)에서 ASLR이 같은 시드 결과 변동의 필요조건으로 보였음 |
+| 시드 corpus | `corpus/<layer>/<기본 바이너리 이름>/`에 커밋(1MB 이하) | 저장소에서 바로 재현. `seed_corpus_sha256` 기록. MAC은 R2가 `corpus/mac/mac_ul_sch_pdu_fuzzer/`에 M4 배치 전(~10/29) 커밋, RLC는 R3 생성기 출력의 저장소 내 복사 가능 여부 R3 확인 대기 |
+| skip-known | 두 arm 모두 ON, 목록 실험 전 동결 | 동결 목록 = `oracle/known_signatures.json`의 MAC-LBSR-A(ul_bsr.cpp:89)·MAC-LBSR-B(:112). 추가 시 실험 전 #27에 공지 |
+
+### passthrough 대조 (소수 타깃)
+mutator를 링크만 해도 결과가 달라질 수 있다(R1 #39 관측, 표본 작음: passthrough FA ≠ baseline). 전략 효과와 mutator 경로 효과를 분리하기 위해,
+mutator가 나오면 M4에서 소수 타깃(예: `mac_ul_sch`, `rlc_am_status_sn18`) 1회로 크기를 먼저 본다.
+영향이 크면 M6에 passthrough arm을 해당 타깃에만 추가한다. 크기 판단 기준은 M4 결과를 보고 회의에서 정한다.
 
 ### 공정성 규칙 (두 arm 공통)
-1. 동일 seed 목록, 동일 시간 예산, 동일 머신, arm 순차 실행(exec/s 오염 방지)
-2. MAC의 known 크래시 skip 정책은 두 arm 모두 동일하게 적용(제안: ON). R2 동의 + decision-log 대기.
-   known 적중 횟수·첫 적중 시각은 arm별로 기록한다.
+1. 동일 seed 목록, 동일 시간 예산, 동일 머신, 동일 병렬도. exec/s 오염은 병렬도 고정과 "같은 실험 안 비교"로 통제한다(순차 실행 가정은 폐기)
+2. MAC의 known 크래시 skip 정책은 두 arm 모두 ON(R2 동의, 2026-10-26). known 적중 횟수·첫 적중 시각은 arm별로 기록한다.
 3. field-aware arm이 기본 바이트 변형(LLVMFuzzerMutate)으로 되돌아가는 비율 p를 고정하고 기록한다.
    p 값은 R2의 mutator 구현 후 확정한다. 기록하지 않으면 두 arm 차이를 'mutation 전략'만의 효과라고 주장할 수 없다.
 4. 난수는 libFuzzer가 넘기는 Seed로만 초기화한다(결정론, #7 질문 3).
 
 ### 통계 보고
-- 5회 반복: 평균 ± 표준편차 + 최솟값~최댓값을 함께 표기한다.
+- 5회 반복: exec/s·valid ratio·coverage는 평균 ± 표준편차 + 최솟값~최댓값을 함께 표기한다.
+- 첫 crash 시각은 예외다. 미발견 run을 예산값으로 바꾸지 않고 `first_new_crash_s`로 "발견 k/n + 발견 run 중앙값"만 보고한다. #40 기준 시간 지표가 무효인 run은 "(시간 확인 m)"으로 표기한다. 정의는 `metrics-definitions.md`.
+- M4 예비(1회)는 평균·분산·검정을 내지 않고 값만 제시한다.
 - 5 vs 5이면 Mann-Whitney 정확검정의 최소 양측 p ≈ 0.008로 유의성 판단이 가능하다.
   (3 vs 3은 최소 p = 0.1이라 유의성을 주장할 수 없다.)
 
