@@ -18,6 +18,7 @@ W1(10/05)·W2(10/12) R3 범위에 해당하는 문서·필드 스키마·파서 
 2. [진입점](entrypoints.md): 고정 소스의 정확한 함수 위치, 실제 호출자, 파서와 엔티티 상태의 차이.
 3. [config 인계안](config-entry-handoff.md): R4에게 필요한 6 profile/entry 매핑. R4 파일은 직접 수정하지 않았다.
 4. [하니스 안내](../../../harness/rlc/README.md): 소스/seed 생성 및 R1 통합 조건.
+5. [mutation API v2.1 RLC 확장 제안](mutation-api-v2.1-proposal.md): MAC 6개와 분리한 SN/SO·SI·STATUS NACK 연산, R3 resolve 담당, 단계별 수용 기준을 정리함.
 
 ## 스키마 읽는 법과 재검증
 
