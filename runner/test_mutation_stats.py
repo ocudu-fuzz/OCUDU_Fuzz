@@ -1,4 +1,4 @@
-"""Mutation counter (contract H11 proposal) on the runner side: separate file, H10 file untouched."""
+"""Mutation counter (contract v1.2 H11, D21) on the runner side: separate file, H10 file untouched."""
 import json
 from pathlib import Path
 import struct

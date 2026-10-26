@@ -104,7 +104,7 @@ inline void count_input(bool accepted)
 
 namespace detail {
 
-/// PROPOSED (contract H11, v1.2 proposal; name and call site are a team decision, R2): two uint64 counters
+/// Contract v1.2 H11 (D21; name and call site decided by R2): two uint64 counters
 /// {mutate calls, fallbacks} in a MAP_SHARED file mapping, separate from the H10 file above (whose 16-byte layout and
 /// env variable are unchanged). Same mechanism as input_counter, other environment variable.
 struct mutation_counter {
@@ -141,9 +141,11 @@ inline mutation_counter& mutations()
 
 } // namespace detail
 
-/// PROPOSED API (contract H11, v1.2 proposal): a field-aware mutator reports every mutate() call; `fallback` = the
-/// call could not apply a field mutation and used libFuzzer's default mutation instead (R4 "fallback ratio").
-/// Nothing in this repository calls it yet: the call belongs to the R2/R3 mutator. Does not touch count_input().
+/// Contract v1.2 H11 (D21): the common mutate() is to report every call (decided call site: inside the common
+/// mutate()); `fallback` = the call could not apply a field mutation and used libFuzzer's default mutation instead
+/// (R4 "fallback ratio").
+/// Not called yet: mutation/common still calls its own temporary counter (ocudu_mutate::count_mutation) and is to
+/// migrate to this one. Does not touch count_input().
 /// The runner turns the counts into metrics.csv `fallback_ratio` (file named by OCUDU_FUZZ_MUTATION_STATS_FILE:
 /// two little-endian uint64 {calls, fallback}). Without that variable the counts stay in memory only.
 inline void count_mutation(bool fallback)

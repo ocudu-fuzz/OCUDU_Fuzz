@@ -6,7 +6,7 @@ Reads runner output (results.jsonl, summary.json, coverage.json) and computes, p
   metric            definition used here                                              source
   valid_ratio       accepted / inputs reported by the harness (contract H10)          results.jsonl "valid"
   fallback_ratio    sum(fallback) / sum(mutate calls) of the field-aware mutator       results.jsonl "mutation"
-                    (contract H11 proposal; empty for baseline / non-reporting binaries)
+                    (contract v1.2 H11, D21; empty for baseline / non-reporting binaries)
   exec_per_sec      cases / wall-clock seconds incl. restarts ("mutation·실행·판정 전체") results.jsonl
   line/branch/func  llvm-cov %, MAC/RLC sources only                                  coverage.json
   unique_crash      distinct stack_hash among findings (all / known / new)            results.jsonl
@@ -89,7 +89,7 @@ def run_metrics(run_dir):
             "seed": recs[0].get("seed"),
             "seed_corpus_sha256": recs[0].get("seed_corpus_sha256"),   # single runs; experiments use experiment.json
             "valid_ratio": round(vacc / vin, 4) if vin else None,
-            # field-aware mutator only (contract H11 proposal): fallback mutate() calls / all mutate() calls. None for the
+            # field-aware mutator only (contract v1.2 H11, D21): fallback mutate() calls / all mutate() calls. None for the
             # baseline arm and for binaries that do not report (never 0 as a stand-in).
             "fallback_ratio": round(mfall / mcalls, 4) if mcalls else None,
             "mutate_calls": mcalls or None,
@@ -167,7 +167,7 @@ def experiment_metrics(exp_dir):
             "first_new_crash_median_s": median_of([r["first_new_crash_s"] for r in rs]),
             "first_crash_median_s": median_of([r["first_crash_s"] for r in rs]),
             # runs that found one AND have a time value: the median is over these (m <= k). They differ when a finding's
-            # time is unknown (e.g. a run whose time metrics were invalidated, contract §3.1 proposal / #40).
+            # time is unknown (e.g. a run whose time metrics were invalidated, contract v1.2 §3.1, D20).
             "first_new_crash_timed": sum(r["first_new_crash_s"] is not None for r in rs),
             "first_crash_timed": sum(r["first_crash_s"] is not None for r in rs),
             "wall_s": agg([r["wall_s"] for r in rs]),
@@ -259,18 +259,19 @@ def markdown_experiment(result):
     invalid_only = [r for r in result["rows"] if r.get("timing_invalid") and not r.get("truncated")]
     if invalid_only:
         lines += ["", "## 시간 지표 무효 (리포트 도중 -9/137 로 죽음, 재시작함, 계약 §3.1)", "",
-                  "아래 실행은 발견 시각을 알 수 없어 첫 crash 시간·exec/s 평균에서 뺐다 (캠페인은 계속 진행되어 절단은 아님).", ""]
+                  "아래 실행은 발견 시각을 알 수 없어 첫 crash 중앙값·exec/s 에서 뺐다 (캠페인은 계속 진행되어 절단은 아님).", ""]
         lines += ["- %s rep%s `%s`: %s" % (r["arm"], r["rep"], r["target"], r["timing_invalid"]) for r in invalid_only]
     if cut:
         lines += ["", "## ⚠ 절단된 캠페인 (리포트 도중 강제 종료, 계약 §3.1) — 비교 통계에 쓰지 말 것", "",
                   "아래 실행은 크래시 시점에 프로세스가 멈춰 deadline+grace 에 kill 된 **절단 캠페인**이다. finding 은 집계했지만",
-                  "발견 시각을 알 수 없어 첫 crash 시간·exec/s 평균에서 뺐고, cases·coverage·valid ratio·unique crash 도 그 시점까지만의",
+                  "발견 시각을 알 수 없어 첫 crash 중앙값·exec/s 에서 뺐고, cases·coverage·valid ratio·fallback ratio·unique crash 도 그 시점까지만의",
                   "값이라 다른 실행과 비교할 수 없다. 표의 해당 (arm, target) 에 ⚠절단 표시. 또 `crash 발견` 횟수에는 포함되지만",
-                  "`첫 crash` 평균의 n 에는 빠지므로 두 값이 어긋날 수 있다.", ""]
+                  "중앙값의 m(시간 확인)에는 빠지므로 두 값이 어긋날 수 있다.", ""]
         lines += ["- %s rep%s `%s`: %s" % (r["arm"], r["rep"], r["target"], r["timing_invalid"]) for r in cut]
-    lines += ["", "첫 신규 crash(known 제외)는 \"발견 k/n(run 수)\"와 발견된 실행의 **중앙값**으로 보고한다 (평균·표준편차·유의성 검정 없음, R4 제안·R1 동의).",
+    lines += ["", "첫 신규 crash(known 제외)는 \"발견 k/n(run 수)\"와 발견된 실행의 **중앙값**으로 보고한다 (D18 ⑦; 평균·표준편차·유의성 검정 없음).",
+              "신규 = known 제외 전체 finding 클래스 (D18 ⑥ 클래스 구분은 아직 미반영).",
               "`first_crash_s`(known 포함)는 참고용이며 JSON `aggregated` 에는 이전처럼 평균·표준편차(발견된 실행만)가 남아 있다. 미발견 실행은 0초나 예산값으로 대체하지 않는다.",
-              "각 실행의 관측 시간은 rows/CSV의 wall_s에 남긴다. 미발견을 포함한 최종 통계 처리 방식은 R4 결정 필요."]
+              "각 실행의 관측 시간은 rows/CSV의 wall_s에 남긴다. 첫 crash 보고 방식은 D18 ⑦ 로 확정."]
     if result["delta"]:
         lines += ["", "## Baseline delta (arm 평균 − baseline 평균)", "",
                   "| arm | target | valid ratio | line %p | branch %p | func %p | unique crash | new crash |",

@@ -65,7 +65,7 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual([row["wall_s"] for row in result["rows"]], [10, 600, 600, 600, 600])
         markdown = metrics.markdown_experiment(result)
         self.assertIn("1 / 4", markdown)
-        self.assertIn("R4 결정 필요", markdown)
+        self.assertIn("D18 ⑦", markdown)
 
     def test_no_discoveries_remain_null_instead_of_zero_or_budget(self):
         result = metrics.experiment_metrics(self.experiment_directory([self.record(), self.record()]))
@@ -149,6 +149,7 @@ class MetricsTests(unittest.TestCase):
         result = metrics.run_metrics(self.run_directory("old", [self.record(finding=True, elapsed=7)]))["rlc_status_fuzzer"]
         self.assertEqual((result["first_crash_s"], result["timing_invalid"]), (7, None))
         self.assertIsNotNone(result["exec_per_sec"])
+
     def seeded_experiment(self, with_seed=True):
         runs = []
         for rep in range(2):
@@ -257,6 +258,18 @@ class MetricsTests(unittest.TestCase):
         markdown = metrics.markdown_experiment(result)
         self.assertIn("2/3 · 10.00 (시간 확인 1) ⚠", markdown)
         self.assertIn("10.00 (시간 확인 1/2) ⚠", markdown)
+
+    def test_normal_and_cut_runs_show_k_of_n_median_and_truncation_markers(self):
+        result = metrics.experiment_metrics(self.experiment_directory([self.record(finding=True, elapsed=10),
+                                                                       self.cut(630)]))
+        obs = result["observations"]["baseline"]["status12"]
+        self.assertEqual((obs["first_new_crash"]["found"], obs["first_new_crash_timed"]), (2, 1))
+        markdown = metrics.markdown_experiment(result)
+        self.assertIn("2/2 · 10.00 (시간 확인 1) ⚠", markdown)      # found 2/2, median of the one timed run
+        self.assertIn("10.00 (시간 확인 1/2) ⚠", markdown)          # reference column (known included)
+        self.assertIn("`status12` ⚠절단", markdown)
+        self.assertIn("중앙값의 m(시간 확인)에는 빠지므로", markdown)
+        self.assertIn("D18 ⑥ 클래스 구분은 아직 미반영", markdown)
 
     def test_fully_timed_median_has_no_warning(self):
         result = metrics.experiment_metrics(self.experiment_directory([self.record(finding=True, elapsed=10), self.record()]))

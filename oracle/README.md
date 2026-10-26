@@ -24,7 +24,7 @@ python3 oracle/triage.py classify --log <segment.log> --exit-code 86
 `함수@파일:줄` 로 정규화. M3 crash dedup 의 기준.
 
 종료코드 124(러너 강제 종료)라도 로그의 줄 맨 앞에 sanitizer/libFuzzer 리포트 헤더가 있으면 그 finding 으로 분류하고
-`report_despite_kill` 경고를 단다 (계약 §3.1, v1.2 제안 — WSL2 에서 리포트 도중 멈추는 문제). 러너는 그 record 를
+`report_despite_kill` 경고를 단다 (계약 v1.2 §3.1, D20 — WSL2 에서 리포트 도중 멈추는 문제). 러너는 그 record 를
 `timing_valid: false` 로 표시해 시간 지표에서 뺀다.
 테스트: `python3 -m unittest oracle/test_triage.py`
 
@@ -55,4 +55,4 @@ JSON 에는 minimizer 의 `seed`(기본 1, `--seed`), 단계 상한 `max_steps`,
 `custom_mutator: true` 와 경고를 남긴다. 같은 논리 타깃의 **baseline 바이너리로 최소화**하고 FA 바이너리에서는 `repro` 로 재확인하는 것을 권장한다.
 `oracle/sanitizer.env` 에 `dedup_token_length` 가 없어 libFuzzer 자체의 "다른 버그로 미끄러짐" 검사가 꺼져 있으므로 보조로 켜지만(`--dedup-token-length`),
 최종 판정은 항상 stack_hash 재현이다 (MAC `3E003E00`: 토큰을 끄면 B → A 로 미끄러지고 `slipped` 로 잡힘, 실측).
-**unique crash 를 최소화 전/후 어느 쪽으로 집계할지는 R4 결정**이라 `metrics.py` 는 여전히 최소화 전 stack_hash 기준이다.
+unique crash 는 **최소화 전 stack_hash** 로 집계하기로 확정됐고(D18 ⑤) `metrics.py` 가 그대로 그렇게 센다. 최소화 결과는 집계에 쓰지 않는다.

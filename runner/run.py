@@ -139,7 +139,7 @@ def read_valid(path):
 
 
 def read_mutation(path):
-    """Mutation counter (contract H11 proposal): two little-endian uint64 {calls, fallback}, kept in a file separate
+    """Mutation counter (contract v1.2 H11, D21): two little-endian uint64 {calls, fallback}, kept in a file separate
     from the H10 counter. None when the harness does not call ocudu_fuzz::count_mutation() (file absent / wrong size
     / no calls)."""
     try:

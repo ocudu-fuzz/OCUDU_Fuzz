@@ -1,4 +1,4 @@
-"""count_mutation() (contract H11 proposal): separate shared counter, H10 counter unchanged."""
+"""count_mutation() (contract v1.2 H11, D21): separate shared counter, H10 counter unchanged."""
 import os
 from pathlib import Path
 import shutil
