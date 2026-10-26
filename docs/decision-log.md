@@ -1,18 +1,14 @@
 # Decision Log
 
 > 결정은 여기 기록돼야 확정. 카톡·회의에서 정한 것도 총괄이 여기 옮긴다.
-> 갱신: 2026-10-26 (W4) — P5 확정(D17), 실험 설정(D18) 추가, D10~D16 회의 날짜 정정(10-13→10-12)·D16 내용 정정. 최신화는 상황판 방 담당.
+> 갱신: 2026-10-26 (W4) — 10-26 회의 결정 D13·D17~D22 반영, D10~D16 회의 날짜 정정(10-13→10-12)·D16 내용 정정. 최신화는 상황판 방 담당.
 
 ## 🔴 미결 (OPEN)
 
 | ID | 무엇을 정하나 | 현재 제안 | 결정권자 | 열린 날 | 기한 |
 |---|---|---|---|---|---|
-| P3 | 제출 요건(무엇·포맷·기한) | GitHub 검사 12/14 필참 여부 포함 확인 | 총괄 | 09-27 | 10-26 회의에서 재설정 |
+| P3 | 제출 요건(무엇·포맷·기한) | GitHub 검사 12/14 필참 여부 포함 확인 | 총괄 | 09-27 | 다음 회의(11-02 주) |
 | P6 | 팀 코드 라이선스 | BSD-3(OCUDU와 동일) 또는 MIT | 총괄 | 10-05 | 10-26 회의에서 재설정 |
-| A4 | 주입전략 A/B (MAC/RLC config) | B(설정별 바이너리 분리, 7타깃×기본/FA=14) — R2·R4 채택, R1 구현(#39) | R2·R3 | 10-12 | R3 동의 대기 (#23, ~10-27) |
-| P8 | 하니스 바이너리 이름 규칙(P4 세부) | 기본 `<stem>_fuzzer` / FA `<stem>_fa_fuzzer`, main 긴 이름 유지 (MAC = `mac_ul_sch_pdu_fuzzer`/`mac_ul_sch_pdu_fa_fuzzer`) — R1 제안·R2 동의·R4 반영 | R1·R2·R3 | 10-23 | R3 동의 대기 (#39, ~10-27) |
-| P9 | 하니스↔러너 계약 v1.2 §3.1 | exit 124(및 -9/137)여도 로그 줄 맨 앞에 sanitizer/libFuzzer 리포트가 있으면 원래 class로 분류, 시간 지표는 무효 처리 (WSL2 종료 멈춤 대응) — R1 구현(#40), R2 WSL2 selftest 10/10·동의 | R1·R2·R3 | 10-23 | R3 동의 대기 (#40, ~10-27) |
-| P10 | 계약 v1.2 H11 `count_mutation(bool fallback)` | 호출 위치 = 공통 `mutate()` 안 (R2 결정), 이름 가안 — R1 #42 | R1·R2 | 10-25 | #42 머지 시 |
 | P11 | field-aware mutator blend(혼합) 방식 | FA가 libFuzzer 기본 변형과 혼합(기본 50%) — v2 대비 설계 변경이라 v2.x 제안으로 처리, fallback 비율 p 해석 포함 | R2 제안 · R4 확정 | 10-26 | 미정 |
 
 ## ✅ 확정
@@ -31,11 +27,15 @@
 | D10 | 10-12 | P2 주인 일원화: MAC 스키마=R2, RLC entry=R3, config 완성=R4, 인프라·러너·sanitizer·fuzz 스캐폴딩=R1 |
 | D11 | 10-12 | P4 하니스↔러너 계약 채택(R1 주도, MVP 입력=unpack 단독). 종료코드·run-record 포맷=계약 v1.1(PR #14 v1 + #17 v1.1), 머지로 발효 |
 | D12 | 10-12 | P5 공통 mutation API: PR #7 머지(10-18 완료). 위치=docs/contracts/mutation-api.md 유지, mutation/엔 포인터 README. R4 요구사항→R2 v2 반영 → 확정은 D17 |
-| D13 | — | (보류) 주입전략 B — R3 동의 대기. OPEN 표 'A4' 참조 |
+| D13 | 10-26 | **주입전략 B 확정**(A4): 설정별 바이너리 분리, 7 논리 타깃 × 기본/FA = 14 바이너리. 10-26 회의 R3 동의, #23 머지 |
 | D14 | 10-12 | P7 하니스↔OCUDU 통합: OCUDU submodule 고정 + 하니스 트리 CMake hook, 경로 harness/mac·harness/rlc (회의 틀의 tests/fuzz 안은 폐기) |
 | D15 | — | (미정) P3 제출요건·P6 라이선스 기한 — OPEN 유지 |
 | D16 | 10-12 | M2 재조정: 리뷰 분담 확정, M2 = 리뷰·머지(목표 10-14)로 마감, M3 즉시 착수. R3 #12 Ready 전환. (실제 M2 머지 완료 10-18 — R1 #13~#19, R4 #9~#11·#20·#21, R2 #7) |
 | D17 | 10-26 | **P5 확정**: mutation API v2(#34) R4 승인·머지. FieldSpec 키 `name`, 비트 번호 MSB-first, priority·bit_width 정수, 적용 불가 시 fallback 정책 명시, MAC 연산자 6개 고정, 범용 enum kind = `enum_generic`, 공통 로더·연산자 + 계층별 resolve, 결정론 RNG(동일 input·schema·버전·Seed), custom mutator만(crossover는 libFuzzer 기본). RLC 확장은 v2.1(#38, R2·R4 승인)로 분리 |
 | D18 | 10-26 | **실험 설정**(R4 결정 #27, R2 동의): ① `-len_control=100` 두 arm 명시(max_len 4096·timeout 5·rss 2048 명시 기록) ② passthrough 대조는 M4 소수 타깃 1회로 크기 확인 후 필요 시 M6에 추가 ③ 병렬도 4 고정, ASLR 상태만 기록 ④ 시드 = `corpus/<layer>/<기본 바이너리 이름>/` 커밋(1MB 이하) ⑤ unique crash = 최소화 전 stack_hash ⑥ 신규 = known 제외 + sanitizer·abort·deadly_signal(그 외는 '기타 finding' 열) ⑦ 첫 crash = "발견 k/n + 발견 run 중앙값" ⑧ M4 = baseline 7타깃 × 600초 × 1회(FA는 소수 타깃 확인만) ⑨ skip-known 두 arm ON, 목록(MAC-LBSR-A/B) 실험 전 동결. 예산 단위 = 시간(타깃·arm당 600초), M6 = 5회(#20) |
+| D19 | 10-26 | **바이너리 이름 규칙**(P4 세부, 구 P8): 기본 `<stem>_fuzzer` / FA `<stem>_fa_fuzzer`, main 긴 이름 유지(MAC = `mac_ul_sch_pdu_fuzzer`/`mac_ul_sch_pdu_fa_fuzzer`), 단일 목록 `harness/common/targets.json`. 10-26 회의 R3 동의, #39 머지 |
+| D20 | 10-26 | **하니스↔러너 계약 v1.2 §3.1**(구 P9): exit 124(및 -9/137)여도 로그 줄 맨 앞에 sanitizer/libFuzzer 리포트가 있으면 원래 class로 분류, 해당 run의 시간 지표는 무효(`timing_valid=false`). WSL2 종료 멈춤 대응. R2 WSL2 selftest 10/10, 10-26 회의 R3 동의, #40 머지. D11 개정 |
+| D21 | 10-26 | **계약 v1.2 H11**(구 P10): `count_mutation(bool fallback)` 호출 위치 = 공통 `mutate()` 안 (R2 결정, 회의 합의). #42 머지로 발효 |
+| D22 | 10-26 | **10-26 회의**: 열린 PR 일괄 머지(R2 담당, #45 Draft 제외) · 시드 커밋·RLC 퍼저 연결 10-28까지 · 퍼저 실행은 R2 + 퍼저 담당, 같은 실험의 모든 arm·rep은 동일 머신(공식 머신은 실행 전 R2·퍼저 담당 확정, 권장 R1 Docker / R2 WSL은 재현 확인) · 결과는 다음 회의 전 준비 · 크래시 triage 절차·발표 준비는 다음 회의 |
 
 > 정정 기록(10-26): D10~D16은 #30에서 "10-13 회의"로 기록됐으나 회의는 10-12에 열림. D16의 이전 문구(R1 몫 5개 W3 슬립·R1·R3 W2 보고 즉시 제출·MVP=MAC 단독 축소 조건)는 회의 전 초안 기준이었고, R1 산출물이 10-12에 PR로 제출되어 회의 결정과 달라 정정함.
