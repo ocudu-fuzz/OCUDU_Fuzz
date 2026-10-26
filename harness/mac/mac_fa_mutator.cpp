@@ -42,6 +42,20 @@ const ocudu_mutate::Schema& mac_schema(bool& ok)
   return sch;
 }
 
+// field-aware를 적용할 비율(%). 나머지는 libFuzzer 기본 변형(generic)에 위임 = "보강형".
+// 100% 엔진이면 generic 변형 다양성을 잃어 커버리지가 좁아짐(간이실험 10-26 관측) → 기본 50%.
+// env OCUDU_MUTATE_FA_RATIO (0~100)로 조정. 0=순수 generic, 100=순수 field-aware.
+int fa_ratio_pct()
+{
+  static int pct = [] {
+    const char* e = std::getenv("OCUDU_MUTATE_FA_RATIO");
+    if (e == nullptr) return 50;
+    int v = std::atoi(e);
+    return v < 0 ? 0 : (v > 100 ? 100 : v);
+  }();
+  return pct;
+}
+
 } // namespace
 
 extern "C" size_t LLVMFuzzerCustomMutator(uint8_t* data, size_t size, size_t max_size, unsigned int seed)
@@ -52,6 +66,10 @@ extern "C" size_t LLVMFuzzerCustomMutator(uint8_t* data, size_t size, size_t max
     // 스키마 미제공 → 기본 libFuzzer 변형 (FA 바이너리도 항상 동작)
     return LLVMFuzzerMutate(data, size, max_size);
   }
+  // 보강형 블렌드: seed로 결정론적으로 field-aware vs generic 선택.
   ocudu_mutate::Rng rng(static_cast<uint64_t>(seed) * 0x9E3779B97F4A7C15ULL + 1);
-  return ocudu_mutate::mutate(data, size, max_size, sch, rng);
+  if (static_cast<int>(rng.next() % 100) < fa_ratio_pct()) {
+    return ocudu_mutate::mutate(data, size, max_size, sch, rng);  // 구조적(field-aware)
+  }
+  return LLVMFuzzerMutate(data, size, max_size);                  // 무작위(다양성)
 }
