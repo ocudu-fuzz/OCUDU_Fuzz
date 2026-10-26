@@ -87,7 +87,7 @@ class FailureTests(unittest.TestCase):
         cfg=self.base/'config.json'
         cfg.write_text(json.dumps({'name':'cut','reps':1,'budget':{'seconds':2},'arms':{'baseline':{'mock':'mock_fuzzer'}}}))
         p=subprocess.run([sys.executable,str(ROOT/'runner/experiment.py'),str(cfg),'--build-dir',str(self.build),
-                          '--out',str(self.base/'exp')]+list(extra),capture_output=True,text=True,timeout=120)
+                          '--out',str(self.base/'exp'),'--allow-empty-seeds']+list(extra),capture_output=True,text=True,timeout=120)  # no seed corpus here; the test is about salvage, not seeds
         return p,json.loads(next((self.base/'exp').glob('*/experiment.json')).read_text())
     def test_experiment_fails_on_salvaged_finding_by_default(self):
         p,index=self.salvaged_experiment()
