@@ -18,3 +18,11 @@ ocudu_fuzz_add_harness(mac_ul_sch_pdu_fa_fuzzer
   SOURCES mac_ul_sch_pdu_fuzzer.cpp mac_fa_mutator.cpp
   LIBS    ocudu_mac ocudu_mutate_mac ocudu_mutate_common
   DEFINITIONS OCUDU_FUZZ_FIELD_AWARE)
+
+# known-crash skip (H7, opt-in). MAC_SKIP_KNOWN=1 ./scripts/build.sh 로 켬 → 두 arm 동일 적용.
+# decode_lbsr 빈 payload(MAC-LBSR-A/B) 등 알려진 크래시를 건너뛰고 그 너머를 탐색(탐색·비교 실험용).
+if(DEFINED ENV{MAC_SKIP_KNOWN})
+  target_compile_definitions(mac_ul_sch_pdu_fuzzer    PRIVATE OCUDU_FUZZ_SKIP_KNOWN)
+  target_compile_definitions(mac_ul_sch_pdu_fa_fuzzer PRIVATE OCUDU_FUZZ_SKIP_KNOWN)
+  message(STATUS "OCUDU_Fuzz(mac): MAC_SKIP_KNOWN set -> known-crash skip ON (both arms)")
+endif()
