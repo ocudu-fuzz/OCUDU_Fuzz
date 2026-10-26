@@ -108,6 +108,41 @@
       ]
     },
     "RLC": {
+      "field_catalog": "schemas/rlc_pdu_schema.json",
+      "field_catalog_format_version": 1,
+      "source_revision": "ef6f83ce1c",
+      "profile_bindings": {
+        "um6": {
+          "target": "rlc_um_data_sn6_fuzzer",
+          "entrypoint": "rlc_um_read_data_pdu_header",
+          "source": "lib/rlc/rlc_um_pdu.h:58"
+        },
+        "um12": {
+          "target": "rlc_um_data_sn12_fuzzer",
+          "entrypoint": "rlc_um_read_data_pdu_header",
+          "source": "lib/rlc/rlc_um_pdu.h:58"
+        },
+        "am_data12": {
+          "target": "rlc_am_data_sn12_fuzzer",
+          "entrypoint": "rlc_am_read_data_pdu_header",
+          "source": "lib/rlc/rlc_am_pdu.h:175"
+        },
+        "am_data18": {
+          "target": "rlc_am_data_sn18_fuzzer",
+          "entrypoint": "rlc_am_read_data_pdu_header",
+          "source": "lib/rlc/rlc_am_pdu.h:175"
+        },
+        "am_status12": {
+          "target": "rlc_am_status_sn12_fuzzer",
+          "entrypoint": "rlc_am_status_pdu::unpack",
+          "source": "lib/rlc/rlc_am_pdu.cpp:398"
+        },
+        "am_status18": {
+          "target": "rlc_am_status_sn18_fuzzer",
+          "entrypoint": "rlc_am_status_pdu::unpack",
+          "source": "lib/rlc/rlc_am_pdu.cpp:398"
+        }
+      },
       "entry_point_confirmed": {
         "UM_data": "rlc_um_read_data_pdu_header(view, sn_size, &header) — lib/rlc/rlc_um_pdu.h:58",
         "AM_data": "rlc_am_read_data_pdu_header(view, sn_size, &header) — lib/rlc/rlc_am_pdu.h:175 (함수 본체가 .h에 있음. rlc_am_pdu.cpp:174는 unpack_12bit 본체 시작부)",
