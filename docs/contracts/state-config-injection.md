@@ -1,7 +1,7 @@
 # State/Config 주입 계약 (R4 → R2·R3)
 
 > 상태: 🟡 국면 1 주입 전략 = **B안(설정별 바이너리 분리)** — R4 채택, decision-log A4에서 R3 동의 대기(D13 미확정) · 합의 후 결정일 기입
-> mutation-api-review §2에서 B안을 채택 제안해 주신 걸 확인했습니다. #23에 정식 동의 한 줄 남겨 주시면, 결정일을 기입하고 decision-log A4 기록을 요청하겠습니다.
+> R3는 mutation-api-review §2(2026-10-10)에서 B안을 R3 로컬 하니스 구성으로 채택 제안함. 공식 동의는 decision-log A4 기록 대기.
 > 국면 2(M5)는 설계만 있고 미합의. 이 계약은 양측 합의 + `docs/decision-log.md` 기록 후에 확정으로 본다.
 
 두 국면으로 나눠서 계약한다 — 둘의 요구사항이 다르기 때문.
@@ -18,20 +18,32 @@
 | RLC AM STATUS `rlc_am_status_pdu` | `sn_size` (12/18bit) | 생성자 인자 | 동일 |
 
 ### R4 입장: (B) 설정별 하니스 바이너리 분리
+(A)는 퍼저 입력 첫 바이트를 config 선택용으로 소비하는 안, (B)는 설정별로 하니스 바이너리를 분리하는 안이다.
 - RLC 6개 타깃: UM6 / UM12 / AM12 / AM18 / STATUS12 / STATUS18. MAC은 설정이 없어 1개. 합쳐서 **7개 타깃**.
 - 각 타깃의 config 값은 바이너리 안에 고정한다. 퍼저 입력 바이트는 순수한 PDU만 담는다.
 - 이유:
   - 입력 첫 바이트를 config 선택에 쓰는 (A)안은 그 바이트가 PDU 구조와 무관한 의미를 가져 corpus 재사용성이 떨어지고, 기존 유닛테스트 벡터를 시드로 그대로 쓸 수 없다.
   - 설정별 검사를 분리해서 관리하자는 R3 노트 9절과 일치한다.
-- field-aware 변형 하니스는 별도 바이너리 `<target>_fa_fuzzer`로 둔다(하니스↔러너 계약 v1.1). 따라서 타깃 7개 × (기본 / field-aware) = **14개 바이너리**.
-- config 값의 출처: `schemas/config_schema.json` v0.2에서 `role: harness_config`인 항목(`mode`, `sn_length_um`, `sn_length_am`). 이 항목들은 `priority: null`이며 PDU 바이트 변형 대상이 아니다(mutation API #7의 연산자는 이 값을 건드리지 않는다).
+- field-aware 변형 하니스는 별도 바이너리 `<stem>_fa_fuzzer`로 둔다(하니스↔러너 계약 v1.1). 따라서 타깃 7개 × (기본 / field-aware) = **14개 바이너리**.
+- config 값의 출처: `schemas/config_schema.json` v0.2에서 `role: harness_config`인 항목(`mode`, `pdu_kind`, `sn_length_um`, `sn_length_am`). 이 항목들은 `priority: null`이며 PDU 바이트 변형 대상이 아니다(mutation API #7의 연산자는 이 값을 건드리지 않는다).
 
-### 바이너리 이름 규칙 (현재 R1 러너 기준)
-- 기본 변형 바이너리는 `<논리 타깃>_fuzzer`이다. 논리 타깃은 R1 러너 설정(`runner/experiments/m4-prelim.json`)의 이름을 따른다: `mac_ul_sch`(바이너리 `mac_ul_sch_pdu_fuzzer`), `rlc_um_data_sn6`, `rlc_um_data_sn12`, `rlc_am_data_sn12`, `rlc_am_data_sn18`, `rlc_am_status_sn12`, `rlc_am_status_sn18`.
-- field-aware 변형은 `<논리 타깃>_fa_fuzzer`이다(하니스↔러너 계약 v1.1). MAC의 field-aware 바이너리 이름은 R1·R2와 확정한다.
-- 최종 이름은 P4(R1·R2·R3)에서 확정한다. 이전 제안(`rlc_um6_fuzzer` 등)은 폐기한다.
+### 바이너리 이름 규칙 (P4)
+- 기본 변형 바이너리는 `<stem>_fuzzer`, field-aware 변형은 `<stem>_fa_fuzzer`이다. stem은 기본 바이너리 이름에서 `_fuzzer`를 뺀 부분이며, main에 이미 등록·실행된 긴 이름을 그대로 쓴다.
+- 논리 타깃 id(실험 JSON 키, metrics target)는 RLC에서는 stem과 같고, MAC만 `mac_ul_sch`(stem은 `mac_ul_sch_pdu`)로 다르다.
 
-## 국면 2: M5 (엔티티 레벨, state-aware) — 지금은 설계만, 적용은 M5
+| 논리 타깃 id | 기본 | field-aware | config profile (config_schema valid_profiles) |
+|---|---|---|---|
+| `mac_ul_sch` | `mac_ul_sch_pdu_fuzzer` | `mac_ul_sch_pdu_fa_fuzzer` | — (MAC은 config 없음) |
+| `rlc_um_data_sn6` | `rlc_um_data_sn6_fuzzer` | `rlc_um_data_sn6_fa_fuzzer` | `um6` |
+| `rlc_um_data_sn12` | `rlc_um_data_sn12_fuzzer` | `rlc_um_data_sn12_fa_fuzzer` | `um12` |
+| `rlc_am_data_sn12` | `rlc_am_data_sn12_fuzzer` | `rlc_am_data_sn12_fa_fuzzer` | `am_data12` |
+| `rlc_am_data_sn18` | `rlc_am_data_sn18_fuzzer` | `rlc_am_data_sn18_fa_fuzzer` | `am_data18` |
+| `rlc_am_status_sn12` | `rlc_am_status_sn12_fuzzer` | `rlc_am_status_sn12_fa_fuzzer` | `am_status12` |
+| `rlc_am_status_sn18` | `rlc_am_status_sn18_fuzzer` | `rlc_am_status_sn18_fa_fuzzer` | `am_status18` |
+
+- 상태: R1 제안, R2 동의(#39). R3 동의와 decision-log 기록 대기. 이전 제안(`rlc_um6_fuzzer` 등)은 폐기한다.
+
+## 국면 2: M5 (엔티티 레벨, state-aware) — 설계만, 적용은 M5
 
 **원칙**: A1 state 모델(S1~S4)이 여기서부터 쓰인다.
 
@@ -46,5 +58,7 @@
 
 ## 남은 결정
 1. 국면 1 주입 전략 (A) vs (B): R4는 (B) 채택. decision-log A4에서 R3 동의 대기(D13 미확정) — 동의 확인 후 결정일 기입
-2. 14개 바이너리를 CMake에서 어떻게 관리할지(타깃 목록 변수, 공통 소스 재사용 방식) — P4(R1·R2)와 겹치는 영역, R1과 조율
-3. 바이너리 이름 규칙 확정 (위 제안)
+2. 14개 바이너리의 CMake 관리: R1이 #39에서 `harness/common/targets.json` 단일 목록 + 기본/FA 쌍 등록 헬퍼를 제안(머지 대기)
+3. 바이너리 이름 규칙: R2 동의(#39). R3 동의와 decision-log 기록 대기
+
+합의되면 총괄이 `decision-log.md`에 기록.
