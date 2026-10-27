@@ -110,12 +110,15 @@ const ocudu_mutate::Schema& mac_schema()
   return sch;
 }
 
-// field-aware 적용 비율(%). 기본 100 = v1. 나머지는 generic 위임(blend, P11).
+// field-aware 적용 비율(%). 기본 50 = blend(P11 결정, 10-28 통제실험).
+//   순수 v1(100%)은 libFuzzer 기본 변형 다양성을 잃어 cov가 좁아짐(D18 플래그 3회: cov 226 vs base 241,
+//   ft ~500 vs ~1040, 범위 비겹침) → generic 50% 블렌드로 cov 241 복구(ft ~990). 근거: mutation-api.md §P11.
+//   나머지 50%는 generic(LLVMFuzzerMutate) 위임. env OCUDU_MUTATE_FA_RATIO로 조정(0=순수 generic, 100=순수 v1).
 int fa_ratio_pct()
 {
   static int pct = [] {
     const char* e = std::getenv("OCUDU_MUTATE_FA_RATIO");
-    if (e == nullptr) return 100;
+    if (e == nullptr) return 50;
     int v = std::atoi(e);
     return v < 0 ? 0 : (v > 100 ? 100 : v);
   }();
@@ -129,7 +132,9 @@ extern "C" size_t LLVMFuzzerCustomMutator(uint8_t* data, size_t size, size_t max
   const ocudu_mutate::Schema& sch = mac_schema();  // 로드 실패면 여기서 abort. 도달 = 로드 성공.
   ocudu_mutate::Rng           rng(static_cast<uint64_t>(seed) * 0x9E3779B97F4A7C15ULL + 1);
   if (static_cast<int>(rng.next() % 100) < fa_ratio_pct()) {
-    return ocudu_mutate::mutate(data, size, max_size, sch, rng);  // field-aware
+    return ocudu_mutate::mutate(data, size, max_size, sch, rng);  // field-aware (내부에서 count_mutation 집계)
   }
+  // blend에서 generic을 고른 호출은 fallback으로 집계(P11 p-의미: fallback_ratio = 비(非)구조 변형 비율).
+  ocudu_mutate::count_mutation(true);
   return LLVMFuzzerMutate(data, size, max_size);                  // generic (blend 시에만)
 }
