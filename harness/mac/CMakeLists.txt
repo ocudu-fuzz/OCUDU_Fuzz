@@ -15,3 +15,8 @@ ocudu_fuzz_add_harness_pair(mac_ul_sch
   LIBS            ocudu_mac
   MUTATOR_SOURCES mac_fa_mutator.cpp
   MUTATOR_LIBS    ocudu_mutate_mac ocudu_mutate_common)
+
+# 스키마 경로 빌드 고정(#27 3번 (a)). OCUDU는 최상위 프로젝트라 CMAKE_SOURCE_DIR=third_party/ocudu이므로,
+# 반드시 우리 repo 루트(OCUDU_FUZZ_ROOT) 기준 절대경로를 쓴다. env OCUDU_MUTATE_MAC_SCHEMA가 덮어쓸 수 있음.
+target_compile_definitions(mac_ul_sch_pdu_fa_fuzzer PRIVATE
+  "OCUDU_MUTATE_MAC_SCHEMA_DEFAULT=\"${OCUDU_FUZZ_ROOT}/schemas/mac_ulsch_schema.json\"")
