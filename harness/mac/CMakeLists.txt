@@ -20,3 +20,12 @@ ocudu_fuzz_add_harness_pair(mac_ul_sch
 # 반드시 우리 repo 루트(OCUDU_FUZZ_ROOT) 기준 절대경로를 쓴다. env OCUDU_MUTATE_MAC_SCHEMA가 덮어쓸 수 있음.
 target_compile_definitions(mac_ul_sch_pdu_fa_fuzzer PRIVATE
   "OCUDU_MUTATE_MAC_SCHEMA_DEFAULT=\"${OCUDU_FUZZ_ROOT}/schemas/mac_ulsch_schema.json\"")
+
+# known-crash skip (H7, D18). 캠페인/비교는 `OCUDU_FUZZ_SKIP_KNOWN=1 ./scripts/build.sh` 로 켠다.
+# 두 arm(base·FA)에 동일 적용(공정성). 켜면 decode_lbsr 빈 payload(MAC-LBSR-A/B)를 건너뛰어
+# 알려진 크래시 너머를 탐색. 기본(미설정)은 OFF → 기본 빌드가 알려진 버그를 재현(회귀 감지).
+if(DEFINED ENV{OCUDU_FUZZ_SKIP_KNOWN})
+  target_compile_definitions(mac_ul_sch_pdu_fuzzer    PRIVATE OCUDU_FUZZ_SKIP_KNOWN)
+  target_compile_definitions(mac_ul_sch_pdu_fa_fuzzer PRIVATE OCUDU_FUZZ_SKIP_KNOWN)
+  message(STATUS "OCUDU_Fuzz(mac): OCUDU_FUZZ_SKIP_KNOWN=1 -> known-crash skip ON (base+FA)")
+endif()
