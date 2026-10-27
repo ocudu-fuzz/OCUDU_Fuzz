@@ -10,7 +10,7 @@ Examples
   python3 runner/run.py --targets all --time 30 --seed-dir /tmp/seeds   # seeds: <dir>/<target>/
 
 Output (default out/runs/<run_id>/, never committed)
-  run.json            run metadata (build_info, arguments, host)
+  run.json            run metadata (build_info, arguments, effective parallel, libFuzzer settings, budget, host)
   results.jsonl       one record per harness segment (contract "run record")
   summary.json        per-target aggregate: execs, exec/s, coverage, unique findings
   <target>/corpus/    working corpus      <target>/artifacts/  crash-*/leak-*/timeout-*/oom-*
@@ -294,6 +294,7 @@ def main():
                     help="arm label stored in records: baseline (libFuzzer default mutation), field-aware, coverage, ...")
     ap.add_argument("--libfuzzer-arg", action="append", default=[], help="extra libFuzzer flag, repeatable")
     args = ap.parse_args()
+    time_given = args.time is not None
     if args.time is None:
         args.time = 7 * 24 * 3600 if args.runs else 600
 
@@ -321,13 +322,20 @@ def main():
     run_dir = Path(args.out).resolve() / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
     env = dict(os.environ, **triage.load_sanitizer_env())
+    # Effective concurrency: --parallel N is capped by the number of targets; 0 (default) = min(targets, CPUs/2).
+    parallel = min(args.parallel, len(names)) if args.parallel else max(1, min(len(names), (os.cpu_count() or 2) // 2))
     run_meta = {"run_id": run_id, "started_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
                 "build_info": load_build_info(build_dir), "targets": names, "args": vars(args),
+                "parallel": parallel, "parallel_requested": args.parallel,
+                "libfuzzer": {"timeout": args.timeout, "rss_limit_mb": args.rss_limit_mb, "max_len": args.max_len,
+                              "extra_args": args.libfuzzer_arg},
+                # With a case budget and no --time, args.time is only the 7-day safety cap, not a time budget.
+                "budget": {"seconds": args.time if (time_given or not args.runs) else None, "cases": args.runs or None,
+                           "time_cap_s": args.time if (args.runs and not time_given) else None},
                 "host": {"node": platform.node(), "cpus": os.cpu_count()},
                 "sanitizer_env": triage.load_sanitizer_env()}
     (run_dir / "run.json").write_text(json.dumps(run_meta, indent=2, ensure_ascii=False))
 
-    parallel = args.parallel or max(1, min(len(names), (os.cpu_count() or 2) // 2))
     print("run %s: %d target(s) x %ds, parallel=%d -> %s" % (run_id, len(names), args.time, parallel, run_dir))
     with ThreadPoolExecutor(max_workers=parallel) as pool:
         results = dict(zip(names, pool.map(lambda n: run_target(manifest[n], args, run_dir, run_meta, env), names)))

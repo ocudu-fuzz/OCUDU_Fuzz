@@ -158,7 +158,12 @@ def experiment_metrics(exp_dir):
                 delta[arm][target]["truncated"] = (arm, target) in truncated or ("baseline", target) in truncated
     return {"experiment": exp["name"], "reps": exp["reps"], "rows": rows,
             "aggregated": aggregated, "observations": observations, "delta": delta,
-            "truncated": [{"arm": arm, "target": target} for arm, target in truncated]}
+            "truncated": [{"arm": arm, "target": target} for arm, target in truncated],
+            # settings that limit what the numbers mean (from experiment.json; absent in older experiments)
+            "allow_empty_seeds": exp.get("allow_empty_seeds", False),
+            "empty_seed_targets": exp.get("empty_seed_targets", []),
+            "engine_default_differs": exp.get("engine_default_differs", []),
+            "effective": exp.get("effective")}
 
 
 def write_outputs(target_dir, result, rows):
@@ -217,6 +222,16 @@ def markdown_experiment(result):
             for target, d in sorted(targets.items()):
                 lines.append("| %s | `%s`%s | %s |" % (arm, target, TRUNC if d.get("truncated") else "", " | ".join(
                     "–" if d[c] is None else "%+.3g" % d[c] for c in DELTA_COLUMNS)))
+    notes = []
+    if result.get("allow_empty_seeds"):
+        notes.append("`--allow-empty-seeds` 로 실행됨 (스모크 전용, 시드 없이 시작한 타깃이 있을 수 있음)")
+    if result.get("empty_seed_targets"):
+        notes.append("빈 시드로 시작한 타깃: %s" % ", ".join("`%s`" % t for t in result["empty_seed_targets"]))
+    if result.get("engine_default_differs"):
+        notes.append("두 arm 의 libFuzzer 기본값이 다름: %s (custom mutator 바이너리는 `-len_control` 기본 0, baseline 은 100; "
+                     "`libfuzzer.len_control` 를 명시하지 않은 실험)" % ", ".join(result["engine_default_differs"]))
+    if notes:
+        lines += ["", "## 실행 조건 주의", ""] + ["- " + n for n in notes]
     lines += ["", "unique crash = stack_hash 기준 (minimization 전). exec/s = 케이스 / 재시작 포함 wall-clock."]
     return "\n".join(lines) + "\n"
 

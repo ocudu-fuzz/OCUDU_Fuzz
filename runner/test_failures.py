@@ -87,7 +87,7 @@ class FailureTests(unittest.TestCase):
         cfg=self.base/'config.json'
         cfg.write_text(json.dumps({'name':'cut','reps':1,'budget':{'seconds':2},'arms':{'baseline':{'mock':'mock_fuzzer'}}}))
         p=subprocess.run([sys.executable,str(ROOT/'runner/experiment.py'),str(cfg),'--build-dir',str(self.build),
-                          '--out',str(self.base/'exp')]+list(extra),capture_output=True,text=True,timeout=120)
+                          '--out',str(self.base/'exp'),'--allow-empty-seeds']+list(extra),capture_output=True,text=True,timeout=120)  # no seed corpus here; the test is about salvage, not seeds
         return p,json.loads(next((self.base/'exp').glob('*/experiment.json')).read_text())
     def test_experiment_fails_on_salvaged_finding_by_default(self):
         p,index=self.salvaged_experiment()
@@ -122,6 +122,7 @@ class FailureTests(unittest.TestCase):
         cfg.write_text(json.dumps({'name':'test','reps':1,'budget':{'seconds':2},'arms':{'baseline':{'mock':'mock_fuzzer'}}}))
         cmd=[sys.executable,str(repo/'runner/experiment.py'),str(cfg),'--build-dir',str(self.build),'--out',str(self.base/'exp')]
         if failure=='coverage':cmd.append('--coverage')
+        cmd.append('--allow-empty-seeds')  # these mock experiments have no seed corpus; the failure under test is another
         p=subprocess.run(cmd,capture_output=True,text=True)
         self.assertEqual(p.returncode,2,p.stdout+p.stderr)
         index=json.loads(next((self.base/'exp').glob('*/experiment.json')).read_text())

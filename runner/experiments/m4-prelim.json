@@ -1,8 +1,10 @@
 {
   "name": "m4-prelim",
-  "note": "R4 baseline-design.md M4 예비 실험: 10,000 케이스/run. reps 는 R4 설계상 1회지만 분산 확인을 위해 3 으로 둠. field-aware 바이너리는 P5 확정 후 추가.",
-  "reps": 3,
-  "budget": {"cases": 10000},
+  "note": "R4 baseline-design.md M4 예비 실험: 타깃·arm 당 600초 x 1회 (시간 예산). arms = baseline 7 + field-aware 7 (D24, 10-26: D18 ⑧ 변경). RLC FA 연결 10-28, MAC FA 배선 일정 미정. M4 는 두 arm 을 한 실험으로 실행(같은 시드 snapshot·같은 머신, baseline delta 용)하고 --arms baseline 은 사전 점검용이며 arm 을 따로 돌린 결과는 M4 비교에 합치지 않음. FA 방식(P11)·passthrough 대조는 R4 결정 대기. 시드는 D18 ④ 에 따라 corpus/<layer>/<기본 바이너리 이름>/ 에 커밋 예정이라 그 전에는 --seed-dir 필요. 병렬도 4·libFuzzer timeout 5/rss_limit_mb 2048/max_len 4096/len_control 100 은 D18 ①③(10-26) 결정값을 명시 기록.",
+  "reps": 1,
+  "budget": {"seconds": 600},
+  "parallel": 4,
+  "libfuzzer": {"timeout": 5, "rss_limit_mb": 2048, "max_len": 4096, "len_control": 100},
   "seed_dir": null,
   "base_seed": 1000,
   "arms": {
@@ -14,6 +16,15 @@
       "rlc_am_data_sn18": "rlc_am_data_sn18_fuzzer",
       "rlc_am_status_sn12": "rlc_am_status_sn12_fuzzer",
       "rlc_am_status_sn18": "rlc_am_status_sn18_fuzzer"
+    },
+    "field-aware": {
+      "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer",
+      "rlc_um_data_sn6": "rlc_um_data_sn6_fa_fuzzer",
+      "rlc_um_data_sn12": "rlc_um_data_sn12_fa_fuzzer",
+      "rlc_am_data_sn12": "rlc_am_data_sn12_fa_fuzzer",
+      "rlc_am_data_sn18": "rlc_am_data_sn18_fa_fuzzer",
+      "rlc_am_status_sn12": "rlc_am_status_sn12_fa_fuzzer",
+      "rlc_am_status_sn18": "rlc_am_status_sn18_fa_fuzzer"
     }
   }
 }

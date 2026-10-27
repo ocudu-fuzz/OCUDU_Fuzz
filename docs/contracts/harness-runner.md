@@ -42,6 +42,7 @@
 | 시간 | `-max_total_time=<남은 시간>`, 러너는 +30초 뒤 강제 종료 | |
 | 케이스 예산 | `--runs N` 이면 `-runs=<남은 케이스>`. 재시작해도 합계 N 을 지킨다 (시드 실행 포함, 크래시 입력 때문에 최대 수십 건 초과 가능) | R4 "케이스 수" |
 | valid 보고 | `OCUDU_FUZZ_STATS_FILE=<run>/<target>/logs/segment-NNN.valid.bin` — `count_input()` 이 이 파일을 mmap 해 {inputs, accepted} uint64 2개를 갱신 | 크래시로 죽어도 값이 남음 |
+| 실험 seed | `experiment.py`: rep k 의 `--seed` = `base_seed + seed_stride × k`(기본 stride 1,000,000, 모든 arm 동일), segment n 의 libFuzzer `-seed` = rep seed + n. 이전(~2026-10-23)에는 stride 1,000 | `runner/README.md` "시간 예산 실험". 실제 parallel·libFuzzer 값·budget 은 `run.json`/`experiment.json` 에 기록 |
 | 비교군 라벨 | `--mode baseline`(libFuzzer 기본 mutation) / `field-aware` / 기타 → record 의 `mode` | `runner/experiment.py` 가 설정 |
 | 크래시 후 | 같은 corpus 로 **재시작**해 시간 예산을 끝까지 쓴다. 크래시 입력은 artifacts 로 옮기고 corpus 에서 뺀다 | 크래시 하나로 캠페인이 끝나지 않게 |
 
