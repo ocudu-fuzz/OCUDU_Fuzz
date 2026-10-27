@@ -1,6 +1,6 @@
-# MAC UL-SCH 시드 — `mac_ul_sch_pdu_fuzzer` (논리 타깃 `mac_ul_sch`)
+# MAC 시드 — `mac_ul_sch_pdu_fuzzer/` (논리 타깃 `mac_ul_sch`)
 
-D18④ 위치. 러너는 `corpus/mac/mac_ul_sch_pdu_fuzzer/`를 먼저 찾고, baseline·FA 두 arm과 모든 rep에 같은 스냅샷을 준다(#25).
+D18④ 위치. 시드 폴더 안에는 입력 파일만 둔다(README는 여기). 러너는 `corpus/mac/mac_ul_sch_pdu_fuzzer/`를 먼저 찾고, baseline·FA 두 arm과 모든 rep에 같은 스냅샷을 준다(#25).
 
 - 생성: `python3 mutation/mac/tools/gen_mac_seeds.py <out>` (TS 38.321 §6.1.2 subheader 규칙으로 만든 합성 PDU)
 - 구성(13개, 총 73B): CCCH(LCID 0·52) · 가변 SDU(F=0/1) · BSR 4종(short·short trunc·long·long trunc) · 고정 CE(SE-PHR·C-RNTI·TA report) · padding · 다중 subPDU
