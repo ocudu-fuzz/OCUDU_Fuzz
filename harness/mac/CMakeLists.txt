@@ -1,8 +1,17 @@
 # MAC UL-SCH PDU parser harness (owner: R2).
-# Ported from the local recon spike to the shared scaffold (harness/common).
-# Contract: docs/contracts/harness-runner.md (v1.1, H1-H10).
-ocudu_fuzz_add_harness(mac_ul_sch_pdu_fuzzer SOURCES mac_ul_sch_pdu_fuzzer.cpp)
+# base(mac_ul_sch_pdu_fuzzer) + field-aware(mac_ul_sch_pdu_fa_fuzzer) 를 #39 카탈로그 헬퍼로 등록.
+#   profile "mac_ul_sch" = harness/common/targets.json (base/field_aware 이름 출처, D19).
+# 계약: docs/contracts/harness-runner.md, mutation-api.md (v2 / P5).
 
-# TODO(build-verify, WSL): confirm the MAC library link target(s). Likely ocudu_mac; the recon spike
-# pulled in mac_ul_sch_pdu + ul_bsr/ul_phr/ul_ta_report decoders. Adjust after ./scripts/build.sh.
-target_link_libraries(mac_ul_sch_pdu_fuzzer PRIVATE ocudu_mac)
+# mutation 라이브러리(mutation/common·mutation/mac)를 하니스 레이어보다 먼저 트리에 편입(MUTATOR_LIBS 대상).
+if(NOT TARGET ocudu_mutate_common)
+  add_subdirectory("${OCUDU_FUZZ_ROOT}/mutation" "${CMAKE_BINARY_DIR}/ocudu_mutate")
+endif()
+
+# base + FA 동시 등록. mutator(mac_fa_mutator.cpp)는 FA 바이너리에만 링크되고,
+# 헬퍼가 FA 링크에 -Wl,--require-defined=LLVMFuzzerCustomMutator 를 걸어 누락을 링크단계에서 잡는다.
+ocudu_fuzz_add_harness_pair(mac_ul_sch
+  SOURCES         mac_ul_sch_pdu_fuzzer.cpp
+  LIBS            ocudu_mac
+  MUTATOR_SOURCES mac_fa_mutator.cpp
+  MUTATOR_LIBS    ocudu_mutate_mac ocudu_mutate_common)
