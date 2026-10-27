@@ -77,6 +77,22 @@ custom **mutator만** 우리 구현. custom crossover는 두지 않음(libFuzzer
 - **fallback 비율 p = (fallback한 `mutate()` 호출 수) / (전체 `mutate()` 호출 수)** (R4 정의, #20 공정성 지표).
 - 기본 빌드에 known-crash skip 없음 — opt-in `OCUDU_FUZZ_SKIP_KNOWN`(H7). **skip 정책은 R4·R2 결정; 결정 시 두 arm 동일 빌드.**
 
+## field-aware 비율 — blend (v2.x, P11)
+FA 뮤테이터는 호출마다 **field-aware 구조 변형** 과 **generic(libFuzzer 기본) 변형** 중 하나를 결정론적으로 고른다. 비율은 env **`OCUDU_MUTATE_FA_RATIO`** (0~100, 기본 **50**). `100`=순수 field-aware(v1), `0`=순수 generic, `50`=blend(기본).
+
+- **결정 근거 (통제 실험, 10-28):** D18 플래그(`-len_control=100 -max_len=4096 -timeout=5 -rss_limit_mb=2048`), skip-known ON, 300s×3seed.
+
+  | arm | cov (3회) | ft (3회) | exec/s |
+  |---|---|---|---|
+  | base | 241·241·241 | 1035·1047·1046 | 54k~80k |
+  | FA v1 (100%) | 226·227·226 | 492·526·488 | 45k~49k |
+  | FA blend (50%) | 241·241·241 | 976·991·1007 | 13k~21k |
+
+  순수 v1은 libFuzzer 기본 변형 다양성을 잃어 cov·ft가 **재현성 있게** 좁다(3회 범위가 base·blend와 **비겹침**). blend는 generic 50%를 섞어 cov를 base 수준(241)으로 복구. → **P11 = blend(기본 50%)로 결정**(R2, 10-28). base 대비 FA 우열 판정은 본 노브와 무관한 본 실험(M4/M6)의 질문.
+- **공정성:** blend는 **FA arm 내부**의 전략일 뿐 — base 바이너리는 커스텀 뮤테이터가 없어 영향 없음. 두 arm의 유일한 차이는 여전히 mutation 전략뿐(crossover·seed·플래그 통제).
+- **fallback p 의미(Q7 연동):** blend에서 **generic을 고른 호출은 `count_mutation(fallback=true)`로 집계**. 따라서 fallback 비율 p = (field-aware `mutate()` 내부 fallback + blend-generic 호출) / 전체 호출. p는 "비(非)구조 변형 비율"을 뜻하며 blend 기본 50%에선 하한 ≈0.5.
+- **연산자 추가 아님:** 공통 6개 고정 유지(v2 범위). blend는 비율 노브이며 새 연산자가 아니다.
+
 ## 결정 / 대기 (v1 "열린 질문" + R4·R1 리뷰 반영)
 | # | 항목 | 결론 | 상태 |
 |---|---|---|---|
@@ -88,6 +104,7 @@ custom **mutator만** 우리 구현. custom crossover는 두지 않음(libFuzzer
 | Q6 | RLC용 kind | uint·enum_generic·chain 추가 | R4 동의 · R3 v2.1(#38) |
 | Q7 | fallback p · count 위치 | p=fallback/전체, `count_mutation`=공통 `mutate()` 안 | R4 정의 / R1 v1.2 H11(#42) |
 | Q8 | name·MSB-first·정수 통일 | 반영 완료 | ✅ |
+| Q9 | FA 비율(P11) | blend 기본 50%(§P11, 통제실험 10-28) | ✅ R2 결정 · 이의 Wed런 전까지 |
 
 ## 참고
 - 크래시가 나와도 **재현 사실**까지만 기록. 취약점 단정 금지.
