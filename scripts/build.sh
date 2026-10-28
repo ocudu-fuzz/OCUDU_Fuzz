@@ -15,6 +15,7 @@
 #   CC / CXX       기본 clang-18 / clang++-18
 #   JOBS           병렬 빌드 수 (기본: nproc)
 #   OCUDU_FUZZ_EXTRA_LAYERS  커밋하지 않는 로컬 실험용 하니스 디렉터리(;로 구분)
+#   OCUDU_FUZZ_SKIP_KNOWN   정의만 돼 있으면(0 이어도) known-crash skip ON. 캠페인은 두 arm 모두 1 로 빌드 (D18 ⑨, #51)
 #   REQUIRE_FIELD_AWARE     ON 이면 공통 목록의 7쌍(14개)이 모두 등록돼야 configure 성공
 #
 # 결과: ${BUILD_DIR}/harnesses/ 에 하니스 바이너리 + manifest.tsv
@@ -108,6 +109,9 @@ cmake --build "${BUILD_DIR}" --target ocudu_fuzz_harnesses -j "${JOBS}"
     echo "require_field_aware=${REQUIRE_FIELD_AWARE:-OFF}"
     # field-aware binary -> mutator sources/libs (harness/common: ocudu_fuzz_add_field_aware)
     print_fa_mutators "${BUILD_DIR}/harnesses/field_aware.tsv"
+    # known-crash skip (H7, D18 9) and FA schema path/hash (#50, #51) -> run.json build_info
+    print_skip_known
+    print_schema_info "${ROOT}"
     if [[ "${BUILD_MODE}" == "fuzz" ]]; then
         echo "sanitizers=fuzzer,address,undefined(no-recover)"
     else

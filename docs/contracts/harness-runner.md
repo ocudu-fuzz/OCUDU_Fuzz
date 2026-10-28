@@ -128,7 +128,7 @@ libFuzzer·sanitizer 출력(stdout+stderr)은 **가공하지 않고** `<run>/<ta
 | `timing_valid` | **v1.2 §3.1 (D20).** `false` = 리포트 도중 kill 로 구제된 finding (경고 `report_despite_kill`): `elapsed_s`/`duration_s` 가 크래시 시각이 아니므로 시간 지표에 쓰지 않는다. 없거나 `true` = 정상. `run.py` 가 항상 기록 (v1.1 record 에는 없을 수 있음) |
 
 ### 4.3 기타 산출물
-- `run.json`: 빌드 정보·인자·호스트·sanitizer env
+- `run.json`: 빌드 정보·인자·호스트·sanitizer env. **D18 ③⑨ (#50·#51):** `build_info` 에 `skip_known`(ON/OFF)·`skip_known_env`·`mac_schema_default`·`schema_sha256.<파일>`(빌드 시점 값; MAC FA 는 실행 시 스키마 파일을 읽고 RLC FA 는 빌드 때 생성 헤더에 반영하므로 RLC 해시는 컴파일된 layout 식별용), `host` 에 `aslr`{`randomize_va_space`, `addr_no_randomize`} 기록. 런타임 env(`OCUDU_MUTATE_*`)는 아직 기록하지 않음(후속). 최상위 키는 늘리지 않음. 필드 설명은 `runner/README.md` "빌드·호스트 조건 기록"
 - `summary.json`: 타깃별 execs, exec/s, cov/ft, 고유 finding(stack_hash 별 count, known 여부). **v1.2 §3.1 (D20): `timing_valid: false` record 가 있는 타깃은 `exec_per_sec`·`first_finding_s`·`first_new_finding_s` 가 `null` 이 될 수 있다** (소비 코드는 `null` 을 처리해야 함: `oracle/noise_baseline.py`, `runner/metrics.py` 는 처리함). `salvaged_exit_codes`(예: `[124]`)와 `timing_valid` 도 기록
 - 러너 종료: `0` 신규 없음 · `1` 신규 후보 있음 · `2` 인프라/계약 위반
 

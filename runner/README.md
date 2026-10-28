@@ -100,7 +100,7 @@ seed 범위가 겹치지 않는다(재시작 수 ~3,600 은 R1 임시 MAC 하니
 **D18(10-26) 결정값.** `m4-prelim.json`·`m6-axis1.json` 은 `"parallel": 4`, `"libfuzzer": {"timeout": 5, "rss_limit_mb": 2048,
 "max_len": 4096, "len_control": 100}` 을 명시한다(D18 ①③: `-len_control=100` 을 두 arm 에 명시, 병렬도 4 고정). timeout·rss_limit_mb·max_len 은 `run.py` 기본값과
 같은 값이지만 기록·재현을 위해 일부러 명시한 것이다. 키를 빼면 `run.py` 기본값(병렬 = min(타깃 수, CPU/2), `-len_control` 미지정)이 쓰인다.
-ASLR 상태 기록(D18 ③)은 이 PR 에 구현돼 있지 않다(별도 작업).
+ASLR 상태는 값을 바꾸지 않고 `run.json` 의 `host.aslr` 에 기록만 한다(D18 ③, 아래 "기록").
 
 **`len_control` 비대칭 (값은 D18 ① 로 100 확정).** `LLVMFuzzerCustomMutator` 를 가진 바이너리(FA arm)는 `-len_control` 을 명시하지 않으면
 libFuzzer 가 기본값을 0 으로 바꾼다(로그: `INFO: found LLVMFuzzerCustomMutator … Disabling -len_control by default.`). baseline 은 100.
@@ -113,6 +113,20 @@ FA `-len_control=100` 과 baseline 미지정 → `lim` 이 460, 468/476, 484 …
 실제 적용값 `effective`(첫 run 의 `run.json` 에서 읽음; 이후 run 이 다르면 실패)와 run 별 `parallel`·`libfuzzer`·`max_segments`.
 `run.json`: 실제 `parallel`(계산 후 기록 — 이전에는 요청값 0 만 남았다)·`parallel_requested`, `libfuzzer`{timeout, rss_limit_mb, max_len, extra_args},
 `budget`{seconds, cases, time_cap_s} (케이스 예산이면 `seconds` 는 null 이고 7일 안전 상한만 `time_cap_s` 로 기록).
+
+**빌드·호스트 조건 기록 (D18 ③⑨, #50·#51).** 새 최상위 키 없이 기존 `run.json` 의 `build_info` 와 `host.aslr` 에 넣는다.
+- `build_info` (`scripts/build.sh` → `${BUILD_DIR}/harnesses/build_info.txt`, `key=value` 줄을 `load_build_info()` 가 그대로 옮김):
+  `skip_known=ON|OFF` (`OCUDU_FUZZ_SKIP_KNOWN` 이 **정의돼 있으면** 값이 `0` 이어도 ON — `harness/mac/CMakeLists.txt` 의 `if(DEFINED ENV{…})` 와 같은 규칙),
+  `skip_known_env=<빌드 때 본 원래 값>|unset`, `mac_schema_default=<MAC FA 바이너리(mac_ul_sch_pdu_fa_fuzzer)에 컴파일된 기본 스키마 절대경로>`,
+  `schema_sha256.<파일명>=<sha256 전체>` (`schemas/*.json` 전부). 줄 생성은 `scripts/fa_build_info.sh` 의 `print_skip_known`·`print_schema_info`.
+  캠페인은 두 arm 모두 `OCUDU_FUZZ_SKIP_KNOWN=1 ./scripts/build.sh` 로 빌드한다(D18 ⑨, R4 요청 #51). 이 줄이 없는 예전 빌드의 `run.json` 에는 `skip_known` 키가 없다.
+- `host.aslr`: `{randomize_va_space: 0|1|2|null, addr_no_randomize: true|false|null}` — `/proc/sys/kernel/randomize_va_space` 값과, 러너 프로세스가
+  `ADDR_NO_RANDOMIZE` personality(예: `setarch -R`)로 실행 중인지(`/proc/self/personality`; 타깃이 상속함). 읽지 못하면 `null`. 바꾸거나 강제하지 않는다.
+- 스키마 해시는 **빌드 시점** 값이고 레이어마다 의미가 다르다.
+  MAC FA 는 **시작할 때** `mac_schema_default`(또는 env `OCUDU_MUTATE_MAC_SCHEMA`)를 읽으므로, 빌드 후 파일이 바뀌거나 env 가 덮어쓰면 `run.json` 의 `schema_sha256.mac_ulsch_schema.json` 과 실제 사용 스키마가 달라질 수 있다.
+  RLC FA 는 `schemas/rlc_pdu_schema.json` 을 **빌드 때** 생성 layout 헤더에 구워 넣는다(`harness/rlc/CMakeLists.txt` 의 `generate_layout.py`·`generate_status_layout.py` 규칙이 이 스키마에 DEPENDS). 따라서 `schema_sha256.rlc_pdu_schema.json` 이 컴파일된 layout 을 식별하며, RLC 에는 default 경로·런타임 override 줄이 없다.
+- 런타임 환경 변수(`OCUDU_MUTATE_FA_RATIO`, 스키마 경로를 덮어쓰는 `OCUDU_MUTATE_MAC_SCHEMA` 등)는 **아직 기록하지 않는다**(후속). `OCUDU_FUZZ_SKIP_KNOWN` 은 빌드 시점 값이라 실행 때 설정해도 효과 없음(`build_info` 를 볼 것).
+- `experiment.json`·`metrics.md` 는 이 필드를 따로 복사·표기하지 않는다(필요하면 `run.json` 을 볼 것).
 
 **예상 소요 (계산값, 실측 아님).** 예산은 타깃당 600초이고 arm·rep 은 순차, arm 안의 타깃은 병렬이다. 병렬도 P 일 때 한 arm·rep 은
 약 ⌈7/P⌉ × 10분(+ 종료 여유 최대 30초). R4 문서의 140분/700분은 타깃까지 순차(P=1)일 때 값이다.

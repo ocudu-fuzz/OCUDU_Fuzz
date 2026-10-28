@@ -10,7 +10,8 @@ Examples
   python3 runner/run.py --targets all --time 30 --seed-dir /tmp/seeds   # seeds: <dir>/<target>/
 
 Output (default out/runs/<run_id>/, never committed)
-  run.json            run metadata (build_info, arguments, effective parallel, libFuzzer settings, budget, host)
+  run.json            run metadata (build_info incl. skip_known and FA schema path/hash, arguments, effective parallel,
+                      libFuzzer settings, budget, host incl. ASLR state)
   results.jsonl       one record per harness segment (contract "run record")
   summary.json        per-target aggregate: execs, exec/s, coverage, unique findings
   <target>/corpus/    working corpus      <target>/artifacts/  crash-*/leak-*/timeout-*/oom-*
@@ -71,6 +72,25 @@ def load_build_info(build_dir):
                 k, v = line.split("=", 1)
                 info[k] = v
     return info
+
+
+ADDR_NO_RANDOMIZE = 0x0040000      # linux/personality.h
+
+
+def aslr_state():
+    """ASLR conditions of this host/process (D18 3: record only). None = could not be read, never an error.
+    randomize_va_space: 0 off, 1 stack/mmap/vdso, 2 also heap. addr_no_randomize: this process runs with
+    ADDR_NO_RANDOMIZE (e.g. started via `setarch -R`); the targets inherit it, so randomization is then off
+    whatever randomize_va_space says."""
+    try:
+        space = int(Path("/proc/sys/kernel/randomize_va_space").read_text().strip())
+    except (OSError, ValueError):
+        space = None
+    try:
+        no_random = bool(int(Path("/proc/self/personality").read_text().strip(), 16) & ADDR_NO_RANDOMIZE)
+    except (OSError, ValueError):
+        no_random = None
+    return {"randomize_va_space": space, "addr_no_randomize": no_random}
 
 
 def seed_dirs(target, args):
@@ -353,7 +373,7 @@ def main():
                 # With a case budget and no --time, args.time is only the 7-day safety cap, not a time budget.
                 "budget": {"seconds": args.time if (time_given or not args.runs) else None, "cases": args.runs or None,
                            "time_cap_s": args.time if (args.runs and not time_given) else None},
-                "host": {"node": platform.node(), "cpus": os.cpu_count()},
+                "host": {"node": platform.node(), "cpus": os.cpu_count(), "aslr": aslr_state()},
                 "sanitizer_env": triage.load_sanitizer_env()}
     (run_dir / "run.json").write_text(json.dumps(run_meta, indent=2, ensure_ascii=False))
 

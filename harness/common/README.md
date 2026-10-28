@@ -76,6 +76,7 @@ endforeach()
 - 위 헬퍼에 넘긴 `DEFINITIONS` 의 `R3_RLC_SN_BITS=<n>` (`-DR3_RLC_SN_BITS=<n>` 형태 포함)이 `targets.json` 의 `sn_bits` 와 다르면 configure 실패. **헬퍼 호출에 한한 검사**이고, 헬퍼를 거치지 않는 등록(R3 `harness/rlc` 의 기존 `r3_add_rlc_fuzzer`)은 검사하지 않는다.
 - 헬퍼로 만든 FA 는 `harnesses/field_aware.tsv` (빈 칸은 `-`) 와 `build_info.txt` (`fa_mutator.<name>=sources:… libs:…`, `scripts/fa_build_info.sh`) 에 mutator 출처가 남는다.
   헬퍼를 쓰지 않고 직접 만든 FA 는 기록되지 않는다.
+- `build_info.txt` 에는 모든 빌드에서 `skip_known`·`skip_known_env`·`mac_schema_default`·`schema_sha256.<파일>` 줄도 남고(`scripts/fa_build_info.sh`; 해시는 빌드 시점 값 — MAC FA 는 실행 시 스키마를 읽고 RLC FA 는 빌드 때 생성 헤더에 반영) 러너가 `run.json` 의 `build_info` 로 옮긴다(`runner/README.md`).
 - 직접 작성한 CMake fragment는 `ocudu_fuzz_common`을 링크해 공통 헤더 경로를 받아야 한다.
 
 CMake target 이름 = 실행 파일 이름 = manifest 이름이다 (이름 변환 없음). R3 `harness/rlc` 의 기존 6개 target 이
