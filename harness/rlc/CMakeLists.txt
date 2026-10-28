@@ -46,3 +46,38 @@ add_custom_target(r3_rlc_fuzzers DEPENDS
   rlc_um_data_sn6_fuzzer rlc_um_data_sn12_fuzzer
   rlc_am_data_sn12_fuzzer rlc_am_data_sn18_fuzzer
   rlc_am_status_sn12_fuzzer rlc_am_status_sn18_fuzzer)
+
+# R3 data extension: shared RNG, layer-specific structural edits. H11 common
+# accounting remains a separate integration dependency; see the R3 handoff.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(r3_mutation_dir "${CMAKE_CURRENT_LIST_DIR}/../../mutation/rlc")
+set(r3_catalog "${CMAKE_CURRENT_LIST_DIR}/../../schemas/rlc_pdu_schema.json")
+set(r3_layout "${CMAKE_CURRENT_BINARY_DIR}/generated/rlc_layout_generated.h")
+add_custom_command(OUTPUT "${r3_layout}"
+  COMMAND "${Python3_EXECUTABLE}" "${r3_mutation_dir}/generate_layout.py"
+          "${r3_catalog}" "${r3_layout}"
+  DEPENDS "${r3_mutation_dir}/generate_layout.py"
+          "${r3_mutation_dir}/schema_adapter.py" "${r3_catalog}"
+  VERBATIM)
+add_library(r3_rlc_data_mutator STATIC
+  "${r3_mutation_dir}/field_mutator.cpp" "${r3_layout}")
+target_include_directories(r3_rlc_data_mutator PUBLIC
+  "${r3_mutation_dir}"
+  "${CMAKE_CURRENT_LIST_DIR}/../../mutation/common/include")
+target_include_directories(r3_rlc_data_mutator PRIVATE
+  "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_compile_features(r3_rlc_data_mutator PUBLIC cxx_std_17)
+target_compile_options(r3_rlc_data_mutator PRIVATE ${OCUDU_FUZZ_COMPILE_FLAGS})
+
+function(r3_add_data_fa profile source sn_bits profile_index)
+  ocudu_fuzz_add_field_aware(${profile}
+    SOURCES ${source}
+    DEFINITIONS R3_RLC_SN_BITS=${sn_bits} R3_RLC_PROFILE=${profile_index}
+    MUTATOR_SOURCES rlc_field_mutator.cpp
+    MUTATOR_LIBS r3_rlc_data_mutator)
+  add_dependencies(r3_rlc_fuzzers ${OCUDU_FUZZ_field_aware_${profile}})
+endfunction()
+r3_add_data_fa(rlc_um_data_sn6 rlc_um_data_fuzzer.cpp 6 0)
+r3_add_data_fa(rlc_um_data_sn12 rlc_um_data_fuzzer.cpp 12 1)
+r3_add_data_fa(rlc_am_data_sn12 rlc_am_data_fuzzer.cpp 12 2)
+r3_add_data_fa(rlc_am_data_sn18 rlc_am_data_fuzzer.cpp 18 3)
