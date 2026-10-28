@@ -33,14 +33,50 @@ EXIT_LIBFUZZER = 77      # libFuzzer -error_exitcode: leak, deadly signal, fuzz 
 EXIT_TIMEOUT = 70        # libFuzzer -timeout_exitcode
 EXIT_OOM = 71            # libFuzzer out-of-memory (rss / malloc limit), not configurable
 EXIT_WALL_TIMEOUT = 124  # runner killed the process (wall-clock limit)
+WALL_TIMEOUT_CODES = (EXIT_WALL_TIMEOUT, -9, 137)
 
 STACK_DEPTH = 3          # frames that make up a signature
+
+# Report header lines that the sanitizer / libFuzzer print *before* unwinding the stack. When the process is
+# killed by the wall clock after one of them (seen on WSL2: the report stops before the stack trace), the
+# finding is still classified from this line instead of being lost as wall_timeout (contract §3.1).
+# Anchored at the start of a line ("==<pid>==ERROR: ..." / "==<pid>== ERROR: libFuzzer: ...").
+REPORT_RE = re.compile(r"^(?:==\d+==\s*)?ERROR: (AddressSanitizer|LeakSanitizer|UndefinedBehaviorSanitizer|libFuzzer):"
+                       r" (.+)$", re.M)
+SALVAGE_WARNING = "report_despite_kill"
+# ASan header lines whose first word differs from the SUMMARY kind (compiler-rt asan_errors.cpp wording).
+ASAN_HEADER_KINDS = (("attempting double-free", "double-free"), ("attempting free on address", "bad-free"),
+                     ("attempting to call malloc_usable_size()", "bad-malloc-usable-size"),
+                     ("attempting to call __sanitizer_get_allocated_size()", "bad-sanitizer-get-allocated-size"),
+                     ("requested allocation size", "allocation-size-too-big"),
+                     ("allocator is out of memory", "out-of-memory"),
+                     ("calloc parameters overflow", "calloc-overflow"),
+                     ("reallocarray parameters overflow", "reallocarray-overflow"),
+                     ("pvalloc parameters overflow", "pvalloc-overflow"),
+                     ("invalid allocation alignment", "invalid-allocation-alignment"),
+                     ("invalid alignment requested in aligned_alloc", "invalid-aligned-alloc-alignment"),
+                     ("invalid alignment requested in posix_memalign", "invalid-posix-memalign-alignment"),
+                     ("specified RSS limit exceeded", "rss-limit-exceeded"))
+# libFuzzer headers whose SUMMARY text differs (checked with a real libFuzzer 18 target, 2026-10-23).
+LIBFUZZER_HEADER_KINDS = (("fuzz target overwrites its const input", "overwrites-const-input"),)
+# SUMMARY tools that belong to a header tool (a leak header is followed by "SUMMARY: AddressSanitizer: N byte(s) leaked").
+SUMMARY_TOOLS = {"AddressSanitizer": {"AddressSanitizer"}, "LeakSanitizer": {"AddressSanitizer"},
+                 "UndefinedBehaviorSanitizer": {"UndefinedBehaviorSanitizer"}, "libFuzzer": {"libFuzzer"}}
+# Class implied by a salvaged kind (same split as the exit codes 86 / 77 / 70 / 71 in contract §3).
+SALVAGE_CLASSES = {"lsan:leak": "leak", "asan:abrt": "abort", "libfuzzer:timeout": "timeout",
+                   "libfuzzer:out-of-memory": "oom", "libfuzzer:fuzz-target-exited": "target_exited",
+                   "libfuzzer:deadly-signal": "deadly_signal"}
 
 FRAME_RE = re.compile(r"^\s*#(\d+) 0x[0-9a-f]+ in (.+?) (/\S+?):(\d+)(?::\d+)?\s*$")
 FRAME_NOLINE_RE = re.compile(r"^\s*#(\d+) 0x[0-9a-f]+ in (.+?) (/\S+)\s*$")  # inlined frame without line info
 FRAME_NOSRC_RE = re.compile(r"^\s*#(\d+) 0x[0-9a-f]+ in (.+?) \((\S+?)\+0x[0-9a-f]+\)")
 SUMMARY_RE = re.compile(r"^SUMMARY: (\w+): (.+)$", re.M)
-UBSAN_RE = re.compile(r"runtime error: (.+)$", re.M)
+# UBSan report line: "<file>:<line>[:<col>]: runtime error: ...", "<unknown>: ..." or "(<module>+0x<off>): ...".
+# The location may contain spaces or be relative; the line must not start with whitespace or '#' (stack frames, status).
+# The location part may contain spaces and ':' (C:/...), but never ': ' (colon + space), so a message such as
+# "INFO: parse at off:12: runtime error: x" is not a UBSan line.
+UBSAN_RE = re.compile(r"^(?:(?:[^\s#:]|:(?! ))(?:[^:\n]|:(?! ))*?:\d+(?::\d+)?|<unknown>|\(\S+\+0x[0-9a-f]+\)): runtime error: (.+)$",
+                      re.M)
 ARTIFACT_RE = re.compile(r"Test unit written to (\S+)")
 STATUS_RE = re.compile(r"^#(\d+)\s+\S+\s+cov: (\d+) ft: (\d+) corp: (\d+)/\S+.*?exec/s: (\d+)(?: rss: (\d+)Mb)?", re.M)
 STAT_RE = re.compile(r"^stat::(\w+):\s+(\d+)", re.M)
@@ -125,14 +161,21 @@ def _slug(text):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
-def kind_of(log):
-    """Normalized bug kind, e.g. 'asan:heap-buffer-overflow', 'ubsan:member-call-on-null-pointer'."""
+def _ubsan_kind(message):
+    msg = re.split(r":| of type | for type ", message)[0]
+    msg = re.sub(r"\d+|'[^']*'", "", msg)
+    return "ubsan:" + _slug(msg)
+
+
+def kind_of(log, tools=None):
+    """Normalized bug kind, e.g. 'asan:heap-buffer-overflow', 'ubsan:member-call-on-null-pointer'.
+
+    tools: only use SUMMARY lines of these tools (and skip the LeakSanitizer fallback); used for a cut-off report,
+    where a later SUMMARY of another tool (e.g. libFuzzer's timeout) must not replace the selected header."""
     ub = UBSAN_RE.search(log)
-    summaries = SUMMARY_RE.findall(log)
+    summaries = [(tool, rest) for tool, rest in SUMMARY_RE.findall(log) if tools is None or tool in tools]
     if ub and any(tool == "UndefinedBehaviorSanitizer" for tool, _ in summaries):
-        msg = re.split(r":| of type | for type ", ub.group(1))[0]
-        msg = re.sub(r"\d+|'[^']*'", "", msg)
-        return "ubsan:" + _slug(msg)
+        return _ubsan_kind(ub.group(1))
     for tool, rest in summaries:
         if tool == "AddressSanitizer":
             if "leaked in" in rest:
@@ -140,9 +183,37 @@ def kind_of(log):
             return "asan:" + _slug(rest.split()[0])
         if tool == "libFuzzer":
             return "libfuzzer:" + _slug(rest)
-    if "ERROR: LeakSanitizer" in log:
+    if tools is None and "ERROR: LeakSanitizer" in log:
         return "lsan:leak"
     return None
+
+
+def complete_lines(log):
+    """Drop a last line cut off by the kill (no trailing newline): it may hold a half-written path or word."""
+    return log if log.endswith("\n") else log[:log.rfind("\n") + 1]
+
+
+def report_header(log):
+    """(kind, header line, SUMMARY tools) of the first sanitizer / libFuzzer report header, or (None, None, None).
+
+    Used only for logs that stop before the SUMMARY line. Kinds are normalized to what kind_of() returns for a
+    complete report, so a salvaged finding and a complete one of the same bug get the same kind."""
+    hits = [m for m in (REPORT_RE.search(log), UBSAN_RE.search(log)) if m]
+    if not hits:
+        return None, None, None
+    m = min(hits, key=lambda h: h.start())
+    line = log[log.rfind("\n", 0, m.start()) + 1:m.end()].strip()
+    if m.re is UBSAN_RE:
+        return _ubsan_kind(m.group(1)), line, SUMMARY_TOOLS["UndefinedBehaviorSanitizer"]
+    tool, rest = m.groups()
+    if tool == "LeakSanitizer":
+        return "lsan:leak", line, SUMMARY_TOOLS[tool]
+    if tool == "libFuzzer":  # 'timeout after 11 seconds', 'out-of-memory (malloc(4294967296))'
+        head = next((k for prefix, k in LIBFUZZER_HEADER_KINDS if rest.startswith(prefix)), None)
+        return "libfuzzer:" + (head or _slug(re.split(r" after | \(", rest)[0])), line, SUMMARY_TOOLS[tool]
+    head = next((k for prefix, k in ASAN_HEADER_KINDS if rest.startswith(prefix)), None)
+    prefix = "asan:" if tool == "AddressSanitizer" else "ubsan:"
+    return prefix + (head or _slug(rest.split()[0])), line, SUMMARY_TOOLS[tool]
 
 
 def classify(exit_code, log):
@@ -165,8 +236,16 @@ def classify(exit_code, log):
         cls = "timeout"
     elif exit_code == EXIT_OOM:
         cls = "oom"
-    elif exit_code in (EXIT_WALL_TIMEOUT, -9, 137):
+    elif exit_code in WALL_TIMEOUT_CODES:
         cls = "wall_timeout"
+        text = complete_lines(log)
+        salvaged, header, summary_tools = report_header(text)
+        if salvaged:
+            # Killed after the report header was printed: the finding is real, only the report is cut off.
+            # A SUMMARY line is used only if it belongs to the same tool as the selected header.
+            kind = kind_of(text, summary_tools) or salvaged
+            cls = SALVAGE_CLASSES.get(kind) or ("libfuzzer" if kind.startswith("libfuzzer:") else "sanitizer")
+            warnings.append("%s: exit %d after '%s'" % (SALVAGE_WARNING, exit_code, header[:200]))
     else:
         cls = "infra_error"
         if kind and (kind.startswith("asan:") or kind.startswith("ubsan:")):
@@ -234,9 +313,16 @@ def triage(exit_code, log, known=None):
     result = {"exit_code": exit_code, "class": cls, "kind": kind, "frames": [], "stack_hash": None,
               "known": None, "artifact": None, "stats": parse_stats(log), "warnings": warnings}
     if cls not in ("ok", "infra_error", "wall_timeout"):
-        frames = signature_frames(first_stack(log))
+        salvaged = exit_code in WALL_TIMEOUT_CODES
+        raw = first_stack(complete_lines(log) if salvaged else log)
+        frames = signature_frames(raw)
         result["frames"] = frames
         result["stack_hash"] = stack_hash(kind, frames)
+        if salvaged and not (len(frames) >= STACK_DEPTH or
+                             any(_strip_params(f["func"]) == "LLVMFuzzerTestOneInput" for f in raw)):
+            # Stack cut off before the signature was complete: a hash of fewer frames would split one bug into
+            # several. Keep the frames for reading, dedup by kind (stack_hash null, as for stackless findings).
+            result["stack_hash"] = None
         result["known"] = match_known(frames, load_known() if known is None else known)
     m = ARTIFACT_RE.search(log)
     if m:

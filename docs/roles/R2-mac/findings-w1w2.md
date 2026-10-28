@@ -10,7 +10,7 @@ MAC unpack() libFuzzer 파이프라인 순수 SW 실증 + decode_lbsr 빈/소진
 | Sig | 위치 | 대표 입력 | 상위 스택 |
 |-----|------|----------|-----------|
 | A | decode_lbsr ul_bsr.cpp:89 (`*reader`) | 2B 3E 00(LCID62)/3C 00(LCID60) | byte_buffer.h:481 operator*() → ul_bsr.cpp:89 |
-| B (퍼징 발견) | decode_lbsr ul_bsr.cpp:112 (`reader.length()`) | 3B 3E 00 38 | span.h:123 size() → byte_buffer_view.h:54 length() → ul_bsr.cpp:112 |
+| B (퍼징 발견) | decode_lbsr ul_bsr.cpp:112 (`reader.length()`) | 3E 00 38 | span.h:123 size() → byte_buffer_view.h:54 length() → ul_bsr.cpp:112 |
 
 - 둘 다 빈/소진 payload를 사전 empty-check 없이 읽는 경로. 형제 함수 decode_sbsr(ul_bsr.h:28)·decode_se_phr(ul_phr.h:58)·decode_ta_report(ul_ta_report.h:30)는 ocudu_sanity_check(not payload.empty()) 가드 有 → 비대칭.
 - Long(Trunc) BSR 가변길이 → L=0이면 unpack() 성공+0바이트 payload(mac_ul_sch_pdu.cpp:54,59) → decode_lbsr 전달 경로 존재.
@@ -29,6 +29,7 @@ MAC unpack() libFuzzer 파이프라인 순수 SW 실증 + decode_lbsr 빈/소진
 ## 재현 (repro)
 - build: cmake .. -DENABLE_FUZZTESTS=ON -DENABLE_ASAN=ON -DBUILD_TESTING=OFF (-fsanitize=fuzzer,address)
 - run: ./mac_ul_sch_pdu_fuzzer <seed:3E00>  → Sig A 재현
+- 정정(R1 #42, 2026-10-25): Sig B 대표 입력은 `3E 00 38`. 이전 표기 `3B 3E 00 38`은 `0x3B`(LCID 59 SHORT_TRUNC_BSR, 1바이트 고정 CE)가 별도 subPDU로 소비돼 Long BSR 경로에 미도달 → 크래시 미발생(R1 3/3). MAC-LBSR-A=ul_bsr.cpp:89, MAC-LBSR-B=:112, 둘 다 known(재현 사실·취약점 아님).
 - 하니스 코드·corpus·crash 아티팩트는 submodule(R1)+P4 정리 후 별도 기록 예정.
 
 ## 다음 / 대기

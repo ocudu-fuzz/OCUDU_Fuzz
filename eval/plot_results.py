@@ -6,7 +6,7 @@
 사용 : python3 eval/plot_results.py out/experiments/<name>-<stamp>/metrics.csv --out out/plots
        python3 eval/plot_results.py --demo --out out/plots_demo      # 모의 데이터(그림에 MOCK 표시)
 
-※ metrics.csv의 실제 컬럼명은 #18 확정본 기준으로 아래 COLUMNS만 고치면 된다.
+※ COLUMNS는 runner/metrics.py(#18)의 CSV 헤더에 맞춰 두었다(2026-10-19). field-aware arm의 실제 이름이 다르면 ARM_ALIASES에 추가한다.
 ※ 의존성: matplotlib 하나. 통계는 표준 라이브러리로 직접 계산(정확검정).
 """
 import argparse
@@ -26,18 +26,23 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 # ── 입력 스키마 (★ #18 metrics.csv 확정 후 오른쪽 값만 수정) ─────────────────────
 COLUMNS = {
-    "target": "target",            # 예: mac_ul, rlc_um6, rlc_am18, rlc_status12
-    "arm": "arm",                  # default | field_aware
-    "run": "run",
+    "target": "target",            # metrics.py의 논리 타깃명: mac_ul_sch, rlc_um_data_sn6, ...
+    "arm": "arm",                  # baseline(=default) 와 field-aware (ARM_ALIASES 참조)
+    "run": "rep",
     "valid_ratio": "valid_ratio",
-    "exec_s": "exec_s",
-    "line_cov": "line_cov",
-    "branch_cov": "branch_cov",
+    "exec_s": "exec_per_sec",
+    "line_cov": "line_pct",
+    "branch_cov": "branch_pct",
     "unique_crash": "unique_crash",
-    "first_crash_s": "first_crash_s",   # 미발견이면 빈칸
+    "unique_crash_new": "unique_crash_new",
+    # 중도절단 지표(미발견이면 빈칸). known 시그니처는 매 run 초반에 나와 정보가 없으므로 '신규' 기준 — R4 정의 확인 필요
+    "first_crash_s": "first_new_crash_s",
 }
 
 ARMS = [("default", "default (libFuzzer)"), ("field_aware", "field-aware")]
+# metrics.csv의 arm 이름 → 내부 이름. 여기 없는 arm(예: skip-known)은 비교에서 제외하고 경고만 낸다.
+ARM_ALIASES = {"baseline": "default", "default": "default",
+               "field_aware": "field_aware", "field-aware": "field_aware", "fa": "field_aware"}
 # 팔레트: dataviz 검증 통과(blue/orange 인접쌍 CVD ΔE 24.7, normal ΔE 33.6, 대비 3:1 이상)
 COLOR = {"default": "#2a78d6", "field_aware": "#eb6834"}
 MARKER = {"default": "o", "field_aware": "D"}   # 색 외 보조 구분(모양)
@@ -49,7 +54,8 @@ METRICS = {
     "branch_cov": ("Branch coverage (%)", True, False),
     "exec_s": ("Exec/s", False, True),
     "unique_crash": ("Unique crash (stack_hash)", False, False),
-    "first_crash_s": ("Time to first crash (s)", False, False),
+    "unique_crash_new": ("Unique NEW crash (excl. known)", False, False),
+    "first_crash_s": ("Time to first NEW crash (s)", False, False),
 }
 
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
@@ -66,13 +72,19 @@ def _num(x):
 
 
 def load(path):
-    rows = []
+    rows, skipped = [], set()
     with open(path, newline="", encoding="utf-8") as f:
         for r in csv.DictReader(f):
-            row = {"target": r[COLUMNS["target"]], "arm": r[COLUMNS["arm"]]}
+            arm = ARM_ALIASES.get(r[COLUMNS["arm"]])
+            if arm is None:
+                skipped.add(r[COLUMNS["arm"]])
+                continue
+            row = {"target": r[COLUMNS["target"]], "arm": arm}
             for k in METRICS:
                 row[k] = _num(r.get(COLUMNS[k]))
             rows.append(row)
+    if skipped:
+        print(f"warning: 비교에서 제외한 arm: {sorted(skipped)} (ARM_ALIASES에 없음)", file=sys.stderr)
     # 비율형은 0~1이면 %로 환산(이미 %면 그대로)
     for k, (_, is_ratio, _) in METRICS.items():
         if not is_ratio:
@@ -102,6 +114,7 @@ def demo_rows():
                     "branch_cov": rnd.gauss(base_cov * 0.8 * gain, 1.5),
                     "exec_s": rnd.gauss(base_exec * (1 if arm == "default" else 0.85), base_exec * 0.05),
                     "unique_crash": float(rnd.randint(0, 1 if arm == "default" else 3)),
+                    "unique_crash_new": float(rnd.randint(0, 1 if arm == "default" else 2)),
                     "first_crash_s": rnd.choice([None, rnd.uniform(20, 590)]),
                 })
     return rows, True

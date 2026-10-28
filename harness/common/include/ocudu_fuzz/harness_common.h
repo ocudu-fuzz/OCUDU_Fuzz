@@ -50,7 +50,8 @@ inline void observe_object(const T& obj)
 namespace detail {
 
 /// Two uint64 counters {inputs, accepted} in a MAP_SHARED file mapping. Updates are plain memory writes, and the
-/// kernel keeps them in the file even when the process dies on a crash, so the runner always sees exact counts.
+/// kernel keeps completed counter updates in the file even when the process dies on a crash.
+/// An input that crashes before count_input() is called is not counted.
 struct input_counter {
   uint64_t* slots = nullptr; // [0] = inputs, [1] = accepted
   uint64_t  local[2]{};
@@ -85,8 +86,9 @@ inline input_counter& counter()
 
 } // namespace detail
 
-/// Reports whether the current input passed the parser's initial validation and reached the function under test
-/// (contract H10). Call exactly once per input, right after the parse/unpack result is known.
+/// Reports whether the parser returned success for this input (contract H10). Call exactly once per input, right
+/// after the parse/unpack result is known. false = ordinary rejection (not a crash, not a protocol-validity verdict).
+/// If the input cannot even be handed to the parser (make_byte_buffer failed), report false, as the R2/R3 harnesses do.
 /// The runner turns the counts into R4's "valid ratio" (file named by OCUDU_FUZZ_STATS_FILE: two little-endian
 /// uint64 {inputs, accepted}). Without that variable the counts stay in memory only.
 inline void count_input(bool accepted)

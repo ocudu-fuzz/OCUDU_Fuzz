@@ -39,6 +39,17 @@ python3 runner/metrics.py out/runs/<run_id>                # 러너 실행 1회
 **결정 필요 — R4:** 미발견 실행을 포함한 최종 비교 통계와 보고 형식을 확정해야 한다.
 현재 제공하는 관측 건수·시간은 그 결정을 위한 자료이며, 최종 통계 방법을 확정한 것이 아니다.
 
+`timing_valid: false` 인 record(리포트 도중 강제 종료, 계약 §3.1)는 finding·unique crash 로는 집계하지만
+발견 시각을 알 수 없으므로 `first_crash_s`·`first_new_crash_s`·`exec_per_sec` 에 쓰지 않는다. 그 실행의 값은 빈칸이고
+`timing_invalid` 열(CSV 포함)과 Markdown 절에 사유가 남는다.
+**종료코드 124 로 구제된 실행은 시간 지표뿐 아니라 그 실행 전체가 크래시 시점에서 멈춘 절단 캠페인**(`truncated`)이므로 cases·coverage·valid ratio·unique crash 도
+다른 실행과 비교할 수 없다 (`--allow-salvaged` 로 실험을 끝까지 돌렸더라도 비교 통계에 쓰지 말 것). Markdown 표와
+delta 의 해당 (arm, target) 에 ⚠절단을 붙이고 `metrics.json` 에는 `truncated` 목록·실행별 `truncated`·delta 의 `truncated` 플래그를 둔다
+(**CSV 에는 `truncated` 열이 없고 `timing_invalid` 로만 구분**; `eval/plot_results.py` 는 CSV 만 읽고 `metrics.json` 의 delta 는 쓰지 않아 영향 없음).
+-9/137 로 구제된 실행은 러너가 재시작하므로 절단이 아니라 "시간 지표 무효" 절에만 나온다.
+`observations` 의 `crash 발견` 횟수에는 이 실행이 들어가지만 `first_crash_s` 평균의 `n` 에는 빠지므로 두 값이 어긋날 수 있다.
+CSV 의 `first_crash_s` 가 빈칸이어도 `crash_found=True` 이면 "미발견"이 아니다 (표시 도구는 `crash_found` 를 같이 볼 것).
+
 스택이 없는 finding은 `stack_hash=null`을 보존하면서 정렬한다. timeout 등 스택이 없는 결과와
 심볼이 있는 sanitizer 결과가 섞여도 JSON/CSV/Markdown 생성을 중단하지 않는다.
 
@@ -61,7 +72,7 @@ python3 runner/metrics.py out/runs/<run_id>                # 러너 실행 1회
    | M4 10,000 케이스 | 0.04초 | 0.07초 | 약 1.3초 |
    | M6 100,000 케이스 | 0.4초 | 0.7초 | 약 13초 |
    이 정도로는 coverage 가 시드 수준에서 거의 움직이지 않는다(위 표에서 3회 모두 표준편차 0).
-   → **시간 예산(예: 타깃당 600초 × 3회)으로 바꾸거나 케이스 수를 10⁸ 단위로 올리는 것을 제안.** `experiments/*.json` 의 `budget` 에서 `{"seconds": 600}` 으로 바꾸면 된다.
+   → **시간 예산(예: 타깃당 600초 × 3회)으로 바꾸거나 케이스 수를 10⁸ 단위로 올리는 것을 제안.** `experiments/*.json` 의 `budget` 에서 `{"seconds": 600}` 으로 바꾸면 된다. (→ 2026-10-23 `m4-prelim.json`·`m6-axis1.json` 을 600초로 전환함, `runner/README.md` "시간 예산 실험")
 2. **MAC exec/s 분산이 크다** (±43%). known 크래시 재시작(프로세스 재기동) 비용 때문이다. 처리량 비교를 하려면 noise-baseline N1 의 skip 결정이 먼저 필요하다.
 3. **valid ratio 는 하니스 협조가 필요하다** (H10). R2·R3 하니스에 `ocudu_fuzz::count_input()` 호출이 들어가야 값이 나온다.
 4. coverage 는 llvm-cov `line/branch/function` 을 쓰고, libFuzzer `cov`(edge) 는 참고용으로만 `metrics.csv` 의 `libfuzzer_cov` 에 남긴다.

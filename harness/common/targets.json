@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "targets": [
+    {"id": "mac_ul_sch", "layer": "mac", "sn_bits": 0, "base": "mac_ul_sch_pdu_fuzzer", "field_aware": "mac_ul_sch_pdu_fa_fuzzer"},
+    {"id": "rlc_um_data_sn6", "layer": "rlc", "sn_bits": 6, "base": "rlc_um_data_sn6_fuzzer", "field_aware": "rlc_um_data_sn6_fa_fuzzer"},
+    {"id": "rlc_um_data_sn12", "layer": "rlc", "sn_bits": 12, "base": "rlc_um_data_sn12_fuzzer", "field_aware": "rlc_um_data_sn12_fa_fuzzer"},
+    {"id": "rlc_am_data_sn12", "layer": "rlc", "sn_bits": 12, "base": "rlc_am_data_sn12_fuzzer", "field_aware": "rlc_am_data_sn12_fa_fuzzer"},
+    {"id": "rlc_am_data_sn18", "layer": "rlc", "sn_bits": 18, "base": "rlc_am_data_sn18_fuzzer", "field_aware": "rlc_am_data_sn18_fa_fuzzer"},
+    {"id": "rlc_am_status_sn12", "layer": "rlc", "sn_bits": 12, "base": "rlc_am_status_sn12_fuzzer", "field_aware": "rlc_am_status_sn12_fa_fuzzer"},
+    {"id": "rlc_am_status_sn18", "layer": "rlc", "sn_bits": 18, "base": "rlc_am_status_sn18_fuzzer", "field_aware": "rlc_am_status_sn18_fa_fuzzer"}
+  ]
+}

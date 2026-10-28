@@ -10,7 +10,7 @@ Examples
   python3 runner/run.py --targets all --time 30 --seed-dir /tmp/seeds   # seeds: <dir>/<target>/
 
 Output (default out/runs/<run_id>/, never committed)
-  run.json            run metadata (build_info, arguments, host)
+  run.json            run metadata (build_info, arguments, effective parallel, libFuzzer settings, budget, host)
   results.jsonl       one record per harness segment (contract "run record")
   summary.json        per-target aggregate: execs, exec/s, coverage, unique findings
   <target>/corpus/    working corpus      <target>/artifacts/  crash-*/leak-*/timeout-*/oom-*
@@ -210,6 +210,9 @@ def run_target(target, args, run_dir, run_meta, env):
                   "elapsed_s": round(time.monotonic() - t_start, 2), "cases_total": cases_done,
                   "log": str(log_path.relative_to(run_dir))}
         record.update(result)
+        # False when the process was killed after a cut-off report (contract §3.1): the finding is real, but it
+        # happened at an unknown time before the kill, so elapsed_s/duration_s are not its time.
+        record["timing_valid"] = not any(w.startswith(triage.SALVAGE_WARNING) for w in result["warnings"])
         record["valid"] = valid
         if record["artifact"]:
             art = Path(record["artifact"])
@@ -252,13 +255,19 @@ def summarize(name, records):
     vacc = sum(r["valid"]["accepted"] for r in records if r.get("valid"))
     first = next((r for r in records if r["class"] in FINDING_CLASSES), None)
     first_new = next((r for r in records if r["class"] in FINDING_CLASSES and not r["known"]), None)
+    timing_valid = all(r.get("timing_valid", True) for r in records)
+    salvaged_codes = sorted({r["exit_code"] for r in records if not r.get("timing_valid", True)})
+
+    def finding_time(r):
+        return r["elapsed_s"] if r and r.get("timing_valid", True) else None
     return {"target": name, "segments": len(records), "duration_s": round(secs, 1), "execs": execs,
-            "exec_per_sec": int(execs / secs) if secs else 0, "cov": last.get("cov"), "ft": last.get("ft"),
+            "exec_per_sec": (int(execs / secs) if secs else 0) if timing_valid else None,
+            "timing_valid": timing_valid, "salvaged_exit_codes": salvaged_codes, "cov": last.get("cov"), "ft": last.get("ft"),
             "corpus": last.get("corpus"), "infra_errors": sum(r["class"] == "infra_error" for r in records),
             "cases": records[-1]["cases_total"] if records else 0,
             "valid_ratio": round(vacc / vin, 4) if vin else None, "valid_inputs": vin,
-            "first_finding_s": first["elapsed_s"] if first else None,
-            "first_new_finding_s": first_new["elapsed_s"] if first_new else None,
+            "first_finding_s": finding_time(first),
+            "first_new_finding_s": finding_time(first_new),
             "warnings": sorted({w for r in records for w in r["warnings"]}),
             "findings": sorted(findings.values(), key=lambda f: -f["count"])}
 
@@ -285,6 +294,7 @@ def main():
                     help="arm label stored in records: baseline (libFuzzer default mutation), field-aware, coverage, ...")
     ap.add_argument("--libfuzzer-arg", action="append", default=[], help="extra libFuzzer flag, repeatable")
     args = ap.parse_args()
+    time_given = args.time is not None
     if args.time is None:
         args.time = 7 * 24 * 3600 if args.runs else 600
 
@@ -312,13 +322,20 @@ def main():
     run_dir = Path(args.out).resolve() / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
     env = dict(os.environ, **triage.load_sanitizer_env())
+    # Effective concurrency: --parallel N is capped by the number of targets; 0 (default) = min(targets, CPUs/2).
+    parallel = min(args.parallel, len(names)) if args.parallel else max(1, min(len(names), (os.cpu_count() or 2) // 2))
     run_meta = {"run_id": run_id, "started_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
                 "build_info": load_build_info(build_dir), "targets": names, "args": vars(args),
+                "parallel": parallel, "parallel_requested": args.parallel,
+                "libfuzzer": {"timeout": args.timeout, "rss_limit_mb": args.rss_limit_mb, "max_len": args.max_len,
+                              "extra_args": args.libfuzzer_arg},
+                # With a case budget and no --time, args.time is only the 7-day safety cap, not a time budget.
+                "budget": {"seconds": args.time if (time_given or not args.runs) else None, "cases": args.runs or None,
+                           "time_cap_s": args.time if (args.runs and not time_given) else None},
                 "host": {"node": platform.node(), "cpus": os.cpu_count()},
                 "sanitizer_env": triage.load_sanitizer_env()}
     (run_dir / "run.json").write_text(json.dumps(run_meta, indent=2, ensure_ascii=False))
 
-    parallel = args.parallel or max(1, min(len(names), (os.cpu_count() or 2) // 2))
     print("run %s: %d target(s) x %ds, parallel=%d -> %s" % (run_id, len(names), args.time, parallel, run_dir))
     with ThreadPoolExecutor(max_workers=parallel) as pool:
         results = dict(zip(names, pool.map(lambda n: run_target(manifest[n], args, run_dir, run_meta, env), names)))
@@ -338,9 +355,18 @@ def main():
                 or any(w.startswith(("contract_violation", "incomplete_run", "stopped:"))
                        for w in s["warnings"])):
             infra, flag = True, "  !! infra/contract"
+        if not s["timing_valid"]:
+            # Classified from a report cut off by a kill (contract §3.1). Exit 124 = the runner's wall-clock kill at
+            # deadline+grace: the campaign of this target stalled at the crash and ended there (no restart). -9/137
+            # = killed before that (e.g. OOM killer): the run restarts like after any finding.
+            if triage.EXIT_WALL_TIMEOUT in s["salvaged_exit_codes"]:
+                flag += "  ~ report cut off, killed at deadline+grace: campaign ended, results truncated, time metrics invalid"
+            else:
+                flag += "  ~ report cut off by kill (-9/137): time metrics invalid"
         valid = "-" if s["valid_ratio"] is None else "%.3f" % s["valid_ratio"]
-        print("%-28s execs=%-10d exec/s=%-7d cov=%-5s valid=%-6s findings=%d%s" %
-              (s["target"], s["execs"], s["exec_per_sec"], s["cov"], valid, len(s["findings"]), flag))
+        eps = "-" if s["exec_per_sec"] is None else s["exec_per_sec"]
+        print("%-28s execs=%-10d exec/s=%-7s cov=%-5s valid=%-6s findings=%d%s" %
+              (s["target"], s["execs"], eps, s["cov"], valid, len(s["findings"]), flag))
         for fnd in s["findings"]:
             tag = "known:" + fnd["known"] if fnd["known"] else "NEW candidate"
             new_findings |= not fnd["known"]

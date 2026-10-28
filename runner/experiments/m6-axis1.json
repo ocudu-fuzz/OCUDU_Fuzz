@@ -1,18 +1,30 @@
 {
   "name": "m6-axis1",
-  "note": "R4 baseline-design.md M6 축1: 100,000 케이스 x 3회. field-aware 바이너리 이름은 P5 구현 후 확정 (예: <target>_fa_fuzzer).",
-  "reps": 3,
-  "budget": {"cases": 100000},
+  "note": "R4 baseline-design.md M6 축1: 7개 논리 타깃 x 기본/field-aware (B안, 이름은 harness/common/targets.json), 타깃·arm 당 600초 x 5회 (시간 예산). FA mutator 인계 필요. 시드는 D18 ④ 에 따라 corpus/<layer>/<기본 바이너리 이름>/ 에 커밋 예정이라 그 전에는 --seed-dir 필요. 병렬도 4·libFuzzer timeout 5/rss_limit_mb 2048/max_len 4096/len_control 100 은 D18 ①③(10-26) 결정값을 두 arm 에 같이 명시 기록한다. len_control 을 명시하지 않으면 custom mutator 바이너리(FA)는 libFuzzer 가 기본값을 0 으로 바꾸고 baseline 은 100 이므로 값을 빼지 말 것(experiment.json 의 engine_default_differs 경고).",
+  "reps": 5,
+  "budget": {"seconds": 600},
+  "parallel": 4,
+  "libfuzzer": {"timeout": 5, "rss_limit_mb": 2048, "max_len": 4096, "len_control": 100},
   "seed_dir": null,
   "base_seed": 6000,
   "arms": {
     "baseline": {
       "mac_ul_sch": "mac_ul_sch_pdu_fuzzer",
-      "rlc_am_status_sn12": "rlc_am_status_sn12_fuzzer"
+      "rlc_um_data_sn6": "rlc_um_data_sn6_fuzzer",
+      "rlc_um_data_sn12": "rlc_um_data_sn12_fuzzer",
+      "rlc_am_data_sn12": "rlc_am_data_sn12_fuzzer",
+      "rlc_am_data_sn18": "rlc_am_data_sn18_fuzzer",
+      "rlc_am_status_sn12": "rlc_am_status_sn12_fuzzer",
+      "rlc_am_status_sn18": "rlc_am_status_sn18_fuzzer"
     },
     "field-aware": {
       "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer",
-      "rlc_am_status_sn12": "rlc_am_status_sn12_fa_fuzzer"
+      "rlc_um_data_sn6": "rlc_um_data_sn6_fa_fuzzer",
+      "rlc_um_data_sn12": "rlc_um_data_sn12_fa_fuzzer",
+      "rlc_am_data_sn12": "rlc_am_data_sn12_fa_fuzzer",
+      "rlc_am_data_sn18": "rlc_am_data_sn18_fa_fuzzer",
+      "rlc_am_status_sn12": "rlc_am_status_sn12_fa_fuzzer",
+      "rlc_am_status_sn18": "rlc_am_status_sn18_fa_fuzzer"
     }
   }
 }
