@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace ocudu_mutate { struct Rng; }
+
 // RLC-only adapter for the current field catalog. This is not an implementation
 // or finalization of the proposed shared mutation API.
 namespace r3_rlc {
@@ -39,7 +41,10 @@ resolved_pdu resolve(const uint8_t* data, size_t size, profile selected);
 // Explicit deterministic operators for tests and future shared-engine binding.
 // argument is an actual SN/SO value, SI value (0..3), or requested truncated size.
 // transition_si preserves all payload bytes and existing SN/SO/DC/P values;
-// newly introduced SN=0, SO=1 and reserved bits=0. It is a no-op for truncated
+// newly introduced SN=0 and SO=1. Bits reserved in both old/new layouts retain
+// their values; newly reserved bits become 0 (old SN bits are not carried over).
+// Reserved bits becoming SN bits use the new-SN policy, not their old value.
+// Setting an existing value is a no-op. It is also a no-op for truncated
 // headers or insufficient capacity. Empty input can bootstrap a header plus one
 // zero payload byte if capacity permits. mismatch_si changes only SI bits.
 // size is clamped to max_size before any access; max_size=0 permits data=nullptr.
@@ -48,6 +53,9 @@ mutation_result apply(uint8_t* data, size_t size, size_t max_size,
 
 // Repeatable for identical bytes/size/max_size/profile/seed. No global RNG or
 // libFuzzer symbols are used. The wrapper handles use_byte_fallback separately.
+// The reference overload consumes the caller's common splitmix64 RNG directly.
+mutation_result mutate(uint8_t* data, size_t size, size_t max_size,
+                       profile selected, ocudu_mutate::Rng& rng);
 mutation_result mutate(uint8_t* data, size_t size, size_t max_size,
                        profile selected, uint32_t seed);
 

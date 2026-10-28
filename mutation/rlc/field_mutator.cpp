@@ -1,5 +1,6 @@
 #include "field_mutator.h"
 #include "rlc_layout_generated.h"
+#include "ocudu_mutate/mutate.h"
 #include <algorithm>
 #include <cstring>
 
@@ -42,11 +43,6 @@ const layout* table(profile selected)
   return index < 4 ? detail::layouts[index] : nullptr;
 }
 
-uint32_t next(uint32_t& state)
-{
-  state = state * 1664525U + 1013904223U;
-  return state;
-}
 } // namespace
 
 resolved_pdu resolve(const uint8_t* data, size_t size, profile selected)
@@ -82,7 +78,7 @@ mutation_result apply(uint8_t* data, size_t size, size_t max_size,
   const auto old = resolve(data, size, selected);
   if (op == operation::set_sn || op == operation::set_so) {
     const auto f = op == operation::set_sn ? old.sn : old.so;
-    if (f.present && argument <= maximum(f.bit_width)) {
+    if (f.present && argument <= maximum(f.bit_width) && argument != f.value) {
       write(data, {unsigned(f.bit_offset), f.bit_width}, argument);
       result.applied = true;
     }
@@ -92,7 +88,7 @@ mutation_result apply(uint8_t* data, size_t size, size_t max_size,
     return result;
   }
   if (op == operation::mismatch_si) {
-    if (old.si.present) {
+    if (old.si.present && argument != old.si.value) {
       write(data, layouts[0].si, argument);
       result.applied = true;
     }
@@ -101,12 +97,20 @@ mutation_result apply(uint8_t* data, size_t size, size_t max_size,
   if (op != operation::transition_si || (size != 0 && !old.header_complete)) {
     return result;
   }
+  if (size != 0 && argument == old.si.value) {
+    return result;
+  }
   const layout& dest = layouts[argument];
   const size_t payload_size = size == 0 ? 1 : size - old.header_bytes;
   if (dest.bytes > max_size || payload_size > max_size - dest.bytes) {
     return result;
   }
   uint8_t header[5]{};
+  if (size != 0) {
+    // Preserve only bits whose reserved role survives the layout transition.
+    // Newly reserved bits stay zero; reserved-to-SN bits are initialized below.
+    header[0] = data[0] & layouts[old.si.value].reserved_mask & dest.reserved_mask;
+  }
   write(header, dest.si, argument);
   if (dest.sn.width) {
     write(header, dest.sn, old.sn.present ? old.sn.value : 0);
@@ -130,23 +134,23 @@ mutation_result apply(uint8_t* data, size_t size, size_t max_size,
 }
 
 mutation_result mutate(uint8_t* data, size_t size, size_t max_size,
-                       profile selected, uint32_t seed)
+                       profile selected, ocudu_mutate::Rng& rng)
 {
   size = std::min(size, max_size);
-  // Separate PRNG draws for operator and argument, using high bits to avoid
-  // the short low-bit cycles of this simple, portable unsigned generator.
-  const auto choice = (next(seed) >> 16U) % 8U;
+  const auto choice = rng.below(8);
   operation op = choice < 2 ? operation::set_sn : choice < 4 ? operation::transition_si :
                  choice == 4 ? operation::set_so : choice == 5 ? operation::mismatch_si :
                  choice == 6 ? operation::truncate : operation::byte_fallback;
   const auto current = resolve(data, size, selected);
-  uint32_t argument = next(seed) >> 16U;
+  uint32_t argument = uint32_t(rng.next());
   if (op == operation::set_sn || op == operation::set_so) {
     const auto f = op == operation::set_sn ? current.sn : current.so;
     if (f.present) {
       const uint32_t max = maximum(f.bit_width);
-      const uint32_t boundaries[] = {0, 1, max - 1, max};
-      argument = boundaries[argument % 4U];
+      const uint32_t sn_boundaries[] = {0, 1, max - 1, max};
+      const uint32_t so_boundaries[] = {0, 1, 255, 256, max - 1, max};
+      argument = op == operation::set_sn ? sn_boundaries[argument % 4U]
+                                         : so_boundaries[argument % 6U];
     }
   } else if (op == operation::transition_si || op == operation::mismatch_si) {
     argument %= 4U;
@@ -160,5 +164,12 @@ mutation_result mutate(uint8_t* data, size_t size, size_t max_size,
     result.use_byte_fallback = true;
   }
   return result;
+}
+
+mutation_result mutate(uint8_t* data, size_t size, size_t max_size,
+                       profile selected, uint32_t seed)
+{
+  ocudu_mutate::Rng rng(seed);
+  return mutate(data, size, max_size, selected, rng);
 }
 } // namespace r3_rlc

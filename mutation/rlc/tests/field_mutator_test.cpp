@@ -1,4 +1,5 @@
 #include "wire_fixtures.h"
+#include "ocudu_mutate/mutate.h"
 #include <algorithm>
 #include <cstring>
 #include <memory>
@@ -66,9 +67,7 @@ void test_sn_so_boundaries_preserve_all_other_bytes()
                                        f.selected, operation::set_sn, sn);
       check_bytes(data, result.size, f.has_sn ? expected_sn_edit(original, f.selected, sn) : original);
       R3_CHECK(!result.use_byte_fallback);
-      if (!f.has_sn) {
-        R3_CHECK(!result.applied);
-      }
+      R3_CHECK(result.applied == (f.has_sn && sn != f.sn));
     }
     for (uint32_t so : so_boundaries) {
       bytes expected = original;
@@ -81,9 +80,7 @@ void test_sn_so_boundaries_preserve_all_other_bytes()
                                        f.selected, operation::set_so, so);
       check_bytes(data, result.size, expected);
       R3_CHECK(!result.use_byte_fallback);
-      if (!f.has_so) {
-        R3_CHECK(!result.applied);
-      }
+      R3_CHECK(result.applied == (f.has_so && so != 0x1234));
     }
     // Out-of-range integers must not silently wrap into another encoded value.
     for (const auto invalid : {std::pair<operation, uint32_t>{operation::set_sn, 1U << f.sn_width},
@@ -122,6 +119,7 @@ void test_all_si_transitions_and_capacity_boundaries()
       const auto result = r3_rlc::apply(data.data(), original.size(), capacity,
                                        from.selected, operation::transition_si, to_si);
       check_bytes(data, result.size, expected);
+      R3_CHECK(result.applied == (from.si != to_si));
       R3_CHECK(!result.use_byte_fallback);
       R3_CHECK(std::all_of(data.begin() + capacity, data.end(), [](uint8_t b) { return b == 0xa5; }));
       ++transitions;
@@ -149,6 +147,7 @@ void test_all_si_transitions_and_capacity_boundaries()
       const auto result = r3_rlc::apply(data.data(), 0, data.size(),
                                        selected, operation::transition_si, si);
       check_bytes(data, result.size, expected);
+      R3_CHECK(result.applied);
       const size_t capacity = expected.size() - 1;
       bytes limited(capacity + 8, 0xa5);
       const auto failed = r3_rlc::apply(limited.data(), 0, capacity,
@@ -180,6 +179,7 @@ void test_incomplete_inputs_and_deliberate_mismatch()
       const auto result = r3_rlc::apply(data.data(), data.size(), data.size(),
                                        f.selected, operation::mismatch_si, si);
       check_bytes(data, result.size, expected);
+      R3_CHECK(result.applied == (si != f.si));
     }
     for (size_t length = 0; length <= original.size() + 1; ++length) {
       bytes data = original;
@@ -188,6 +188,158 @@ void test_incomplete_inputs_and_deliberate_mismatch()
       R3_CHECK(result.size == std::min(length, original.size()));
       R3_CHECK(std::equal(data.begin(), data.begin() + result.size, original.begin()));
     }
+  }
+}
+
+void test_same_value_is_a_true_no_op()
+{
+  for (const auto& f : fixtures) {
+    bytes original = wire(f);
+    // A no-op must also leave malformed reserved bits untouched.
+    if (is_um(f.selected) && f.si == 0) {
+      original[0] |= 0x3fU;
+    } else if (f.selected == profile::um12) {
+      original[0] |= 0x30U;
+    } else if (f.selected == profile::am_data18) {
+      original[0] |= 0x0cU;
+    }
+    for (const auto same : {std::pair<operation, uint32_t>{operation::set_sn, f.sn},
+                            {operation::set_so, 0x1234}, {operation::transition_si, f.si},
+                            {operation::mismatch_si, f.si},
+                            {operation::truncate, uint32_t(original.size())}}) {
+      bytes data = original;
+      const auto result = r3_rlc::apply(data.data(), data.size(), data.size(), f.selected,
+                                       same.first, same.second);
+      R3_CHECK(!result.applied && !result.use_byte_fallback);
+      R3_CHECK(result.size == original.size() && data == original);
+    }
+  }
+
+  // The selection layer must offer byte fallback when a chosen field operation
+  // has no effect, including same-value operators (not only absent fields).
+  const auto& f = find_fixture(profile::um6, 1);
+  bytes original = expected_sn_edit(wire(f), f.selected, 0);
+  bool saw_same_sn = false, saw_same_si = false;
+  for (uint32_t seed = 0; seed < 512; ++seed) {
+    bytes data = original;
+    const auto result = r3_rlc::mutate(data.data(), data.size(), data.size(), f.selected, seed);
+    if (data == original && result.size == original.size()) {
+      R3_CHECK(!result.applied && result.use_byte_fallback);
+      saw_same_sn |= result.selected == operation::set_sn;
+      saw_same_si |= result.selected == operation::transition_si || result.selected == operation::mismatch_si;
+    }
+  }
+  R3_CHECK(saw_same_sn && saw_same_si);
+}
+
+void test_all_dc_poll_combinations_are_preserved()
+{
+  for (const auto& f : fixtures) {
+    if (is_um(f.selected)) {
+      continue;
+    }
+    for (uint8_t control : {0x00, 0x40, 0x80, 0xc0}) {
+      bytes original = wire(f);
+      original[0] = uint8_t((original[0] & 0x3fU) | control);
+      for (operation op : {operation::set_sn, operation::set_so,
+                           operation::transition_si, operation::mismatch_si}) {
+        const unsigned to_si = (f.si + 1) % 4;
+        const uint32_t argument = op == operation::set_sn ? 0 : op == operation::set_so ? 256 : to_si;
+        bytes expected = original;
+        if (op == operation::set_sn) {
+          expected = expected_sn_edit(expected, f.selected, argument);
+        } else if (op == operation::set_so && f.has_so) {
+          expected[f.header.size() - 2] = 0x01;
+          expected[f.header.size() - 1] = 0x00;
+        } else if (op == operation::transition_si) {
+          expected = expected_transition(f, to_si);
+          expected[0] = uint8_t((expected[0] & 0x3fU) | control);
+        } else if (op == operation::mismatch_si) {
+          expected[0] = uint8_t((original[0] & 0xcfU) | (to_si << 4U));
+        }
+        bytes data(std::max(original.size(), expected.size()), 0xa5);
+        std::copy(original.begin(), original.end(), data.begin());
+        const auto result = r3_rlc::apply(data.data(), original.size(), data.size(), f.selected, op, argument);
+        check_bytes(data, result.size, expected);
+        R3_CHECK((data[0] & 0xc0U) == control);
+      }
+    }
+  }
+}
+
+void test_reserved_bits_across_si_layout_changes()
+{
+  // Literal transitions independently specify reserved->SN and SN->reserved
+  // policy. Values no longer reserved must not become an unintended SN.
+  struct example { profile selected; bytes before; unsigned si; bytes after; };
+  const example examples[] = {
+      {profile::um6, {0x3f}, 1, {0x40}},
+      {profile::um6, {0x3f}, 2, {0x80, 0x00, 0x01}},
+      {profile::um6, {0x7f}, 0, {0x00}},
+      {profile::um6, {0xff, 0x12, 0x34}, 0, {0x00}},
+      {profile::um12, {0x3f}, 1, {0x70, 0x00}},
+      {profile::um12, {0x1f}, 1, {0x50, 0x00}},
+      {profile::um12, {0x2f}, 1, {0x60, 0x00}},
+      {profile::um12, {0x3f}, 3, {0xf0, 0x00, 0x00, 0x01}},
+      {profile::um12, {0x7f, 0xff}, 0, {0x30}},
+      {profile::um12, {0x5f, 0xff}, 0, {0x10}},
+      {profile::um12, {0x6f, 0xff}, 0, {0x20}},
+      {profile::um12, {0xff, 0xff, 0x12, 0x34}, 0, {0x30}},
+      {profile::um12, {0x7a, 0x5b}, 3, {0xfa, 0x5b, 0x00, 0x01}},
+      {profile::um12, {0xfa, 0x5b, 0x12, 0x34}, 1, {0x7a, 0x5b}},
+  };
+  for (const auto& example : examples) {
+    bytes original = example.before;
+    original.insert(original.end(), payload.begin(), payload.end());
+    bytes expected = example.after;
+    expected.insert(expected.end(), payload.begin(), payload.end());
+    bytes data(std::max(original.size(), expected.size()), 0xa5);
+    std::copy(original.begin(), original.end(), data.begin());
+    const auto result = r3_rlc::apply(data.data(), original.size(), data.size(), example.selected,
+                                     operation::transition_si, example.si);
+    check_bytes(data, result.size, expected);
+    R3_CHECK(result.applied);
+  }
+
+  // AM18's two reserved bits keep the same role for all 16 SI transitions.
+  for (unsigned from_si = 0; from_si < 4; ++from_si) {
+    const auto& from = find_fixture(profile::am_data18, from_si);
+    for (unsigned to_si = 0; to_si < 4; ++to_si) {
+      for (uint8_t reserved : {0x00, 0x04, 0x08, 0x0c}) {
+        bytes original = wire(from);
+        original[0] |= reserved;
+        bytes expected = expected_transition(from, to_si);
+        expected[0] |= reserved;
+        bytes data(std::max(original.size(), expected.size()), 0xa5);
+        std::copy(original.begin(), original.end(), data.begin());
+        const auto result = r3_rlc::apply(data.data(), original.size(), data.size(), from.selected,
+                                         operation::transition_si, to_si);
+        check_bytes(data, result.size, expected);
+        R3_CHECK(result.applied == (from_si != to_si));
+      }
+    }
+  }
+}
+
+void test_shared_rng_overload_and_state_progression()
+{
+  const auto& f = find_fixture(profile::am_data18, 3);
+  const bytes original = wire(f);
+  for (uint32_t seed = 0; seed < 64; ++seed) {
+    bytes first = original, second = original;
+    ocudu_mutate::Rng rng(seed);
+    const auto a = r3_rlc::mutate(first.data(), first.size(), first.size(), f.selected, seed);
+    const auto b = r3_rlc::mutate(second.data(), second.size(), second.size(), f.selected, rng);
+    R3_CHECK(a.size == b.size && a.applied == b.applied && a.use_byte_fallback == b.use_byte_fallback &&
+             a.selected == b.selected && first == second);
+    // The caller can compose operations using one advancing common RNG stream.
+    R3_CHECK(rng.state != seed);
+    ocudu_mutate::Rng expected = rng;
+    first = second = original;
+    const auto c = r3_rlc::mutate(first.data(), first.size(), first.size(), f.selected, expected);
+    const auto d = r3_rlc::mutate(second.data(), second.size(), second.size(), f.selected, rng);
+    R3_CHECK(c.size == d.size && c.applied == d.applied && c.use_byte_fallback == d.use_byte_fallback &&
+             c.selected == d.selected && first == second && rng.state == expected.state);
   }
 }
 
@@ -261,8 +413,12 @@ int main()
   test_sn_so_boundaries_preserve_all_other_bytes();
   test_all_si_transitions_and_capacity_boundaries();
   test_incomplete_inputs_and_deliberate_mismatch();
+  test_same_value_is_a_true_no_op();
+  test_all_dc_poll_combinations_are_preserved();
+  test_reserved_bits_across_si_layout_changes();
+  test_shared_rng_overload_and_state_progression();
   test_seed_determinism_and_unused_capacity_independence();
   test_exact_allocations_zero_capacity_and_size_clamping();
-  std::puts("PASS: 6 RLC mutator test groups; 16 fixed layouts, 64 SI transitions, boundaries and bounded memory.");
+  std::puts("PASS: 10 RLC mutator test groups; 16 fixed layouts, 64 SI transitions, no-ops, reserved/DC/P, common RNG, boundaries and bounded memory.");
   return 0;
 }

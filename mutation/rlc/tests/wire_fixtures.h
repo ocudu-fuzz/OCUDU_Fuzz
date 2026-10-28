@@ -92,7 +92,7 @@ inline std::array<uint32_t, 4> sn_boundaries(const fixture& f)
   return {0, 1, maximum - 1, maximum};
 }
 
-inline constexpr std::array<uint32_t, 4> so_boundaries = {0, 1, 65534, 65535};
+inline constexpr std::array<uint32_t, 6> so_boundaries = {0, 1, 255, 256, 65534, 65535};
 
 // Direct encodings are intentionally separate from field_view / resolve.
 inline bytes expected_sn_edit(bytes result, profile selected, uint32_t value)

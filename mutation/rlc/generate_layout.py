@@ -4,47 +4,81 @@ import argparse
 import json
 from pathlib import Path
 
+from schema_adapter import export_catalog
+
 PROFILES = ("um6", "um12", "am_data12", "am_data18")
 
 
+def expected_fields(name, si):
+    """Wire mappings supported by this bounded four-profile data mutator."""
+    if name.startswith("um"):
+        fields = {"SI": (0, 2, "enum")}
+        if si == 0:
+            return 1, {**fields, "R": (2, 6, "reserved")}
+        header = 1 if name == "um6" else 2
+        fields["SN"] = (2, 6, "uint") if name == "um6" else (4, 12, "uint")
+        if name == "um12":
+            fields["R"] = (2, 2, "reserved")
+    else:
+        fields = {"D/C": (0, 1, "enum"), "P": (1, 1, "flag"), "SI": (2, 2, "enum")}
+        header = 2 if name == "am_data12" else 3
+        fields["SN"] = (4, 12, "uint") if name == "am_data12" else (6, 18, "uint")
+        if name == "am_data18":
+            fields["R"] = (4, 2, "reserved")
+    if si >= 2:
+        fields["SO"] = (header * 8, 16, "uint")
+        header += 2
+    return header, fields
+
+
 def generate(catalog):
-    if catalog["encoding"]["bit_numbering"] != "MSB0":
-        raise ValueError("RLC adapter requires MSB0 fields")
-    profiles = {p["id"]: p for p in catalog["profiles"]}
+    # Reuse the catalog/loader contract validator before making any dictionaries:
+    # duplicate IDs, variants, fields and overlapping/incomplete bit ranges must
+    # not disappear silently while constructing the generated lookup tables.
+    if not isinstance(catalog, dict) or type(catalog.get("format_version")) is not int:
+        raise ValueError("catalog must be an object with an integer format_version")
+    try:
+        validated = export_catalog(catalog)
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValueError(f"malformed RLC catalog: {exc}") from exc
+    profiles = {p["id"]: p for p in validated["profiles"]}
     rows = []
     for name in PROFILES:
         p = profiles[name]
-        variants = {v["select"]["SI"]: v for v in p["variants"]}
-        if set(variants) != set(range(4)):
-            raise ValueError(f"{name}: expected SI=0..3")
+        if p["nominal_seed_minimum_payload_bytes"] != 1:
+            raise ValueError(f"{name}: bootstrap requires one payload byte")
+        variants = {v["select"]["SI"]: v for v in p["layouts"]}
         cells = []
         for si in range(4):
             v = variants[si]
             fields = {f["name"]: f for f in v["fields"]}
-            header = v["header_bytes"]
-            if not 1 <= header <= 5 or v["payload_offset_bytes"] != header:
-                raise ValueError(f"{name}/{si}: unsupported header")
-            for f in fields.values():
-                if not 0 <= f["bit_offset"] or not 1 <= f["bit_width"] <= 32:
-                    raise ValueError("invalid field range")
-                if f["bit_offset"] + f["bit_width"] > header * 8:
-                    raise ValueError("field exceeds header")
-            if fields["SI"]["bit_width"] != 2 or fields["SI"]["bit_offset"] >= 8:
-                raise ValueError("SI must be in the first byte")
+            header, expected = expected_fields(name, si)
+            actual = {key: (f["bit_offset"], f["bit_width"], f["kind"]) for key, f in fields.items()}
+            if v["byte_length"] != header or actual != expected:
+                raise ValueError(f"{name}/{si}: unsupported data wire mapping")
+            constraints = {key: json.loads(f.get("constraint", "{}")) for key, f in fields.items()}
+            if constraints["SI"].get("value") != si:
+                raise ValueError(f"{name}/{si}: SI must match the selected layout")
+            if "D/C" in fields and constraints["D/C"].get("value") != 1:
+                raise ValueError(f"{name}/{si}: expected AM data D/C=1")
             for field in ("SN", "SO"):
-                if field in fields and fields[field]["maximum"] != (1 << fields[field]["bit_width"]) - 1:
-                    raise ValueError("expected unsigned wire-field maximum")
+                if field in fields and (constraints[field].get("minimum") != 0 or
+                                        constraints[field].get("maximum") != (1 << fields[field]["bit_width"]) - 1):
+                    raise ValueError(f"{name}/{si}/{field}: expected full unsigned wire-field range")
             def ref(field):
                 f = fields.get(field)
                 return "{%d, %d}" % (f["bit_offset"], f["bit_width"]) if f else "{0, 0}"
-            cells.append("  {%d, %s}" % (header, ", ".join(ref(f) for f in ("SI", "SN", "SO", "D/C", "P"))))
+            reserved = fields.get("R")
+            mask = ((1 << reserved["bit_width"]) - 1) << (8 - reserved["bit_offset"] - reserved["bit_width"]) if reserved else 0
+            cells.append("  {%d, %s, 0x%02x}" %
+                         (header, ", ".join(ref(f) for f in ("SI", "SN", "SO", "D/C", "P")), mask))
         rows.append(" { // " + name + "\n" + ",\n".join(cells) + "\n }")
     return """// Generated by generate_layout.py from schemas/rlc_pdu_schema.json. Do not edit.
 #pragma once
 #include <cstddef>
 namespace r3_rlc { namespace detail {
 struct field { unsigned offset; unsigned width; };
-struct layout { size_t bytes; field si; field sn; field so; field dc; field poll; };
+struct layout { size_t bytes; field si; field sn; field so; field dc; field poll; unsigned reserved_mask; };
 inline constexpr layout layouts[4][4] = {
 """ + ",\n".join(rows) + "\n};\n}}\n"
 
