@@ -5,11 +5,15 @@ Reads runner output (results.jsonl, summary.json, coverage.json) and computes, p
 
   metric            definition used here                                              source
   valid_ratio       accepted / inputs reported by the harness (contract H10)          results.jsonl "valid"
+  fallback_ratio    sum(fallback) / sum(mutate calls) of the field-aware mutator       results.jsonl "mutation"
+                    (contract v1.2 H11, D21; empty for baseline / non-reporting binaries)
   exec_per_sec      cases / wall-clock seconds incl. restarts ("mutation·실행·판정 전체") results.jsonl
   line/branch/func  llvm-cov %, MAC/RLC sources only                                  coverage.json
   unique_crash      distinct stack_hash among findings (all / known / new)            results.jsonl
   first_crash_s     seconds until the first finding (and first NEW finding)           results.jsonl "elapsed_s"
   libfuzzer_cov     libFuzzer edge counter (whole binary, for reference only)         summary.json
+  seed              libFuzzer -seed of the run's first segment (rep seed)             results.jsonl / experiment.json
+  seed_corpus_sha256 hash of the frozen initial seed corpus                           experiment.json / first record
 
 Records with "timing_valid": false (process killed after a cut-off sanitizer report, contract §3.1) still count as
 findings, but their time is unknown: first_crash_s / first_new_crash_s from such a record and the run's exec_per_sec
@@ -31,7 +35,7 @@ import statistics
 import sys
 from pathlib import Path
 
-COLUMNS = ["valid_ratio", "exec_per_sec", "line_pct", "branch_pct", "func_pct", "unique_crash", "unique_crash_new",
+COLUMNS = ["valid_ratio", "fallback_ratio", "exec_per_sec", "line_pct", "branch_pct", "func_pct", "unique_crash", "unique_crash_new",
            "unique_crash_known", "first_crash_s", "first_new_crash_s", "cases", "libfuzzer_cov"]
 DELTA_COLUMNS = ["valid_ratio", "line_pct", "branch_pct", "func_pct", "unique_crash", "unique_crash_new"]
 FINDING_CLASSES = {"sanitizer", "abort", "leak", "timeout", "oom", "deadly_signal", "target_exited", "libfuzzer"}
@@ -58,6 +62,8 @@ def run_metrics(run_dir):
         known = {r["stack_hash"] or r["kind"] for r in findings if r["known"]}
         vin = sum(r["valid"]["inputs"] for r in recs if r.get("valid"))
         vacc = sum(r["valid"]["accepted"] for r in recs if r.get("valid"))
+        mcalls = sum(r["mutation"]["calls"] for r in recs if r.get("mutation"))
+        mfall = sum(r["mutation"]["fallback"] for r in recs if r.get("mutation"))
         cases = recs[-1].get("cases_total") or sum(r["stats"].get("execs", 0) for r in recs)
         wall = recs[-1].get("elapsed_s") or sum(r["duration_s"] for r in recs)
         timed = lambda r: r is not None and r.get("timing_valid", True)  # noqa: E731
@@ -79,7 +85,14 @@ def run_metrics(run_dir):
         first_new = first_new_rec["elapsed_s"] if timed(first_new_rec) else None
         cov = coverage.get(target, {})
         out[target] = {
+            # libFuzzer -seed of segment 0 (the rep seed); later segments use seed + segment (runner/README.md)
+            "seed": recs[0].get("seed"),
+            "seed_corpus_sha256": recs[0].get("seed_corpus_sha256"),   # single runs; experiments use experiment.json
             "valid_ratio": round(vacc / vin, 4) if vin else None,
+            # field-aware mutator only (contract v1.2 H11, D21): fallback mutate() calls / all mutate() calls. None for the
+            # baseline arm and for binaries that do not report (never 0 as a stand-in).
+            "fallback_ratio": round(mfall / mcalls, 4) if mcalls else None,
+            "mutate_calls": mcalls or None,
             "exec_per_sec": int(cases / wall) if wall and not cut else None,
             "line_pct": cov.get("lines", {}).get("percent"),
             "branch_pct": cov.get("branches", {}).get("percent"),
@@ -112,6 +125,11 @@ def agg(values):
             "stdev": round(statistics.stdev(vals), 4) if len(vals) > 1 else 0.0, "n": len(vals)}
 
 
+def median_of(values):
+    vals = [v for v in values if v is not None]
+    return round(statistics.median(vals), 4) if vals else None
+
+
 def fmt(a, digits=2):
     if a["mean"] is None:
         return "–"
@@ -129,6 +147,9 @@ def experiment_metrics(exp_dir):
         for target, vals in m.items():
             row = {"arm": run["arm"], "rep": run["rep"], "target": logical.get(target, target), "binary": target}
             row.update(vals)
+            row["seed"] = run.get("seed", vals.get("seed"))   # experiment.json's rep seed; records in older fixtures lack it
+            corpus = exp.get("seed_corpora", {}).get(row["target"], {})
+            row["seed_corpus_sha256"] = corpus.get("sha256", vals.get("seed_corpus_sha256"))
             rows.append(row)
             per.setdefault((run["arm"], row["target"]), []).append(row)
     aggregated, observations = {}, {}
@@ -141,6 +162,14 @@ def experiment_metrics(exp_dir):
             "runs": total,
             "first_crash": {"found": found, "not_found": total - found},
             "first_new_crash": {"found": new_found, "not_found": total - new_found},
+            # R4 report format (eval/metrics-definitions.md): "found k/n" + median of the runs that found one, no mean/sd.
+            # first_new_crash_s (known excluded) is the main value, first_crash_s (known included) is for reference.
+            "first_new_crash_median_s": median_of([r["first_new_crash_s"] for r in rs]),
+            "first_crash_median_s": median_of([r["first_crash_s"] for r in rs]),
+            # runs that found one AND have a time value: the median is over these (m <= k). They differ when a finding's
+            # time is unknown (e.g. a run whose time metrics were invalidated, contract v1.2 §3.1, D20).
+            "first_new_crash_timed": sum(r["first_new_crash_s"] is not None for r in rs),
+            "first_crash_timed": sum(r["first_crash_s"] is not None for r in rs),
             "wall_s": agg([r["wall_s"] for r in rs]),
         }
     truncated = sorted({(r["arm"], r["target"]) for r in rows if r.get("truncated")})
@@ -168,8 +197,8 @@ def experiment_metrics(exp_dir):
 
 def write_outputs(target_dir, result, rows):
     (target_dir / "metrics.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
-    keys = ["arm", "rep", "target", "binary"] + COLUMNS + ["crash_events", "wall_s", "crash_found", "new_crash_found",
-                                                           "timing_invalid"]
+    keys = ["arm", "rep", "seed", "target", "binary", "seed_corpus_sha256"] + COLUMNS + [
+        "crash_events", "wall_s", "crash_found", "new_crash_found", "mutate_calls", "timing_invalid"]
     with open(target_dir / "metrics.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore")
         w.writeheader()
@@ -182,15 +211,42 @@ TRUNC = " ⚠절단"  # marks (arm, target) cells that include a campaign trunca
 
 def markdown_experiment(result):
     cut_cells = {(t["arm"], t["target"]) for t in result.get("truncated", [])}
-    lines = ["# %s — %d회 반복 (평균 ± 표준편차)" % (result["experiment"], result["reps"]), "",
-             "| arm | target | valid ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 발견된 실행의 첫 crash (s) |",
-             "|---|---|---|---|---|---|---|---|---|"]
+    lines = ["# %s — %d회 반복 (valid·exec/s·coverage 등은 평균 ± 표준편차, 첫 crash 는 발견 k/n · 중앙값)" %
+             (result["experiment"], result["reps"]), "",
+             "| arm | target | valid ratio | fallback ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 첫 신규 crash: 발견 k/n · 중앙값 (s) | 첫 crash (known 포함, 참고) 중앙값 (s) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
     for arm, targets in result["aggregated"].items():
         for target, a in sorted(targets.items()):
-            lines.append("| %s | `%s`%s | %s | %s | %s | %s | %s | %s (%s/%s) | %s |" % (
-                arm, target, TRUNC if (arm, target) in cut_cells else "", fmt(a["valid_ratio"], 3), fmt(a["exec_per_sec"], 0), fmt(a["line_pct"], 1),
+            obs = result["observations"][arm][target]
+            med = lambda x: "–" if x is None else "%.2f" % x  # noqa: E731
+
+            def found_cell(found, timed, median):
+                # "k/n · median"; when the median covers fewer runs than found a crash (m < k) say so
+                cell = "%d/%d · %s" % (found, obs["runs"], med(median))
+                return cell if timed == found else cell + " (시간 확인 %d) ⚠" % timed
+            lines.append("| %s | `%s`%s | %s | %s | %s | %s | %s | %s | %s (%s/%s) | %s | %s |" % (
+                arm, target, TRUNC if (arm, target) in cut_cells else "", fmt(a["valid_ratio"], 3), fmt(a["fallback_ratio"], 3),
+                fmt(a["exec_per_sec"], 0), fmt(a["line_pct"], 1),
                 fmt(a["branch_pct"], 1), fmt(a["func_pct"], 1), fmt(a["unique_crash"], 1),
-                fmt(a["unique_crash_new"], 1), fmt(a["unique_crash_known"], 1), fmt(a["first_crash_s"], 2)))
+                fmt(a["unique_crash_new"], 1), fmt(a["unique_crash_known"], 1),
+                found_cell(obs["first_new_crash"]["found"], obs["first_new_crash_timed"],
+                           obs["first_new_crash_median_s"]),
+                med(obs["first_crash_median_s"]) +
+                ("" if obs["first_crash_timed"] == obs["first_crash"]["found"]
+                 else " (시간 확인 %d/%d) ⚠" % (obs["first_crash_timed"], obs["first_crash"]["found"]))))
+    per_rep = {}
+    for r in result["rows"]:
+        if r.get("seed") is not None:
+            per_rep.setdefault(r["rep"], set()).add(r["seed"])
+    if per_rep:
+        same = all(len(v) == 1 for v in per_rep.values())            # the same seed for every arm of a rep?
+        lines += ["", "## 재현 정보", "",
+                  "- libFuzzer `-seed`: " + ", ".join("rep%s = %s" % (k, "/".join(str(s) for s in sorted(v)))
+                                                      for k, v in sorted(per_rep.items())) +
+                  (" (rep 안에서 모든 arm 동일, " if same else " (**rep 안에서 arm 마다 seed 가 다름**, ") +
+                  "재시작 n 번째 segment 는 seed+n)"]
+        corpora = sorted({(r["target"], r["seed_corpus_sha256"]) for r in result["rows"] if r.get("seed_corpus_sha256")})
+        lines += ["- 초기 시드 corpus sha256: " + ", ".join("`%s` %s" % (t, h[:12]) for t, h in corpora)] if corpora else []
     lines += ["", "## 발견 여부와 관측 시간", "",
               "| arm | target | 실행 수 | crash 발견 / 미발견 | 신규 crash 발견 / 미발견 | 관측 시간 (s) |",
               "|---|---|---|---|---|---|"]
@@ -203,17 +259,19 @@ def markdown_experiment(result):
     invalid_only = [r for r in result["rows"] if r.get("timing_invalid") and not r.get("truncated")]
     if invalid_only:
         lines += ["", "## 시간 지표 무효 (리포트 도중 -9/137 로 죽음, 재시작함, 계약 §3.1)", "",
-                  "아래 실행은 발견 시각을 알 수 없어 첫 crash 시간·exec/s 평균에서 뺐다 (캠페인은 계속 진행되어 절단은 아님).", ""]
+                  "아래 실행은 발견 시각을 알 수 없어 첫 crash 중앙값·exec/s 에서 뺐다 (캠페인은 계속 진행되어 절단은 아님).", ""]
         lines += ["- %s rep%s `%s`: %s" % (r["arm"], r["rep"], r["target"], r["timing_invalid"]) for r in invalid_only]
     if cut:
         lines += ["", "## ⚠ 절단된 캠페인 (리포트 도중 강제 종료, 계약 §3.1) — 비교 통계에 쓰지 말 것", "",
                   "아래 실행은 크래시 시점에 프로세스가 멈춰 deadline+grace 에 kill 된 **절단 캠페인**이다. finding 은 집계했지만",
-                  "발견 시각을 알 수 없어 첫 crash 시간·exec/s 평균에서 뺐고, cases·coverage·valid ratio·unique crash 도 그 시점까지만의",
+                  "발견 시각을 알 수 없어 첫 crash 중앙값·exec/s 에서 뺐고, cases·coverage·valid ratio·fallback ratio·unique crash 도 그 시점까지만의",
                   "값이라 다른 실행과 비교할 수 없다. 표의 해당 (arm, target) 에 ⚠절단 표시. 또 `crash 발견` 횟수에는 포함되지만",
-                  "`첫 crash` 평균의 n 에는 빠지므로 두 값이 어긋날 수 있다.", ""]
+                  "중앙값의 m(시간 확인)에는 빠지므로 두 값이 어긋날 수 있다.", ""]
         lines += ["- %s rep%s `%s`: %s" % (r["arm"], r["rep"], r["target"], r["timing_invalid"]) for r in cut]
-    lines += ["", "첫 crash 평균·표준편차는 발견된 실행만의 값이다. 미발견 실행은 0초나 예산값으로 대체하지 않는다.",
-              "각 실행의 관측 시간은 rows/CSV의 wall_s에 남긴다. 미발견을 포함한 최종 통계 처리 방식은 R4 결정 필요."]
+    lines += ["", "첫 신규 crash(known 제외)는 \"발견 k/n(run 수)\"와 발견된 실행의 **중앙값**으로 보고한다 (D18 ⑦; 평균·표준편차·유의성 검정 없음).",
+              "신규 = known 제외 전체 finding 클래스 (D18 ⑥ 클래스 구분은 아직 미반영).",
+              "`first_crash_s`(known 포함)는 참고용이며 JSON `aggregated` 에는 이전처럼 평균·표준편차(발견된 실행만)가 남아 있다. 미발견 실행은 0초나 예산값으로 대체하지 않는다.",
+              "각 실행의 관측 시간은 rows/CSV의 wall_s에 남긴다. 첫 crash 보고 방식은 D18 ⑦ 로 확정."]
     if result["delta"]:
         lines += ["", "## Baseline delta (arm 평균 − baseline 평균)", "",
                   "| arm | target | valid ratio | line %p | branch %p | func %p | unique crash | new crash |",
@@ -238,13 +296,13 @@ def markdown_experiment(result):
 
 def markdown_run(name, metrics):
     lines = ["# run %s" % name, "",
-             "| target | valid ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 첫 crash (s) | cases |",
-             "|---|---|---|---|---|---|---|---|---|"]
+             "| target | seed | valid ratio | fallback ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 첫 crash (s) | cases |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
     for t, m in sorted(metrics.items()):
         def v(x, d=1):
             return "–" if x is None else ("%.*f" % (d, x) if isinstance(x, float) else str(x))
-        lines.append("| `%s` | %s | %s | %s | %s | %s | %d (%d/%d) | %s | %d |" % (
-            t, v(m["valid_ratio"], 3), v(m["exec_per_sec"]), v(m["line_pct"]), v(m["branch_pct"]), v(m["func_pct"]),
+        lines.append("| `%s` | %s | %s | %s | %s | %s | %s | %s | %d (%d/%d) | %s | %d |" % (
+            t, "–" if m["seed"] is None else m["seed"], v(m["valid_ratio"], 3), v(m["fallback_ratio"], 3), v(m["exec_per_sec"]), v(m["line_pct"]), v(m["branch_pct"]), v(m["func_pct"]),
             m["unique_crash"], m["unique_crash_new"], m["unique_crash_known"], v(m["first_crash_s"], 2), m["cases"]))
     cut = ["`%s`: %s" % (t, m["timing_invalid"]) for t, m in sorted(metrics.items()) if m.get("timing_invalid")]
     if cut:

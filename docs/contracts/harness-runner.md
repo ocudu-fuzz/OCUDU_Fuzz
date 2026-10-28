@@ -3,9 +3,9 @@
 | 항목 | 내용 |
 |---|---|
 | 사이 | R1(러너·오라클) ↔ R2(MAC 하니스) · R3(RLC 하니스) |
-| 버전 | v1.1 초안 — 2026-10-12, R1 제안 (v1 + H10 valid ratio 보고, 케이스 예산) |
-| 개정 제안 | **v1.2 (제안, 미확정)** — 2026-10-23 R1: §3.1 wall_timeout 리포트 구제 (R2 #32 코멘트 제안). D11 개정이므로 R2·R3 동의 + decision-log 기록 후 발효 |
-| 상태 | 🟡 리뷰 중. R2·R3 승인 후 총괄이 decision-log P4 에 기록하면 확정 |
+| 버전 | v1.1 — 2026-10-12, R1 제안 (v1 + H10 valid ratio 보고, 케이스 예산) |
+| 개정 | **v1.2 일부 확정** — §3.1 wall_timeout 리포트 구제 = D20 (2026-10-26, #40 머지), H11 `count_mutation(bool fallback)` = D21 (2026-10-26, #42 머지로 발효); H10 문구 명확화는 제안(아래 절). D11 개정 |
+| 상태 | v1.1 확정 (D11, 2026-10-12, #14·#17 머지로 발효). v1.2 는 위 개정 행 참조 |
 | 구현 | `harness/common/` (빌드), `runner/run.py` (실행·기록), `oracle/` (분류), `runner/selftest.sh` (검증) |
 
 이 문서의 모든 종료코드·분류는 `harness/common/contract_probe` 로 **실측한 값**이고, `./runner/selftest.sh` 로 언제든 다시 확인할 수 있다.
@@ -43,6 +43,7 @@
 | 케이스 예산 | `--runs N` 이면 `-runs=<남은 케이스>`. 재시작해도 합계 N 을 지킨다 (시드 실행 포함, 크래시 입력 때문에 최대 수십 건 초과 가능) | R4 "케이스 수" |
 | valid 보고 | `OCUDU_FUZZ_STATS_FILE=<run>/<target>/logs/segment-NNN.valid.bin` — `count_input()` 이 이 파일을 mmap 해 {inputs, accepted} uint64 2개를 갱신 | 크래시로 죽어도 값이 남음 |
 | 실험 seed | `experiment.py`: rep k 의 `--seed` = `base_seed + seed_stride × k`(기본 stride 1,000,000, 모든 arm 동일), segment n 의 libFuzzer `-seed` = rep seed + n. 이전(~2026-10-23)에는 stride 1,000 | `runner/README.md` "시간 예산 실험". 실제 parallel·libFuzzer 값·budget 은 `run.json`/`experiment.json` 에 기록 |
+| mutation 보고 (**v1.2 H11, D21**) | `OCUDU_FUZZ_MUTATION_STATS_FILE=<run>/<target>/logs/segment-NNN.mutation.bin` — `count_mutation()` 이 이 파일을 mmap 해 {calls, fallback} uint64 2개를 갱신. **H10 의 `…valid.bin`(16바이트) 과 별개 파일** | R4 "fallback ratio". 호출하지 않는 바이너리(baseline 등)는 값 없음(`null`) |
 | 비교군 라벨 | `--mode baseline`(libFuzzer 기본 mutation) / `field-aware` / 기타 → record 의 `mode` | `runner/experiment.py` 가 설정 |
 | 크래시 후 | 같은 corpus 로 **재시작**해 시간 예산을 끝까지 쓴다. 크래시 입력은 artifacts 로 옮기고 corpus 에서 뺀다 | 크래시 하나로 캠페인이 끝나지 않게 |
 
@@ -60,15 +61,15 @@
 | 77 | `deadly_signal` / `libfuzzer` | `libfuzzer:deadly-signal` | sanitizer 가 못 잡은 시그널 등 libFuzzer 자체 검출 |
 | 70 | `timeout` | `libfuzzer:timeout` | 입력 1개가 `-timeout` 초 초과 (무한 루프 후보) |
 | 71 | `oom` | `libfuzzer:out-of-memory` | `-rss_limit_mb` 초과 또는 그보다 큰 단일 malloc (libFuzzer 고정값) |
-| 124 | `wall_timeout` | — | 러너가 강제 종료 (하니스 멈춤). 단 로그에 리포트 헤더가 있으면 §3.1 (v1.2 제안) |
+| 124 | `wall_timeout` | — | 러너가 강제 종료 (하니스 멈춤). 단 로그에 리포트 헤더가 있으면 §3.1 (v1.2, D20) |
 | 그 외 | `infra_error` | — | 실행 실패, 잘못된 플래그 등. sanitizer 리포트인데 1 이 나오면 `contract_violation` 경고 (env 미적용) |
 
 `class` 는 종료코드로 정하고, 같은 종료코드 안의 세부 구분은 로그의 `SUMMARY:` / `runtime error:` 줄로 정한다.
 
-### 3.1 리포트 도중 강제 종료된 경우 (v1.2 제안 — 미확정)
+### 3.1 리포트 도중 강제 종료된 경우 (v1.2 확정, D20)
 
-> **제안 상태**: R2 가 #32 코멘트(2026-10-19)에서 제안, R1 구현. D11(계약 v1.1) 개정이므로 **R2·R3 동의 후 머지**하고,
-> 머지가 곧 v1.2 §3.1 채택이다 (총괄이 decision-log 에 기록).
+> **확정 (D20, 2026-10-26)**: R2 가 #32 코멘트(2026-10-19)에서 제안, R1 구현. R2 WSL2 selftest 10/10, 10-26 회의 R3 동의,
+> #40 머지로 D11(계약 v1.1) 개정(v1.2 §3.1) 발효.
 
 WSL2(커널 6.x, R2 실측)에서는 ASan 이 버그를 잡고 `ERROR: AddressSanitizer: …` 헤더까지 찍은 뒤 스택 트레이스 전에 멈춘다.
 `sanitizer.env` 조정(detect_leaks=0, symbolize=0, abort_on_error=1)으로는 피할 수 없었고, 러너가 강제 종료해 종료코드는 124 가 된다.
@@ -122,12 +123,13 @@ libFuzzer·sanitizer 출력(stdout+stderr)은 **가공하지 않고** `<run>/<ta
 | `known` | `oracle/known_signatures.json` 에 있는 시그니처면 그 ID, 아니면 `null` (= 신규 후보) |
 | `stats` | libFuzzer 마지막 상태줄 + final stats. **R4 지표 수집기 입력** |
 | `valid` | H10 카운터. `null` = 하니스가 보고하지 않음 |
+| `mutation` | **v1.2 H11 (D21).** `{calls, fallback, ratio}`. `null` = 보고하지 않음 (baseline 바이너리 등) |
 | `elapsed_s` / `cases_total` | 타깃 시작부터 이 segment 끝까지 누적 시간·케이스 → "첫 crash까지 걸린 시간". **예외: `timing_valid: false` 이면 kill 시각이라 발견 시각이 아니다** |
-| `timing_valid` | **v1.2 제안(§3.1).** `false` = 리포트 도중 kill 로 구제된 finding (경고 `report_despite_kill`): `elapsed_s`/`duration_s` 가 크래시 시각이 아니므로 시간 지표에 쓰지 않는다. 없거나 `true` = 정상. `run.py` 가 항상 기록 (v1.1 record 에는 없을 수 있음) |
+| `timing_valid` | **v1.2 §3.1 (D20).** `false` = 리포트 도중 kill 로 구제된 finding (경고 `report_despite_kill`): `elapsed_s`/`duration_s` 가 크래시 시각이 아니므로 시간 지표에 쓰지 않는다. 없거나 `true` = 정상. `run.py` 가 항상 기록 (v1.1 record 에는 없을 수 있음) |
 
 ### 4.3 기타 산출물
 - `run.json`: 빌드 정보·인자·호스트·sanitizer env
-- `summary.json`: 타깃별 execs, exec/s, cov/ft, 고유 finding(stack_hash 별 count, known 여부). **v1.2 제안: `timing_valid: false` record 가 있는 타깃은 `exec_per_sec`·`first_finding_s`·`first_new_finding_s` 가 `null` 이 될 수 있다** (소비 코드는 `null` 을 처리해야 함: `oracle/noise_baseline.py`, `runner/metrics.py` 는 처리함). `salvaged_exit_codes`(예: `[124]`)와 `timing_valid` 도 기록
+- `summary.json`: 타깃별 execs, exec/s, cov/ft, 고유 finding(stack_hash 별 count, known 여부). **v1.2 §3.1 (D20): `timing_valid: false` record 가 있는 타깃은 `exec_per_sec`·`first_finding_s`·`first_new_finding_s` 가 `null` 이 될 수 있다** (소비 코드는 `null` 을 처리해야 함: `oracle/noise_baseline.py`, `runner/metrics.py` 는 처리함). `salvaged_exit_codes`(예: `[124]`)와 `timing_valid` 도 기록
 - 러너 종료: `0` 신규 없음 · `1` 신규 후보 있음 · `2` 인프라/계약 위반
 
 크래시 입력과 로그는 `out/` (gitignore) 에만 둔다. 재현 케이스로 정리할 것만 `findings/` 규칙대로 옮긴다.
@@ -148,7 +150,7 @@ MAC 은 R2 findings 의 Sig A/B 가 재시작을 반복하며 각각 하나의 `
 - MAC `-max_len`: UL-SCH TB 는 4096B 보다 클 수 있음. 기본 4096 유지 여부 (R2)
 - random baseline 모드(R4 설계)의 libFuzzer 플래그 — `--mode random` 라벨과 함께 별도 정의 예정 (R1·R4)
 - 상태를 유지하는 하니스(H4 예외)를 허용할지 — state/config 계약(R4) 확정 후
-- §3.1 (v1.2 제안) 확정 여부. 후속 선택지: 리포트 헤더가 찍힌 뒤 N초 안에 끝나지 않으면 러너가 바로 죽이고 재시작하는 감시(watchdog) — WSL2 에서도 캠페인이 첫 finding 에서 끝나지 않게 함 (R1, 미구현)
+- §3.1 은 D20 으로 확정. 후속 선택지(미결): 리포트 헤더가 찍힌 뒤 N초 안에 끝나지 않으면 러너가 바로 죽이고 재시작하는 감시(watchdog) — WSL2 에서도 캠페인이 첫 finding 에서 끝나지 않게 함 (R1, 미구현)
 
 변경은 양쪽 동의 + decision-log 기록 후 이 문서 버전을 올린다.
 
@@ -189,3 +191,23 @@ FA 는 기본 이름의 `_fuzzer` 앞에 `_fa` 를 넣는다 (`<stem>_fa_fuzzer`
 
 실험은 arm별 7개를 명시한다. `--targets all`은 기본/FA 모두 선택하므로 최종 비교에는 사용하지 않는다.
 타깃 병렬도·실행 예산·coverage 파일 범위는 R4 정책을 따르며 이번 변경에서 새로 확정하지 않는다.
+
+### H11 count_mutation — v1.2 확정 (D21, #42 머지로 발효)
+
+R4 "fallback ratio" (field-aware `mutate()` 호출 중 필드 변형을 적용하지 못하고 libFuzzer 기본 변형으로 되돌린 비율, field-aware arm 만)를
+재기 위한 공유 카운터. **결정 (D21, 10-26 회의, R2 결정)**: API 이름 = `count_mutation(bool fallback)`, 호출 위치 = **공통 `mutate()` 안**
+(MAC·RLC 동일 방식 = 공정성, `docs/contracts/mutation-api.md` Q7). R1 구현: `harness_common.h` 의 `ocudu_fuzz::count_mutation(bool fallback)`
+(별도 mmap 파일 `OCUDU_FUZZ_MUTATION_STATS_FILE`, `{calls, fallback}`), 러너가 segment 별 파일을 지정·읽어 record `mutation`·summary
+`fallback_ratio`·`mutate_calls`·metrics `fallback_ratio`(Σfallback / Σcalls, 호출이 없으면 빈칸)로 올린다.
+- **현황 (origin/main fe34939 확인)**: 공통 `mutate()` (`mutation/common/src/mutate_common.cpp`) 와 MAC FA 의 `LLVMFuzzerCustomMutator`
+  (`harness/mac/mac_fa_mutator.cpp`, #50·#51) 가 `ocudu_mutate::count_mutation` 을 부른다. 이것은 프로세스 안 임시 자체 카운터(`mutate.h` 주석:
+  H11 확정 후 이관 예정)라 파일이 없고 러너가 읽지 못한다. `mutation/common` 은 #50 부터 `harness/mac/CMakeLists.txt` 의 `MUTATOR_LIBS` 로
+  `mac_ul_sch_pdu_fa_fuzzer` 에 링크된다 (`harness/` 의 다른 레이어에는 링크가 없음). #42 머지 후 R2 가 `ocudu_fuzz::count_mutation` 으로
+  이관할 예정이고(#27), 그때까지 record `mutation` 은 `null`, metrics `fallback_ratio` 는 빈칸이다.
+  #51 blend (env `OCUDU_MUTATE_FA_RATIO`, 기본 50) 는 generic 을 고른 호출도 `count_mutation(true)` 로 센다 (`mutation-api.md` Q9·§P11).
+  그래서 이관 후 MAC FA 의 `fallback_ratio` 는 위 정의 (필드 변형을 적용하지 못한 비율) 와 다르게 읽힐 수 있다. P11 결정 기록은
+  `mutation-api.md` (R2 결정) 와 decision-log D24 (R4 결정) 가 달라, 확정 기록 후 정의를 맞춘다.
+- 호출 규칙 (R3 #38 §5·§7): 실제 바이트가 안 바뀌어도 기본 변형을 불렀으면 fallback, `max_size=0` 경로는 호출 수에만 포함,
+  mutator 안에서 `count_input()` 호출 금지, H10 과 분리.
+- H10 파일(`OCUDU_FUZZ_STATS_FILE`, 16바이트 `{inputs, accepted}`)의 형식·환경 변수는 **변경하지 않았다** (바꾸면 `read_valid` 의 길이 검사로 valid ratio 가 사라진다).
+- 발효: #42 머지 (D21, decision-log).

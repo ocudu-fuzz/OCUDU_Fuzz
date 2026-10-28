@@ -9,6 +9,8 @@ Usage
   python3 oracle/triage.py classify --log fuzzer.log --exit-code 86
   # re-run one input against a harness and classify it (reproduction / dedup check)
   python3 oracle/triage.py repro --binary build/fuzz/harnesses/<target> --input crash-<sha1>
+  # shrink a crash input and verify the stack_hash is unchanged (oracle/minimize.py)
+  python3 oracle/triage.py minimize --binary build/fuzz/harnesses/<target> --input crash-<sha1> --out min.bin
 
 Both print one JSON object (the "triage" part of the run record).
 """
@@ -356,8 +358,12 @@ def main():
     r.add_argument("--binary", required=True)
     r.add_argument("--input", required=True)
     r.add_argument("--show-log", action="store_true")
+    import minimize  # crash minimization lives in oracle/minimize.py ("minimize", "minimize-run")
+    minimize.add_arguments(sub)
     args = ap.parse_args()
 
+    if args.cmd in ("minimize", "minimize-run"):
+        sys.exit(minimize.dispatch(args))
     if args.cmd == "classify":
         print(json.dumps(triage(args.exit_code, Path(args.log).read_text(errors="replace")), ensure_ascii=False))
     else:
