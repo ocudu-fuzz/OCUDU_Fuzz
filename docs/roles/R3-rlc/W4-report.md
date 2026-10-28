@@ -1,112 +1,132 @@
-# R3 · W4 RLC 변형 코어 점검
+# R3 · W4 RLC 번호·분할 정보 변형과 FA 연결
 
-- 2026-10-26 기준 기존 W4 코드 초안을 점검함.
-- UM 6/12 bit와 AM data 12/18 bit의 SN·SO 변경 및 SI 전이 코어를 독립 빌드함.
-- Linux ASan·UBSan 환경에서 기존 코어 테스트 6개 그룹과 카탈로그 검사 6개가 통과함.
-- 실제 파서에 연결한 FA 하니스 전체 빌드는 미완료임.
-- W4 마일스톤은 완료 처리하지 않음.
+- 2026-10-28 기준 W4 data 범위의 구현·하니스 연결·Docker 실행 검증을 완료함.
+- UM 6/12 bit와 AM data 12/18 bit의 번호·분할 정보를 바꾸는 코드를 구현함.
+- 기존 baseline 4종과 같은 파서를 사용하는 FA 4종을 연결함.
+- 공통 H11 계측 통합과 STATUS FA 2종은 남아 있으므로 공식 전체 실험 준비 완료로 표시하지 않음.
+- R3 파일만 수정했으며 R1 러너·R2 공통 엔진·MAC·R4 평가 코드는 수정하지 않음.
 
-| 작업 | 이번에 확인한 내용 | 상태 |
+| 구분 | 수행 내용 | 결과 |
 |---|---|---|
-| 필드 위치 해석 | SI에 따라 존재하는 SN·SO와 헤더 길이를 계산함 | 독립 검사 통과함 |
-| SN·SO 경계값 | 필드 폭 안의 0·1·최댓값 전후 값을 기록함 | 독립 검사 통과함 |
-| SI 전이 | 헤더 길이 변경에 맞춰 payload를 이동함 | 64개 전이 검사 통과함 |
-| 메모리 범위 | 잘린 필드·용량 부족·0용량·정확한 크기 할당을 검사함 | ASan·UBSan 검사 통과함 |
-| FA 하니스 | 4개 data 타깃의 로컬 연결 초안이 존재함 | 누락된 파서 검사 파일로 빌드 실패함 |
-| 공통 엔진·계측 | 최신 #34·#39·#42·#44와 연결 조건을 대조함 | 통합·계약 확정 대기임 |
-| STATUS 변형 | E 비트·NACK 체인 편집은 별도 v2.1 단계임 | 이번 W4 코어에 포함하지 않음 |
+| 번호 변경 | SN과 SO를 표현 가능한 경계값으로 변경함 | 독립 바이트 예제 검사 통과함 |
+| 분할 정보 변경 | SI 변경에 맞춰 SN·SO 공간과 payload 위치를 조정함 | 4개 profile의 64개 SI 전이 검사 통과함 |
+| 코어 보완 | 같은 값 기록의 no-op 판정과 예약 비트 보존을 수정함 | ASan·UBSan 10개 검사 그룹 통과함 |
+| 공통 RNG 사용 | 별도 난수 구현을 공통 splitmix64 RNG로 교체함 | 같은 입력·seed의 코어 재현 검사 통과함 |
+| 퍼저 연결 | data FA 4종에 custom mutator를 등록함 | fuzz·coverage 빌드 및 링크 성공함 |
+| 실제 파서 확인 | baseline·FA의 정상·빈 입력·잘린 입력을 재생함 | H10 판정 24/24건 통과함 |
+| 실행 확인 | 같은 시드로 baseline·FA50·FA100을 각각 실행함 | 12개 실행·총 120,000회에서 오류 없이 종료함 |
+| 공통 계측 | 공식 fallback 지표와 D21 호출 위치를 대조함 | H11 통합 대기임 |
+| STATUS 확장 | E 비트·NACK 체인 편집을 data와 분리함 | 별도 일정과 후속 구현 대상임 |
 
-## 코드와 동작
+## 적용한 설정과 필드
 
-| 파일 | 역할 |
+| 설정 | baseline | 추가한 FA |
+|---|---|---|
+| UM / SN 6 bit | `rlc_um_data_sn6_fuzzer` | `rlc_um_data_sn6_fa_fuzzer` |
+| UM / SN 12 bit | `rlc_um_data_sn12_fuzzer` | `rlc_um_data_sn12_fa_fuzzer` |
+| AM data / SN 12 bit | `rlc_am_data_sn12_fuzzer` | `rlc_am_data_sn12_fa_fuzzer` |
+| AM data / SN 18 bit | `rlc_am_data_sn18_fuzzer` | `rlc_am_data_sn18_fa_fuzzer` |
+
+- SN은 데이터의 순서를 식별하는 번호임.
+- SO는 분할된 조각이 원래 데이터에서 시작하는 위치임.
+- SI는 전체 데이터·첫 조각·마지막 조각·중간 조각을 구분하는 정보임.
+- SI를 바꾸면 필요한 SN·SO 공간도 달라지므로 헤더 크기와 payload 위치를 함께 조정함.
+- SN은 0·1·최댓값-1·최댓값을 선택함.
+- SO는 0·1·255·256·65534·65535를 선택함.
+- 새 SN이 필요한 경우 0으로, 새 SO가 필요한 경우 1로 초기화함.
+- 기존 SN·SO·D/C·P와 payload는 해당 필드가 유지되는 전이에서 보존함.
+- 전후 배치에서 모두 예약 비트인 위치는 기존 값을 보존함.
+- SN이 예약 비트로 바뀌는 위치는 0으로 초기화하고 예약 비트를 새 SN 값으로 재사용하지 않음.
+- 현재 값과 같은 값으로 바꾸는 경우 적용 성공으로 집계하지 않음.
+- 용량이 부족한 구조 변경은 중간 변경 없이 원본을 유지함.
+
+## 코드 구성과 연결
+
+| 파일 | 수행하는 일 |
 |---|---|
-| `mutation/rlc/field_mutator.h` | profile·필드 좌표·변형 결과와 함수 인터페이스를 정의함 |
-| `mutation/rlc/field_mutator.cpp` | RLC 필드 해석·정수 기록·SI 전이·변형 선택을 처리함 |
-| `mutation/rlc/generate_layout.py` | A-03 카탈로그에서 data 4개 profile의 C++ 배치 표를 생성함 |
-| `mutation/rlc/tests/wire_fixtures.h` | 코드 생성 표와 독립적인 16개 바이트 예제를 정의함 |
-| `mutation/rlc/tests/field_mutator_test.cpp` | 필드·전이·잘린 입력·용량·재현성을 검사함 |
+| `mutation/rlc/field_mutator.cpp` | 필드 위치 해석·SN/SO 기록·SI 구조 변경·적용 결과를 처리함 |
+| `mutation/rlc/generate_layout.py` | 기존 schema adapter 검증을 재사용해 data 배치 표를 생성함 |
+| `harness/rlc/rlc_field_mutator.cpp` | libFuzzer callback과 RLC 코어를 연결하고 실제 기본 변형을 호출함 |
+| `harness/rlc/CMakeLists.txt` | 기존 공통 helper로 FA 4종을 등록하고 코어를 계측 빌드함 |
+| `mutation/rlc/tests/` | 독립 wire 예제·구조 전이·메모리 범위·생성기·어댑터를 검사함 |
+| `harness/rlc/check_data_fa.py` | 동일 시드 확인·H10 24건·baseline/FA 12개 실행을 재현함 |
 
 ```cpp
-resolved_pdu resolve(const uint8_t* data, size_t size, profile selected);
-
-mutation_result apply(uint8_t* data, size_t size, size_t max_size,
-                      profile selected, operation op, uint32_t argument);
+ocudu_mutate::Rng rng(seed);
+if (rng.below(100) >= ratio) return LLVMFuzzerMutate(data, size, max_size);
+constexpr auto selected = static_cast<r3_rlc::profile>(R3_RLC_PROFILE);
+const auto result = r3_rlc::mutate(data, size, max_size, selected, rng);
+return result.use_byte_fallback ? LLVMFuzzerMutate(data, result.size, max_size) : result.size;
 ```
 
-- `resolve()`는 현재 입력에 온전히 존재하는 필드의 위치·폭·값을 반환함.
-- `apply()`는 지정한 필드 변경을 수행하고 결과 크기와 적용 여부를 반환함.
-- `profile`은 바이너리 바깥에서 고정한 모드·SN 폭을 뜻함.
-- raw PDU 앞에 설정 선택용 바이트를 추가하지 않음.
+- 공통 RNG로 RLC 필드 변형과 기본 바이트 변형 중 하나를 선택함.
+- `OCUDU_MUTATE_FA_RATIO` 기본값은 50이며 0~100을 허용함.
+- 100은 필드 변형 경로 선택 비율이며 실제 필드 적용률 100%를 뜻하지 않음.
+- 선택한 RLC 연산을 적용할 수 없으면 실제 `LLVMFuzzerMutate`를 한 번 호출함.
+- 0용량에서는 버퍼와 기본 변형 함수를 호출하지 않고 0을 반환함.
+- baseline에는 custom mutator를 연결하지 않으며 두 arm의 파서 소스와 입력 형식은 동일함.
+- 공통 RNG를 재사용하는 RLC 확장 어댑터이며 기존 공통 `mutate()` 내부 통합을 완료한 것으로 간주하지 않음.
+- 생성한 배치 표를 사용하며 공통 runtime JSON 로더를 새로 복제하지 않음.
 
-```cpp
-const size_t payload_size = size == 0 ? 1 : size - old.header_bytes;
-if (dest.bytes > max_size || payload_size > max_size - dest.bytes) {
-  return result;
-}
-```
+## Docker 검증 결과
 
-- SI 변경으로 필요한 새 헤더 길이와 기존 payload 길이를 합치기 전에 용량을 검사함.
-- 용량이 부족하면 payload를 잘라 맞추지 않고 적용하지 않음.
-- UM full SDU에서 segmented 형식으로 바뀔 때 새 SN을 0으로 초기화하는 초안임.
-- 새 SO가 필요하면 1로 초기화하며 기존 SN·SO가 있으면 보존함.
-- 같은 SI로 전이하거나 reserved 비트가 설정된 입력을 처리하는 정책은 추가 점검이 필요함.
-- 현재 초안은 SI 헤더를 다시 만들 때 reserved 비트를 0으로 초기화함.
-- 현재 정수 기록은 기존 값과 같은 값을 써도 적용으로 표시하므로 no-op 처리 보완이 남아 있음.
+- 환경은 Ubuntu 24.04·Linux aarch64·Clang/LLVM 18.1.3임.
+- OCUDU는 `ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d`로 고정함.
+- 실행 소스는 `cfc814d`이며 최신 main `fe34939`에 R3 코어 보완·배선을 반영한 상태임.
+- 기존 작업 디렉터리와 빌드 결과를 보존하고 Docker의 별도 소스·빌드 경로에서 검사함.
+- 시드는 PR #53의 `c6aadb7`에 있는 동일 바이트를 사용함.
 
-## 직접 실행한 검사
-
-| 항목 | 환경 또는 결과 |
+| 검사 | 결과 |
 |---|---|
-| 실행 환경 | Ubuntu 24.04 / Linux aarch64 / Clang 18.1.3임 |
-| 검사 방식 | C++17 독립 실행 파일에 ASan·UBSan과 no-recover를 적용함 |
-| 필드 해석 | 독립 16개 layout 및 각 헤더의 잘린 prefix를 검사함 |
-| 정수 변경 | SN·SO 경계·범위 밖 값·인접 비트 보존을 검사함 |
-| SI 전이 | 4개 profile × 시작 SI 4개 × 도착 SI 4개 = 64개임 |
-| 용량 제한 | 성장에 필요한 크기보다 1 byte 부족한 경우 원본 보존을 검사함 |
-| 반복 재현 | 동일 입력·profile·용량·seed의 코어 결과와 여유 메모리 초기값 독립성을 검사함 |
-| 메모리 검사 | 코어 테스트 실행에서 sanitizer 오류 없이 종료함 |
-| 카탈로그 회귀 | 기존 `check_schema.py` 6개 검사가 통과함 |
+| Python 생성기·schema adapter | 20/20 통과함 |
+| C++ 코어 ASan·UBSan, no-recover | 10개 그룹 통과함 |
+| 독립 layout / SI 전이 | 16개 / 64개를 확인함 |
+| D/C·P 조합, 예약 비트, SO255/256, no-op, 용량·잘린 입력 | 통과함 |
+| 어댑터 4개 profile × 비율 0/50/100 | 12/12 통과함 |
+| 어댑터 기본 비율 / 잘못된 비율 | 4/4 기본값 검사 및 24/24 거부 검사 통과함 |
+| 실제 baseline·FA 정상/빈/잘린 입력 및 H10 | 24/24 통과함 |
+| baseline·FA50·FA100 각 10,000회 | 4개 profile × 3개 arm = 120,000회 통과함 |
+| fuzz 빌드 | libFuzzer·ASan·UBSan으로 전체 등록 하니스 빌드 성공함 |
+| coverage 빌드 | RLC baseline 6종·data FA 4종 빌드 성공함 |
+| coverage 실행 | data baseline·FA 8종 각 1,000회 실행과 llvm-cov 추출 성공함 |
+| coverage 연결 | 원 파서 코드와 FA 코어에 실행된 소스 라인이 있음을 확인함 |
 
-- libFuzzer fallback까지 포함한 전체 실행의 결정론을 검증한 결과는 아님.
-- 원래 파서의 승인 여부나 FA 바이너리 링크 성공을 이 코어 검사로 대신하지 않음.
-- 과거 W3의 600,000회 baseline 실행을 W4 실행 횟수에 포함하지 않음.
+- smoke 실행은 두 arm 모두 `-len_control=100 -max_len=4096 -timeout=5 -rss_limit_mb=2048 -seed=1`을 사용함.
+- 각 arm은 같은 시작 corpus를 새 디렉터리로 복사하며 앞선 arm이 만든 입력을 다음 arm에 넘기지 않음.
+- 한 번에 한 arm을 실행한 기능 검사이며 공식 병렬도 4·600초 M4 캠페인 결과가 아님.
+- 과거 Docker 측정 숫자는 참고 자료이며 새 코드의 baseline으로 재사용하지 않음.
+- 공식 비교는 R1·R2가 확정한 한 머신에서 같은 커밋·시드·예산으로 baseline과 FA를 함께 새로 실행해야 함.
+- coverage 추출 성공을 baseline 대비 coverage 개선이나 취약점 발견으로 해석하지 않음.
+- macOS ASan 실행은 무응답으로 중단했으며 메모리 검증 근거는 성공한 Linux Docker 실행임.
+
+## 재현 명령
+
+- PR #53의 시작 시드가 `corpus/rlc/`에 있는 상태에서 실행함.
+- 출력 경로는 매번 새 디렉터리를 사용함.
 
 ```sh
-python3 mutation/rlc/generate_layout.py \
-  schemas/rlc_pdu_schema.json /tmp/r3-w4-generated/rlc_layout_generated.h
-clang++-18 -std=c++17 -O1 -g \
-  -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-  -fno-omit-frame-pointer -Imutation/rlc -I/tmp/r3-w4-generated \
-  mutation/rlc/field_mutator.cpp mutation/rlc/tests/field_mutator_test.cpp \
-  -o /tmp/r3-w4-field-tests
-/tmp/r3-w4-field-tests
-python3 docs/roles/R3-rlc/check_schema.py
+OCUDU_FUZZ_SKIP_KNOWN=1 JOBS=4 ./scripts/build.sh
+python3 -B -m unittest discover -s mutation/rlc/tests -p 'test_*.py' -v
+python3 harness/rlc/check_data_fa.py \
+  --build-dir build/fuzz --seed-dir corpus/rlc \
+  --output out/r3-data-fa-check
 ```
 
-- 로컬 `out/r3-w4-validation-20261026/`에 코어·카탈로그·통합 빌드 로그와 소스 SHA-256을 보존함.
-- 로그·실행 파일·생성 헤더는 커밋하지 않음.
+- `check_data_fa.py`는 시드의 이름·바이트를 확인하고 바이너리·시드 SHA-256과 실행 명령을 `summary.json`에 기록함.
+- 입력 시드 안쪽에 출력 경로를 만들려는 경우 거부함.
+- 원본 로그와 coverage 자료는 로컬 `out/r3-w4-validation-20261028/`에 보존하며 대량 로그·corpus를 커밋하지 않음.
 
-## 통합 빌드와 남은 작업
+## 공식 실험까지 남은 항목
 
-- 로컬 하니스 연결 초안에 대해 `JOBS=4 ./scripts/build.sh`를 실행함.
-- CMake가 `mutation/rlc/tests/parser_acceptance_test.cpp`를 찾지 못해 generate 단계에서 실패함.
-- 이 파일을 작성하고 실제 UM/AM parser의 결과와 변형 결과를 대조해야 함.
-- 빌드가 끝나지 않았으므로 FA 4개 타깃의 libFuzzer·H10·coverage 검증 결과는 아직 없음.
-- 실패한 하니스 연결 변경은 이번 코어 PR에 포함하지 않고 로컬 초안으로 유지함.
-- 먼저 코어의 no-op·reserved 보존 정책과 추가 경계 검사를 정리해야 함.
-- 이후 FA 하니스 연결·실제 파서 검사·sanitizer 실행을 별도 커밋으로 완료해야 함.
+| 항목 | 현재 상태와 필요한 작업 |
+|---|---|
+| W4 data SN·segmentation | 코어·FA 연결·Docker 실행 검증을 완료함 |
+| H11 공통 계측 | #42와 공통 `mutate()`의 연결이 필요하며 R3 wrapper에서 임의로 대체 집계하지 않음 |
+| STATUS FA 2종 | E 비트·NACK 구조 편집과 FA 연결이 남아 있음 |
+| D24 baseline 7 + FA 7 | data FA 4종만으로 완료되지 않음 |
+| PR 상태 | 공통 계측 통합 전까지 Draft를 유지함 |
 
-| 공통 작업 | 2026-10-26 확인 내용 | R3 연결 시 필요한 일 |
-|---|---|---|
-| #34 API v2 | name·MSB0·정수 priority·RLC v2.1 분리를 반영했으며 R4 승인 대기임 | 확정 인터페이스에 맞춰 연결함 |
-| #38 RLC 제안 | R2의 API 정합성 승인이 있으며 R4 적용 범위 승인은 대기임 | data와 STATUS 단계 분리를 유지함 |
-| #39 타깃 등록 | 기존 baseline에 FA를 붙이는 helper가 PR에 존재함 | 병합 후 helper를 사용해 연결함 |
-| #42 H11 | mutation 호출·fallback 공유 계수 변경이 PR에 존재함 | H10과 분리하여 정확히 한 번 집계함 |
-| #44 공통 구현 | Draft이며 로더·fallback·계측은 추가 통합이 필요한 상태임 | RLC layout·구조 연산과 연결 경계를 맞춤 |
-
-- #44 로더는 현재 `subheader.fields`를 읽으므로 #37의 `profiles/layouts` 출력 전체를 바로 넣을 수 없음.
-- #44의 기본 변형은 임시 자체 변형이며 실제 libFuzzer fallback 연결과 구분해야 함.
-- RLC의 SI 헤더 재배치를 MAC용 구조 연산으로 대신하지 않음.
-- 현재 코어의 로컬 seed 선택 방식을 공통 RNG에 연결하는 작업도 남아 있음.
-- 다른 팀원 브랜치·공통 엔진·계약 문서·공식 milestones는 수정하지 않음.
-- W4 완료 판정은 코어 보완과 실제 FA 하니스 검증 이후로 남겨 둠.
+- RLC 시드 64개는 [PR #53](https://github.com/ocudu-fuzz/OCUDU_Fuzz/pull/53)으로 분리함.
+- STATUS 날짜별 일정은 [PR #54](https://github.com/ocudu-fuzz/OCUDU_Fuzz/pull/54)로 분리함.
+- 코어 보완과 하니스 연결은 서로 다른 커밋으로 구분함.
+- 공통 계약·공식 milestones·다른 사람 브랜치·PR 댓글은 변경하지 않음.
