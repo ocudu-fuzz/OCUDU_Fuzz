@@ -61,23 +61,34 @@ R1 실측(#15, #18): RLC 52K~429K exec/s, MAC 8,174 exec/s(known 크래시 skip 
 | ASLR | 강제하지 않고 상태만 run.json에 기록 | 시간 예산 실험은 어차피 비트 단위로 재현되지 않음. R1 관측(표본 작음: 시드 1개·1,000케이스)에서 ASLR이 같은 시드 결과 변동의 필요조건으로 보였음 |
 | 시드 corpus | `corpus/<layer>/<기본 바이너리 이름>/`에 커밋(1MB 이하) | 저장소에서 바로 재현. `seed_corpus_sha256` 기록. MAC은 `corpus/mac/mac_ul_sch_pdu_fuzzer/`(#49 머지, known 입력 `edge_long_bsr_l0` 제외). RLC는 `corpus/rlc/<기본 바이너리 이름>/`(R3, #53, 64개) |
 | skip-known | 두 arm 모두 ON, 목록 실험 전 동결 | 동결 목록 = `oracle/known_signatures.json`의 MAC-LBSR-A(ul_bsr.cpp:89)·MAC-LBSR-B(:112). 추가 시 실험 전 #27에 공지. 빌드는 두 arm 모두 `OCUDU_FUZZ_SKIP_KNOWN=1`(#51)로 하고 빌드 설정을 run.json에 기록한다. 미설정 시 OFF라 빠뜨리면 arm 간 조건이 달라진다 |
+| FA 비율 | `OCUDU_MUTATE_FA_RATIO=50`, MAC·RLC 모든 FA run 동일 | R4 결정(아래 "FA 방식"). 환경변수 값을 run.json에 기록. 0은 passthrough, 100은 필드 경로 선택 100% |
 
 ### FA arm 확인 조건
 - FA mutator는 스키마를 못 읽으면 시작 단계에서 오류로 종료한다(조용한 fallback 금지, #50). 성공 시 로그 1회 `[ocudu_mutate] MAC schema: <경로> sha256=<앞12>`가 남고, 러너는 스키마 경로·해시를 run.json에 기록한다.
-- 위 기록이 없거나 `fallback_ratio`가 기록되지 않은 FA run은 비교에서 제외한다. 세부 기준은 `metrics-definitions.md`의 "FA arm 유효성".
+- 위 기록이 없거나 `fallback_ratio`가 기록되지 않은 FA run은 비교에서 제외한다. 단 H11 카운터 이관 전에는 스키마 로그·run.json 기록만 확인하고, 이 배치의 FA run은 "fallback 미집계"로 표기한다. 세부 기준은 `metrics-definitions.md`의 "FA arm 유효성".
 - FA가 시드에서 known MAC-LBSR-A에 도달한 것(R2 #50 보고)은 FA 동작 확인 근거일 뿐 성과나 신규 crash가 아니다. known 적중 횟수·첫 적중 시각으로만 arm별 기록한다.
 
-### FA 방식 (P11 · 미정)
-- 기본은 v1(필드 변형 100%). v1이 default보다 명백히 나쁠 때만 blend(libFuzzer 기본 변형 혼합, 기본 50%)를 쓴다.
-- 판단 근거는 R2 재측정(두 arm `len_control=100`) 결과이고, M4 결과를 본 뒤 바꾸지 않는다. 이번 M4는 한 방식만 돌린다.
-- blend를 쓰면 라벨을 "혼합 50%"로 쓰고, 의도적 기본 변형 호출과 fallback을 별도 카운터로 센다. 순수 field-aware라고 쓰지 않는다.
-- RLC FA는 `OCUDU_MUTATE_FA_RATIO` 기본 50(#55)이다. 공식 실행은 MAC·RLC에 같은 비율을 명시하고 run.json에 기록한다. "FA 비율 100"은 필드 경로 선택 비율이며 실제 필드 적용률이 아니다.
+### FA 방식 (P11 · M4 결정: 혼합 50%)
+- **결정(R4, 10/28)**: 이번 M4의 FA arm은 libFuzzer 기본 변형을 섞는 blend, `OCUDU_MUTATE_FA_RATIO=50`으로 돌린다. MAC·RLC 모두 같은 값을 명시하고 run.json에 기록한다.
+- 근거: R2 통제 실험(#51, MAC, 300초 × 3 seed, skip-known ON). 기준은 "v1(100%)이 default보다 명백히 나쁠 때만 blend"였다.
+
+| arm | coverage(3회) | ft(3회) | exec/s |
+|---|---|---|---|
+| base | 241·241·241 | 1035·1047·1046 | 54k~80k |
+| FA v1(100%) | 226·227·226 | 492·526·488 | 45k~49k |
+| FA blend(50%) | 241·241·241 | 976·991·1007 | 13k~21k |
+
+  v1은 3회 모두 coverage가 낮고 ft가 절반 수준이라 기준에 해당한다. blend는 coverage가 base와 같은 수준으로 돌아온다.
+- 한계: MAC 한 타깃, 3 seed, 300초다. "v1이 generic 다양성을 잃는다"는 R2의 해석이며 따로 검증하지 않았다. RLC에서는 같은 비교를 하지 않았다. blend의 exec/s는 base의 약 1/3 이하라서 "FA가 느리다"를 mutation 전략의 효과로 읽지 않는다(generic 호출 비용 포함). exec/s는 같은 실험 안 arm 간에만 비교한다.
+- 라벨: "FA 비율 50(혼합)"으로 쓰고 "순수 field-aware"라고 쓰지 않는다. FA 비율 100은 필드 경로 선택 비율이며 실제 필드 적용률 100%가 아니다.
+- #51 구현은 blend의 generic 호출도 `count_mutation(fallback=true)`로 센다. 따라서 현재 `fallback_ratio`는 의도적 혼합과 진짜 fallback을 합친 값이다. 분리는 H11 이관 때 R2와 정한다.
+- M6에서 MAC에 v1(`=100`) arm을 추가할지는 M4 결과를 보고 회의에서 정한다.
 
 ### passthrough 대조 (소수 타깃)
-mutator를 링크만 해도 결과가 달라질 수 있다(R1 #39 관측, 표본 작음: passthrough FA ≠ baseline). 전략 효과와 mutator 경로 효과를 분리하기 위해,
-FA 바이너리가 연결되면 M4에서 소수 타깃(`mac_ul_sch`, `rlc_am_data_sn18`) 1회로 크기를 먼저 본다.
-영향이 크면 M6에 passthrough arm을 해당 타깃에만 추가한다.
-passthrough 바이너리/모드가 없거나 RLC FA 연결이 늦으면 가능한 타깃(MAC)만 먼저 하고 나머지는 연결 후로 미룬다. 크기 판단 기준은 M4 결과를 보고 회의에서 정한다.
+mutator를 링크만 해도 결과가 달라질 수 있다(R1 #39 관측, 표본 작음: passthrough FA ≠ baseline). 전략 효과와 mutator 경로 효과를 분리하기 위해, M4에서 소수 타깃(`mac_ul_sch`, `rlc_am_data_sn18`) 1회로 크기를 먼저 본다.
+- passthrough는 별도 바이너리가 아니라 **FA 바이너리를 `OCUDU_MUTATE_FA_RATIO=0`으로 실행**한 것이다(#51: 0 = 순수 generic, RLC 어댑터도 0을 지원). 다른 조건(`len_control` 등)은 FA arm과 같다.
+- 영향이 크면 M6에 passthrough arm을 해당 타깃에만 추가한다. 크기 판단 기준은 M4 결과를 보고 회의에서 정한다.
+- RLC FA 연결이 늦으면 가능한 타깃(MAC)만 먼저 하고 나머지는 연결 후로 미룬다.
 
 ### 공정성 규칙 (두 arm 공통)
 1. 동일 seed 목록, 동일 시간 예산, 동일 머신, 동일 병렬도. exec/s 오염은 병렬도 고정과 "같은 실험 안 비교"로 통제한다(순차 실행 가정은 폐기)
