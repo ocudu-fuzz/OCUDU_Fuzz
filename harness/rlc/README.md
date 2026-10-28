@@ -36,14 +36,16 @@ R1의 `scripts/build.sh`와 `harness/common`이 이 디렉터리를 자동 등�
 
 ## baseline과 field-aware 타깃
 
-기존 6개 타깃은 libFuzzer 기본 변형을 쓰는 baseline이며 custom mutator를 포함하지 않는다. W4에서는 UM data SN6/12와 AM data SN12/18에 별도 `<stem>_fa_fuzzer` 4개를 추가했다. 같은 파서 wrapper를 쓰고 FA에만 `rlc_field_mutator.cpp`와 RLC 코어를 연결한다.
+기존 6개 타깃은 libFuzzer 기본 변형을 쓰는 baseline이며 custom mutator를 포함하지 않는다. W4의 data FA 4개에 이어 STATUS SN12/18의 FA 2개를 추가했다. 같은 파서 wrapper를 쓰고 FA에만 data 또는 STATUS 변형 코어를 연결한다.
 
 - 필드 변형은 SN·SO 경계와 SI 변경에 따른 헤더·payload 재배치를 포함한다.
 - 공통 `ocudu_mutate::Rng`를 사용한다. `OCUDU_MUTATE_FA_RATIO`는 0~100이며 기본값은 50이다.
 - 필드 경로를 선택해도 적용 불가이면 실제 `LLVMFuzzerMutate`를 한 번 호출한다. 100은 실제 적용률 100%를 의미하지 않는다.
 - H10은 기존 파서 wrapper에서 유지한다. D21/H11의 공통 계측은 통합 대기이며 공식 `fallback_ratio` 완료를 주장하지 않는다.
-- STATUS FA 2개는 후속 작업이므로 `REQUIRE_FIELD_AWARE=ON`의 전체 7쌍 조건은 아직 충족하지 않는다.
+- STATUS는 ACK/NACK·SO·range 경계, E1/E2/E3 구조 전환, NACK 목록 삽입·축소를 처리한다.
+- `REQUIRE_FIELD_AWARE=ON`의 전체 7쌍 구성 조건을 충족한다. H11 공통 계측 인수는 별도 확인이 필요하다.
 - 검증 결과와 범위는 [W4 보고](../../docs/roles/R3-rlc/W4-report.md)에 기록한다.
+- STATUS의 실제 파서·sanitizer·러너 실행 결과는 [STATUS FA 보고](../../docs/roles/R3-rlc/STATUS-FA-report.md)에 기록한다.
 
 PR #53의 시작 시드를 사용해 24개 H10 검사와 12개 data 실행을 재현할 수 있다. 출력 디렉터리는 새 경로여야 한다.
 
@@ -51,6 +53,17 @@ PR #53의 시작 시드를 사용해 24개 H10 검사와 12개 data 실행을 �
 OCUDU_FUZZ_SKIP_KNOWN=1 JOBS=4 ./scripts/build.sh
 python3 harness/rlc/check_data_fa.py --build-dir build/fuzz \
   --seed-dir corpus/rlc --output out/r3-data-fa-check
+```
+
+STATUS 시드 28개를 두 arm에서 재생하고 6개 실행을 검증하려면 다음 명령을 사용한다.
+
+```sh
+REQUIRE_FIELD_AWARE=ON OCUDU_FUZZ_SKIP_KNOWN=1 JOBS=4 ./scripts/build.sh
+cmake --build build/fuzz --target r3_rlc_status_checks -j4
+build/fuzz/ocudu_fuzz_rlc/r3_rlc_status_mutator_test
+build/fuzz/ocudu_fuzz_rlc/r3_rlc_status_parser_test
+python3 harness/rlc/check_status_fa.py --build-dir build/fuzz \
+  --seed-dir corpus/rlc --output out/r3-status-check
 ```
 
 ## 재현 절차

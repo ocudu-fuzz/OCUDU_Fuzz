@@ -3,7 +3,8 @@
 - 2026-10-28 기준 W4 data 범위의 구현·하니스 연결·Docker 실행 검증을 완료함.
 - UM 6/12 bit와 AM data 12/18 bit의 번호·분할 정보를 바꾸는 코드를 구현함.
 - 기존 baseline 4종과 같은 파서를 사용하는 FA 4종을 연결함.
-- 공통 H11 계측 통합과 STATUS FA 2종은 남아 있으므로 공식 전체 실험 준비 완료로 표시하지 않음.
+- STATUS FA 2종의 후속 구현·검증은 [STATUS FA 보고](STATUS-FA-report.md)에 기록함.
+- 공통 H11 계측 통합이 남아 있으므로 공식 전체 실험 준비 완료로 표시하지 않음.
 - R3 파일만 수정했으며 R1 러너·R2 공통 엔진·MAC·R4 평가 코드는 수정하지 않음.
 
 | 구분 | 수행 내용 | 결과 |
@@ -16,7 +17,7 @@
 | 실제 파서 확인 | baseline·FA의 정상·빈 입력·잘린 입력을 재생함 | H10 판정 24/24건 통과함 |
 | 실행 확인 | 같은 시드로 baseline·FA50·FA100을 각각 실행함 | 12개 실행·총 120,000회에서 오류 없이 종료함 |
 | 공통 계측 | 공식 fallback 지표와 D21 호출 위치를 대조함 | H11 통합 대기임 |
-| STATUS 확장 | E 비트·NACK 체인 편집을 data와 분리함 | 별도 일정과 후속 구현 대상임 |
+| STATUS 확장 | E 비트·NACK 체인 편집을 data와 분리함 | 별도 STATUS 변경에서 구현·검증함 |
 
 ## 적용한 설정과 필드
 
@@ -122,8 +123,8 @@ python3 harness/rlc/check_data_fa.py \
 |---|---|
 | W4 data SN·segmentation | 코어·FA 연결·Docker 실행 검증을 완료함 |
 | H11 공통 계측 | #42와 공통 `mutate()`의 연결이 필요하며 R3 wrapper에서 임의로 대체 집계하지 않음 |
-| STATUS FA 2종 | E 비트·NACK 구조 편집과 FA 연결이 남아 있음 |
-| D24 baseline 7 + FA 7 | data FA 4종만으로 완료되지 않음 |
+| STATUS FA 2종 | 별도 STATUS 변경에서 E 비트·NACK 구조 편집·FA 연결을 완료함 |
+| D24 baseline 7 + FA 7 | STATUS 후속을 합쳐 바이너리 구성을 충족함; 공통 계측 인수는 남아 있음 |
 | PR 상태 | 공통 계측 통합 전까지 Draft를 유지함 |
 
 - RLC 시드 64개는 [PR #53](https://github.com/ocudu-fuzz/OCUDU_Fuzz/pull/53)으로 분리함.
