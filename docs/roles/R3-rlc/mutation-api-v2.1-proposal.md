@@ -1,24 +1,29 @@
 # R3 · mutation API v2.1 RLC 확장 제안
 
 - 작성일은 2026-10-20임.
+- 2026-10-28에 승인 상태와 STATUS 단계의 목표 날짜를 갱신함.
 - RLC의 정수 필드와 가변 헤더를 공통 mutation API에 연결하기 위한 제안임.
 - MAC v2의 연산자 6개와 M3 일정은 그대로 유지하는 안임.
 - R3의 `mutation/rlc` 프로파일별 `resolve` 구현·검증 담당을 수락함.
-- 이 문서는 R3 제안 완료를 나타내며 공통 계약 승인이나 RLC 연산자 구현 완료를 나타내지는 않음.
+- [decision-log D17](../../decision-log.md)에 따라 공통 mutation API v2와 RLC v2.1 분리안(#38)은 2026-10-26에 승인·병합됨.
+- 제안 승인과 연산자 구현 완료는 구분함.
+- 2026-10-28 기준 #45는 data 4개 profile의 변형 코어 Draft이며 실제 FA 하니스 연결 검증은 미완료임.
+- STATUS 2개 profile의 resolver·확장 필드 전이·NACK 편집과 FA 연결은 미구현 상태임.
 
 | 구분 | 제안 내용 | 담당 및 완료 기준 |
 |---|---|---|
-| 공통 필드 | `uint`, 범용 `enum`을 RLC 정수·선택 필드에 사용함 | R2 공통 타입·로더에 연결하고 R4가 계약 승인함 |
+| 공통 필드 | `uint`, 범용 `enum`을 RLC 정수·선택 필드에 사용함 | D17의 공통 타입·로더에 연결하고 `enum_generic` 매핑을 검증함 |
 | RLC 해석 | 고정 profile의 family·SN 폭과 현재 SI/E 비트로 실제 필드 위치를 계산함 | R3가 `mutation/rlc`에서 구현·검증함 |
 | data 확장 | SN/SO 경계와 SI 전이를 먼저 적용함 | UM6·UM12·AM data12·AM data18을 별도 검증함 |
 | STATUS 확장 | E1/E2/E3 전이와 NACK 체인 삽입·축소를 별도 단계로 적용함 | AM STATUS12·AM STATUS18을 별도 검증함 |
-| 일정 | RLC 확장 승인을 MAC v2 승인 조건으로 두지 않음 | RLC 적용 전에 R2·R3·R4가 확정함 |
+| 일정 | MAC v2와 분리하여 STATUS 후속 구현을 진행함 | §6.1의 R3 목표 날짜와 완료 증거를 따르며 실험 일정 변경은 총괄과 조정함 |
 
 ## 1. 기준 계약과 적용 범위
 
-- 검토한 v2 문서는 [PR #34의 `bb423b78aad2a3c162c836eb65fece3a98f18394`](https://github.com/ocudu-fuzz/OCUDU_Fuzz/blob/bb423b78aad2a3c162c836eb65fece3a98f18394/docs/contracts/mutation-api.md)임.
+- 최초 검토한 v2 문서는 [PR #34의 `bb423b78aad2a3c162c836eb65fece3a98f18394`](https://github.com/ocudu-fuzz/OCUDU_Fuzz/blob/bb423b78aad2a3c162c836eb65fece3a98f18394/docs/contracts/mutation-api.md)임.
+- 현재 구현의 공통 기준은 [mutation API v2](../../contracts/mutation-api.md)이며 확정 상태는 정본 [decision-log D17](../../decision-log.md)을 따름.
 - `name`, MSB-first, 정수형 `priority`·`bit_width`, RLC 별도 확장은 [R4 회신](https://github.com/ocudu-fuzz/OCUDU_Fuzz/pull/34#issuecomment-6262900525)을 기준으로 삼음.
-- v2 본문에 남아 있는 `id`는 R4 회신의 `name`으로 맞추는 안임.
+- 필드 키는 D17의 `name`을 사용하며 `id` 출력은 이전 소비자용 호환 옵션으로만 남김.
 - 공통 JSON 로더·RNG·공통 연산자는 R2 담당을 유지함.
 - R3는 공통 엔진을 복제하지 않고 RLC 스키마·resolver·구조 편집을 연결함.
 - `config_schema.json`은 RLC 스키마를 참조하며 wire 비트 배치를 중복 정의하지 않음.
@@ -40,7 +45,7 @@
 - `uint`를 `length`로, CPT를 `lcid_enum`으로 치환하지 않음.
 - STATUS에는 wire count 필드가 없으므로 NACK 수를 가짜 `count` FieldSpec으로 만들지 않음.
 - scalar FieldSpec의 최소 필드는 `name`, `bit_offset`, `bit_width`, `kind`, `priority`임.
-- 기본 출력은 `name`을 사용하고 v2 본문의 `id` 소비자에는 `--field-key id`로 별도 호환 뷰를 생성함.
+- 기본 출력은 `name`을 사용하고 이전 `id` 소비자에는 `--field-key id`로 별도 호환 뷰를 생성함.
 - 두 뷰의 필드 식별값·좌표·형은 같으며 한 record에 `name`과 `id`를 동시에 넣지 않음.
 - `bit_offset`, `bit_width`, `priority`는 JSON 정수로 제공함.
 - offset은 첫 octet의 MSB를 0으로 하는 MSB0 기준임.
@@ -179,7 +184,7 @@
 
 - data 단계 완료만으로 STATUS 단계나 v2.1 전체 구현 완료를 표시하지 않음.
 - W4 SN·segmentation 작업과 STATUS 후속 작업은 별도 커밋·PR로 구분함.
-- STATUS 일정은 RLC 확장 검토 때 정하며 MAC 구현·승인 일정을 이동시키지 않음.
+- STATUS의 날짜별 목표와 D24 실험 진입 조건은 §6.1에 기록함.
 - 모든 profile에서 빈 입력과 각 최소 헤더의 모든 prefix를 resolver에 입력해 범위를 확인함.
 - 정수 변경은 독립 hex 벡터의 기대값과 비교하고 인접 비트 보존을 확인함.
 - 구조 유지 전이는 변경 후 다시 resolve한 좌표·소비 길이·유지된 payload 또는 항목을 비교함.
@@ -189,18 +194,52 @@
 - 의도적 불일치 입력은 파서에 그대로 전달하며 정상 거부를 실패로 집계하지 않음.
 - 실제 실행 로그가 생기기 전에는 coverage 개선이나 취약점 발견을 주장하지 않음.
 
-## 7. 승인 경로와 남은 결정
+### 6.1 STATUS 일정 및 실험 진입 조건 (2026-10-28)
 
-| 확인할 결정 | R3 제안 | 확인 담당 |
+- 아래 날짜는 R3의 작업 목표이며 팀이 승인한 새 마감일이나 완료 실적이 아님.
+- 기준 main은 `fe34939`이며 작업 담당은 R3(@wjdalswl)임.
+- D22의 RLC 연결 기한은 2026-10-28로 유지함.
+- 현재 STATUS FA가 미구현이므로 D24의 전체 실험 실행 조건을 충족했다고 표시하지 않음.
+- 10/28 기한과 아래 후속 목표 사이의 차이를 실행 담당 R1·R2 및 평가 담당 R4가 확인할 수 있도록 PR에 명시함.
+
+| 목표 날짜 | R3 작업 및 산출물 | 완료 판정에 필요한 증거 | 현재 상태 |
+|---|---|---|---|
+| 2026-10-28 | STATUS12·18 범위와 일정 문서화, 기존 시드를 `corpus/rlc/<기본 바이너리>/`로 제출함 | 날짜별 계획 및 시드 전용 PR 링크, 6개 디렉터리·생성 원본 일치 검사임 | 일정은 본 문서로 제출하며 시드는 별도 PR에서 확인함 |
+| 2026-10-29 | STATUS12·18 resolver와 공통 API 연결 범위를 구현·검토함 | 고정 헤더·0/1/복수 NACK·E2/E3 조합 및 잘린 필드의 독립 기대값 검사임 | 미착수임 |
+| 2026-10-30 | STATUS 정수 경계와 E1/E2/E3 전이 구현을 검토 요청함 | ACK_SN·NACK_SN·SO 계열·NACK_range의 필드 보존, 재해석 좌표와 출력 크기 상한 검사임 | 미착수임 |
+| 2026-10-31 | NACK 체인 삽입·축소와 재연결 검증을 보완함 | 빈 목록·첫/중간/끝 항목 편집, 용량 부족 시 원본 보존, ASan·UBSan 결과임 | 미착수임 |
+| 2026-11-01 | STATUS FA 바이너리 2개를 연결하고 실제 파서와 대조함 | build/link, 실제 custom mutator 호출, 동일 시드 재실행, H10·H11 분리 집계, sanitizer 결과임 | 미착수이며 공통 계측 연결에 의존함 |
+| 2026-11-02 | RLC 전체 FA 준비 상태와 실행 인계 자료를 다음 회의에 제출함 | data 4개·STATUS 2개 각각의 코드 revision·검사 결과·미완료 항목, R1·R2 실행 전 확인임 | 목표이며 D24 공식 실험 완료를 뜻하지 않음 |
+
+- 날짜별 검증에 실패하면 해당 단계를 완료 표시하지 않고 원인·영향 타깃·변경 목표를 같은 PR에 남김.
+- 공통 `count_mutation()` 위치는 D21에 따라 `mutate()` 내부이며 #42 계측 반영 여부와 실제 연결을 확인해야 함.
+- R3가 공통 엔진·러너를 별도로 복제하거나 변경하지 않고 관련 인터페이스 조정은 담당자 검토를 받음.
+
+| D24 실행에 필요한 묶음 | 개수 | 현재 확인 범위 및 남은 조건 |
+|---|---:|---|
+| RLC baseline | 6 | 기존 UM data·AM data·AM STATUS 하니스가 존재함. 시드 PR은 이 baseline 이름의 경로를 사용함 |
+| RLC data FA | 4 | #45의 코어 초안만으로 완료되지 않음. 실제 FA 연결·파서 대조·계측 검증이 필요함 |
+| RLC STATUS FA | 2 | 본 일정의 별도 구현 대상임. `rlc_am_status_sn12_fa_fuzzer`와 `rlc_am_status_sn18_fa_fuzzer`가 모두 필요함 |
+| 전체 실험 | baseline 7 + FA 7 | MAC 1쌍과 RLC 6쌍을 모두 준비한 뒤 동일 머신에서 실행해야 함 |
+
+- data FA 4개가 먼저 준비돼도 RLC FA 6개 또는 D24 전체 14개가 준비됐다고 집계하지 않음.
+- 이름만 등록하거나 입력을 그대로 넘기는 passthrough 바이너리를 STATUS FA 구현으로 집계하지 않음.
+- STATUS가 준비되기 전에 일부 타깃만 실행하면 예비 확인으로 표시하고, D24 범위·일정 변경은 R1·R2·R4와 별도 결정함.
+- 다른 사람이 과거 Docker에서 얻은 baseline 수치는 참고 자료임.
+- 공식 비교는 D22에 따라 모든 arm·rep을 같은 머신에서 새로 실행하고 같은 시드·예산·플래그·빌드 조건을 기록함.
+
+## 7. 승인 상태와 후속 확인
+
+| 항목 | 현재 기준과 후속 확인 | 확인 담당 |
 |---|---|---|
-| MAC와 RLC 범위 분리 | MAC 6개는 유지하고 RLC v2.1은 별도로 승인함 | R2·R4 |
-| kind·구조 타입 | scalar 4종과 별도 chain descriptor로 구분함 | R2·R4 |
+| MAC와 RLC 범위 분리 | D17에 따라 MAC 6개는 유지하고 RLC v2.1을 분리함 | 총괄 기록 완료, R3가 구현 범위를 유지함 |
+| kind·구조 타입 | scalar 4종과 별도 chain descriptor의 공통 타입 매핑을 검증함 | R2·R3, 평가 영향은 R4 확인함 |
 | resolve 책임 | R3가 RLC profile·조건부 필드·반복 항목 해석을 맡음 | R3 수락 완료, R2 인터페이스 확인 |
 | 적용 불가·재현 | 원본 보존 후 기본 fallback 1회, fallback 재현 조건은 §5를 따름 | R2·R4 |
-| 공통 계측 | H10과 fallback 카운터를 분리함 | R1·R4 |
+| 공통 계측 | D21의 호출 위치를 유지하고 H10과 H11 집계를 분리 검증함 | R1·R2·R3, 지표 해석은 R4 확인함 |
 
-- R3 제안 → R2 공통 인터페이스 검토 → R4 승인 → 총괄 decision-log 기록 순서로 확정하는 안임.
-- 이 문서 작성만으로 #34 승인이나 decision-log 변경이 이루어졌다고 간주하지 않음.
+- 최초 제안은 R3 작성 → R2 공통 인터페이스 검토 → R4 승인 → 총괄 decision-log 기록 순서로 D17에 반영됨.
+- 후속 구현의 세부 조정과 §6.1 목표 날짜는 PR에서 검토하며 기존 회의 기한을 이 문서만으로 변경하지 않음.
 - 공통 계약·R1 러너·R2 MAC 파일은 이 제안에서 수정하지 않음.
 
 ## 8. 표준 근거

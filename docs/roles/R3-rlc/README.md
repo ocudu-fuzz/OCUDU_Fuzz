@@ -18,11 +18,11 @@ W1(10/05)·W2(10/12) R3 범위에 해당하는 문서·필드 스키마·파서 
 2. [진입점](entrypoints.md): 고정 소스의 정확한 함수 위치, 실제 호출자, 파서와 엔티티 상태의 차이.
 3. [config 인계안](config-entry-handoff.md): R4에게 필요한 6 profile/entry 매핑. R4 파일은 직접 수정하지 않았다.
 4. [하니스 안내](../../../harness/rlc/README.md): 소스/seed 생성 및 R1 통합 조건.
-5. [mutation API v2.1 RLC 확장 제안](mutation-api-v2.1-proposal.md): MAC 6개와 분리한 SN/SO·SI·STATUS NACK 연산, R3 resolve 담당, 단계별 수용 기준을 정리함.
+5. [mutation API v2.1 RLC 확장 제안](mutation-api-v2.1-proposal.md): MAC 6개와 분리한 SN/SO·SI·STATUS NACK 연산, R3 resolve 담당, 단계별 수용 기준을 정리함. §6.1에 2026-10-28~11-02 STATUS 목표 일정과 data FA 4개·STATUS FA 2개의 실험 진입 조건을 기록함.
 
 ## 스키마 읽는 법과 재검증
 
-A-03은 `r3-rlc-field-catalog` 형식의 **wire field catalog**이다. JSON Schema(문서 검증용 규격)나 공통 mutation API 구현체가 아니다. 2026-10-20에 정수형 priority와 name/id별 로더 입력 변환·검증을 완료했다. [로더 입력 인계 문서](loader-schema-handoff.md)에 형식과 실행 명령을 정리했다. 공통 runtime 로더·resolver 연결과 v2.1 계약 확정은 후속 작업이다.
+A-03은 `r3-rlc-field-catalog` 형식의 **wire field catalog**이다. JSON Schema(문서 검증용 규격)나 공통 mutation API 구현체가 아니다. 2026-10-20에 정수형 priority와 name/id별 로더 입력 변환·검증을 완료했다. [로더 입력 인계 문서](loader-schema-handoff.md)에 형식과 실행 명령을 정리했다. v2.1 분리안은 2026-10-26 D17로 승인·병합됐으며 공통 runtime 로더·resolver·FA 연결과 실행 검증은 후속 작업이다.
 
 - `bit_offset`은 MSB0, network byte order 기준이며 PDU 시작을 원점으로 한다.
 - data profile은 SI별 `variants`에 완전한 헤더 필드를 열거한다. `select`는 variant 선택 조건이며 PDU wire 값이다.
