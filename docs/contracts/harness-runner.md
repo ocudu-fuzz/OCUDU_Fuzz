@@ -196,7 +196,8 @@ FA 는 기본 이름의 `_fuzzer` 앞에 `_fa` 를 넣는다 (`<stem>_fa_fuzzer`
 
 R4 "fallback ratio" (field-aware `mutate()` 호출 중 필드 변형을 적용하지 못하고 libFuzzer 기본 변형으로 되돌린 비율, field-aware arm 만)를
 재기 위한 공유 카운터. **결정 (D21, 10-26 회의, R2 결정)**: API 이름 = `count_mutation(bool fallback)`, 호출 위치 = **공통 `mutate()` 안**
-(MAC·RLC 동일 방식 = 공정성, `docs/contracts/mutation-api.md` Q7). R1 구현: `harness_common.h` 의 `ocudu_fuzz::count_mutation(bool fallback)`
+(MAC·RLC 동일 방식 = 공정성, `docs/contracts/mutation-api.md` Q7). R1 구현: `ocudu_fuzz::count_mutation(bool fallback)` —
+`harness/common/include/ocudu_fuzz/mutation_counter.h` (OCUDU 헤더 비의존, 표준 라이브러리+POSIX 만; `harness_common.h` 가 re-export 하므로 기존 사용처 API 동일)
 (별도 mmap 파일 `OCUDU_FUZZ_MUTATION_STATS_FILE`, `{calls, fallback}`), 러너가 segment 별 파일을 지정·읽어 record `mutation`·summary
 `fallback_ratio`·`mutate_calls`·metrics `fallback_ratio`(Σfallback / Σcalls, 호출이 없으면 빈칸)로 올린다.
 - **현황 (origin/main fe34939 확인)**: 공통 `mutate()` (`mutation/common/src/mutate_common.cpp`) 와 MAC FA 의 `LLVMFuzzerCustomMutator`
@@ -207,6 +208,11 @@ R4 "fallback ratio" (field-aware `mutate()` 호출 중 필드 변형을 적용�
   #51 blend (env `OCUDU_MUTATE_FA_RATIO`, 기본 50) 는 generic 을 고른 호출도 `count_mutation(true)` 로 센다 (`mutation-api.md` Q9·§P11).
   그래서 이관 후 MAC FA 의 `fallback_ratio` 는 위 정의 (필드 변형을 적용하지 못한 비율) 와 다르게 읽힐 수 있다. P11 결정 기록은
   `mutation-api.md` (R2 결정) 와 decision-log D24 (R4 결정) 가 달라, 확정 기록 후 정의를 맞춘다.
+  - **헤더 분리 (#27 4번 요청 반영)**: 카운터는 `mutation_counter.h` 에 있어 `mutation/common` (OCUDU 비의존 라이브러리) 이 포함할 수 있다.
+    `#include "ocudu_fuzz/mutation_counter.h"` + include 경로 `harness/common/include` (CMake 로는 `harness/common` 의 INTERFACE 타깃
+    `ocudu_fuzz_mutation_counter` — include 경로만 가짐, OCUDU 경로·라이브러리 없음; `harness/` 밖에서 단독 빌드하면 경로를 직접 지정).
+    동작은 그대로(환경 변수 `OCUDU_FUZZ_MUTATION_STATS_FILE`, 16바이트 `{calls, fallback}`, 변수 없으면 메모리만). 호출 위치 이관
+    (`ocudu_mutate::count_mutation` → `ocudu_fuzz::count_mutation`) 은 R2·R3 작업이고 이 변경에는 포함하지 않는다.
 - 호출 규칙 (R3 #38 §5·§7): 실제 바이트가 안 바뀌어도 기본 변형을 불렀으면 fallback, `max_size=0` 경로는 호출 수에만 포함,
   mutator 안에서 `count_input()` 호출 금지, H10 과 분리.
 - H10 파일(`OCUDU_FUZZ_STATS_FILE`, 16바이트 `{inputs, accepted}`)의 형식·환경 변수는 **변경하지 않았다** (바꾸면 `read_valid` 의 길이 검사로 valid ratio 가 사라진다).

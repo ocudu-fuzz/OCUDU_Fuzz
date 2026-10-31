@@ -32,7 +32,9 @@ OCUDU CMake 는 자기가 최상위 프로젝트라고 가정해서(`CMAKE_SOURC
 | `ocudu_fuzz_common` | INTERFACE 타깃: OCUDU include 경로 + 이 폴더 `include/` + `ocudu_support` `ocudulog` |
 | `OCUDU_FUZZ_OCUDU_DIR`, `R3_OCUDU_SOURCE_DIR` | 고정 OCUDU 소스 경로 |
 | `OCUDU_FUZZ_COMPILE_FLAGS` / `OCUDU_FUZZ_LINK_FLAGS` | 직접 타깃을 만들 때 쓸 플래그 |
-| `include/ocudu_fuzz/harness_common.h` | `silence_loggers()`, `make_byte_buffer()`, `observe()`, `observe_object()` |
+| `include/ocudu_fuzz/harness_common.h` | `silence_loggers()`, `make_byte_buffer()`, `observe()`, `observe_object()`, `count_input()` (H10) |
+| `include/ocudu_fuzz/mutation_counter.h` | `count_mutation(bool fallback)` (H11, D21). OCUDU 헤더 비의존(표준 라이브러리+POSIX)이라 `mutation/common` 도 포함 가능. `harness_common.h` 가 re-export 하므로 둘 중 아무 헤더로 써도 같은 함수·같은 카운터 |
+| `ocudu_fuzz_mutation_counter` | INTERFACE 타깃: `include/` 경로만 (OCUDU 경로·라이브러리 없음). OCUDU 비의존 라이브러리가 링크용으로 사용. `ocudu_fuzz_common` 이 이미 포함 |
 
 자동 등록 규칙: `harness/mac/CMakeLists.txt`, `harness/rlc/CMakeLists.txt` 가 있으면 추가되고,
 그 안의 실행 파일 중 이름이 **`*_fuzzer`** 인 것이 `build/fuzz/harnesses/` 와 `manifest.tsv` 에 등록된다.
@@ -93,6 +95,8 @@ python3 runner/experiment_configs.py --check
 7쌍을 빌드하는 것과 14개 프로세스를 동시에 실행하는 것은 다르며, 최종 병렬도는 R4와 정한다.
 
 `count_input(ok)` 의 의미 명확화는 계약 문서 B안 절의 v1.2 제안을 따른다 (P4 리뷰 대기).
+
+`count_mutation()` 호출 위치는 공통 `mutate()` 안이다 (D21). 헤더만 분리했고 `ocudu_mutate::count_mutation` → `ocudu_fuzz::count_mutation` 이관은 R2·R3 담당이다.
 
 ## 검증 기록 (2026-10-12)
 
