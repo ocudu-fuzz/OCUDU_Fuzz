@@ -337,6 +337,47 @@ class CMakeTests(unittest.TestCase):
         self.assertIn("mutator.cpp,", sources)
         self.assertIn("mutator_helper.cpp", sources)
 
+    def build_info_function(self, call, env=None):
+        out = subprocess.run(["bash", "-c", 'set -euo pipefail; source "$1"; ' + call, "x",
+                              str(ROOT / "scripts/fa_build_info.sh")], capture_output=True, text=True, check=True,
+                             env=dict({k: v for k, v in os.environ.items() if k != "OCUDU_FUZZ_SKIP_KNOWN"}, **(env or {})))
+        return dict(line.split("=", 1) for line in out.stdout.splitlines())
+
+    def test_build_info_skip_known_mirrors_cmake_defined_semantics(self):
+        # harness/mac/CMakeLists.txt: if(DEFINED ENV{OCUDU_FUZZ_SKIP_KNOWN}) -> ON even for "0" or "" (D18 9, #51).
+        self.assertEqual(self.build_info_function("print_skip_known"), {"skip_known": "OFF", "skip_known_env": "unset"})
+        for value in ("1", "0", ""):
+            self.assertEqual(self.build_info_function("print_skip_known", {"OCUDU_FUZZ_SKIP_KNOWN": value}),
+                             {"skip_known": "ON", "skip_known_env": value})
+        cmake = (ROOT / "harness/mac/CMakeLists.txt").read_text()
+        self.assertIn("if(DEFINED ENV{OCUDU_FUZZ_SKIP_KNOWN})", cmake)      # the semantics the function mirrors
+
+    def test_build_info_schema_lines_have_the_default_path_and_a_sha256_of_each_schema(self):
+        import hashlib
+        out = subprocess.run(["bash", "-c", 'set -euo pipefail; source "$1"; print_schema_info "$2"', "x",
+                              str(ROOT / "scripts/fa_build_info.sh"), str(ROOT)], capture_output=True, text=True,
+                             check=True).stdout.splitlines()
+        info = dict(line.split("=", 1) for line in out)
+        self.assertEqual(info["mac_schema_default"], str(ROOT / "schemas/mac_ulsch_schema.json"))
+        # drift guard: the path print_schema_info reports is the one harness/mac/CMakeLists.txt compiles into the FA
+        # binary (build.sh passes -DOCUDU_FUZZ_ROOT="${ROOT}", and print_schema_info is called with "${ROOT}")
+        cmake = (ROOT / "harness/mac/CMakeLists.txt").read_text()
+        self.assertIn('"OCUDU_MUTATE_MAC_SCHEMA_DEFAULT=\\"${OCUDU_FUZZ_ROOT}/schemas/mac_ulsch_schema.json\\""', cmake)
+        self.assertRegex(cmake, r'target_compile_definitions\(\s*mac_ul_sch_pdu_fa_fuzzer\s+PRIVATE\s+"OCUDU_MUTATE_MAC_SCHEMA_DEFAULT=')
+        build_sh = (ROOT / "scripts/build.sh").read_text()
+        self.assertIn('-DOCUDU_FUZZ_ROOT="${ROOT}"', build_sh)
+        self.assertIn('print_schema_info "${ROOT}"', build_sh)
+        files = sorted((ROOT / "schemas").glob("*.json"))
+        self.assertIn("mac_ulsch_schema.json", [f.name for f in files])
+        self.assertEqual({k for k in info if k.startswith("schema_sha256.")}, {"schema_sha256." + f.name for f in files})
+        for f in files:
+            self.assertEqual(info["schema_sha256." + f.name], hashlib.sha256(f.read_bytes()).hexdigest())
+        empty = self.base / "norepo"
+        empty.mkdir()
+        self.assertEqual(subprocess.run(["bash", "-c", 'set -euo pipefail; source "$1"; print_schema_info "$2"', "x",
+                                         str(ROOT / "scripts/fa_build_info.sh"), str(empty)],
+                                        capture_output=True, text=True, check=True).stdout, "")
+
     def test_field_aware_helper_requires_a_mutator(self):
         p = self.configure("ocudu_fuzz_add_field_aware(rlc_am_status_sn12 SOURCES input.cpp)\n")
         self.assertNotEqual(p.returncode, 0)

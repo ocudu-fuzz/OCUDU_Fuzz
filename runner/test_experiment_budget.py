@@ -142,6 +142,46 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(self.record_seeds(directory, 0), [100])
         self.assertEqual(self.record_seeds(directory, 1, "field-aware"), [1000100])
 
+    def test_run_json_records_build_info_and_aslr(self):
+        # D18 3 (ASLR state is only recorded), D18 9 + #50/#51 (skip-known and FA schema path/hash, R2/R4 request).
+        digest = "ab" * 32
+        (self.build / "harnesses/build_info.txt").write_text(
+            "build_mode=fuzz\nskip_known=ON\nskip_known_env=1\nmac_schema_default=/repo/schemas/mac_ulsch_schema.json\n"
+            "schema_sha256.mac_ulsch_schema.json=%s\n" % digest)
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        run_json = json.loads((Path(index["runs"][0]["run_dir"]) / "run.json").read_text())
+        info = run_json["build_info"]
+        self.assertEqual((info["skip_known"], info["skip_known_env"]), ("ON", "1"))
+        self.assertEqual(info["mac_schema_default"], "/repo/schemas/mac_ulsch_schema.json")
+        self.assertEqual(info["schema_sha256.mac_ulsch_schema.json"], digest)
+        aslr = run_json["host"]["aslr"]
+        self.assertEqual(set(aslr), {"randomize_va_space", "addr_no_randomize"})
+        self.assertIn(aslr["randomize_va_space"], (None, 0, 1, 2))
+        self.assertIn(aslr["addr_no_randomize"], (None, True, False))
+        self.assertEqual(set(run_json["host"]), {"node", "cpus", "aslr"})      # no new keys, no runtime env record yet
+
+    def test_build_info_without_the_new_lines_has_no_skip_known_key(self):
+        # builds from before this record: nothing is guessed
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        run_json = json.loads((Path(index["runs"][0]["run_dir"]) / "run.json").read_text())
+        self.assertNotIn("skip_known", run_json["build_info"])
+
+    def test_aslr_state_reads_proc_and_never_raises(self):
+        import run
+        from unittest import mock
+        self.assertEqual(set(run.aslr_state()), {"randomize_va_space", "addr_no_randomize"})
+        files = {"/proc/sys/kernel/randomize_va_space": "2\n", "/proc/self/personality": "00040000\n"}
+        with mock.patch.object(run.Path, "read_text", autospec=True, side_effect=lambda self: files[str(self)]):
+            self.assertEqual(run.aslr_state(), {"randomize_va_space": 2, "addr_no_randomize": True})
+            files["/proc/self/personality"] = "00000000\n"
+            self.assertEqual(run.aslr_state()["addr_no_randomize"], False)
+        with mock.patch.object(run.Path, "read_text", autospec=True, side_effect=OSError("unreadable")):
+            self.assertEqual(run.aslr_state(), {"randomize_va_space": None, "addr_no_randomize": None})
+        with mock.patch.object(run.Path, "read_text", autospec=True, return_value="garbage"):
+            self.assertEqual(run.aslr_state(), {"randomize_va_space": None, "addr_no_randomize": None})
+
     def test_effective_parallel_default_is_recorded_not_zero(self):
         p, _, index = self.experiment()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
