@@ -5,6 +5,7 @@
 #include "ocudu/adt/byte_buffer.h"
 #include "ocudu/adt/span.h"
 #include "ocudu/ocudulog/ocudulog.h"
+#include "ocudu_fuzz/mutation_counter.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -102,61 +103,8 @@ inline void count_input(bool accepted)
   slots[1] += accepted ? 1 : 0;
 }
 
-namespace detail {
-
-/// Contract v1.2 H11 (D21; name and call site decided by R2): two uint64 counters
-/// {mutate calls, fallbacks} in a MAP_SHARED file mapping, separate from the H10 file above (whose 16-byte layout and
-/// env variable are unchanged). Same mechanism as input_counter, other environment variable.
-struct mutation_counter {
-  uint64_t* slots = nullptr; // [0] = mutate calls, [1] = calls that fell back to libFuzzer's default mutation
-  uint64_t  local[2]{};
-  bool      init = false;
-
-  void open_from_env()
-  {
-    init             = true;
-    const char* path = std::getenv("OCUDU_FUZZ_MUTATION_STATS_FILE");
-    if (path == nullptr) {
-      return;
-    }
-    int fd = ::open(path, O_RDWR | O_CREAT, 0644);
-    if (fd < 0) {
-      return;
-    }
-    if (::ftruncate(fd, sizeof(local)) == 0) {
-      void* p = ::mmap(nullptr, sizeof(local), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-      if (p != MAP_FAILED) {
-        slots = static_cast<uint64_t*>(p);
-      }
-    }
-    ::close(fd);
-  }
-};
-
-inline mutation_counter& mutations()
-{
-  static mutation_counter c;
-  return c;
-}
-
-} // namespace detail
-
-/// Contract v1.2 H11 (D21): the common mutate() is to report every call (decided call site: inside the common
-/// mutate()); `fallback` = the call could not apply a field mutation and used libFuzzer's default mutation instead
-/// (R4 "fallback ratio").
-/// Not called yet: mutation/common still calls its own temporary counter (ocudu_mutate::count_mutation) and is to
-/// migrate to this one. Does not touch count_input().
-/// The runner turns the counts into metrics.csv `fallback_ratio` (file named by OCUDU_FUZZ_MUTATION_STATS_FILE:
-/// two little-endian uint64 {calls, fallback}). Without that variable the counts stay in memory only.
-inline void count_mutation(bool fallback)
-{
-  detail::mutation_counter& c = detail::mutations();
-  if (!c.init) {
-    c.open_from_env();
-  }
-  uint64_t* slots = c.slots != nullptr ? c.slots : c.local;
-  ++slots[0];
-  slots[1] += fallback ? 1 : 0;
-}
+// count_mutation() (contract H11, D21) lives in mutation_counter.h, which needs no OCUDU header and can therefore be
+// included by mutation/common too. It is re-exported here: ocudu_fuzz::count_mutation() is unchanged for users of this
+// header.
 
 } // namespace ocudu_fuzz

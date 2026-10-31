@@ -5,6 +5,8 @@
 #
 # What it provides to the layer harnesses (harness/mac, harness/rlc, ...):
 #   - ocudu_fuzz_common          INTERFACE target: OCUDU include dirs + harness/common/include + support/logging libs
+#   - ocudu_fuzz_mutation_counter INTERFACE target: only harness/common/include, for the OCUDU-free
+#                                ocudu_fuzz/mutation_counter.h (H11 count_mutation, D21); mutation/common may link it
 #   - ocudu_fuzz_add_harness()   helper that creates one libFuzzer executable with the agreed sanitizer flags
 #   - automatic registration     every *_fuzzer executable of a layer is collected into
 #                                ${OCUDU_FUZZ_BIN_DIR} and into the `ocudu_fuzz_harnesses` aggregate target
@@ -35,6 +37,12 @@ else()
 endif()
 message(STATUS "OCUDU_Fuzz: mode=${OCUDU_FUZZ_MODE}")
 
+# Include dir only, no OCUDU include path or library: ocudu_fuzz/mutation_counter.h needs just the standard library
+# and POSIX. Without this target (standalone build of mutation/common), add harness/common/include to the include path.
+add_library(ocudu_fuzz_mutation_counter INTERFACE)
+target_include_directories(ocudu_fuzz_mutation_counter INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_features(ocudu_fuzz_mutation_counter INTERFACE cxx_std_17)
+
 add_library(ocudu_fuzz_common INTERFACE)
 target_include_directories(ocudu_fuzz_common INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
@@ -42,7 +50,7 @@ target_include_directories(ocudu_fuzz_common INTERFACE
     "${OCUDU_FUZZ_OCUDU_DIR}/include"
     "${OCUDU_FUZZ_OCUDU_DIR}/external"
     "${OCUDU_FUZZ_OCUDU_DIR}/external/fmt/include")
-target_link_libraries(ocudu_fuzz_common INTERFACE ocudu_support ocudulog)
+target_link_libraries(ocudu_fuzz_common INTERFACE ocudu_fuzz_mutation_counter ocudu_support ocudulog)
 target_compile_features(ocudu_fuzz_common INTERFACE cxx_std_17)
 
 add_custom_target(ocudu_fuzz_harnesses)
