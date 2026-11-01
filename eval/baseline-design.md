@@ -29,7 +29,7 @@
 - crash dedup: ASan stack hash 기준, **최소화 전 해시**로 집계(D18⑤). 최소화는 3/3 같은 해시일 때만 채택되므로 해시가 바뀌지 않고, 재현·보고용 산출물로만 쓴다
 - "원인 불명 UE 종료"는 root cause 규명 전까지 unique crash로 집계 안 함
 
-## 실행 파라미터 (R1 실측 반영 2026-10-14, D18·D24 반영 2026-10-28)
+## 실행 파라미터 (R1 실측 반영 2026-10-14, D18·D24 반영 2026-10-28, 낡은 문장 정리 2026-11-01)
 
 > 정본은 `docs/decision-log.md`의 D18(실험 설정)·D24(M4에 FA arm 포함)다. 이 절은 그 값을 평가 설계 관점에서 풀어 쓴다.
 
@@ -43,14 +43,14 @@ R1 실측(#15, #18): RLC 52K~429K exec/s, MAC 8,174 exec/s(known 크래시 skip 
 | 예산 | 타깃·arm당 600초 | 타깃·arm당 600초 |
 | 반복 | 1회 | 5회 |
 | 타깃 | MAC 1 + RLC 6 = 7개 | 동일 |
-| arm | baseline 7개 + field-aware(D24: 원래 D18⑧의 "baseline만"을 변경. RLC FA 6개는 #45 → #55 머지 후, 총 7개(MAC 1 + RLC 6)) | baseline vs field-aware |
+| arm | baseline 7개 + field-aware(D24: 원래 D18⑧의 "baseline만"을 변경. 총 7개(MAC 1 + RLC 6). RLC FA는 #45 → #55로 구현·머지됨) | baseline vs field-aware |
 | 총 소요(병렬도 4) | 약 40분(두 arm 기준, R1 계산값) | 약 200분(R1 계산값) |
 | 총 소요(순차, 참고) | 7×2×10분 = 140분 | 7×2×5×10분 = 700분 |
 
 - 연장 규칙: 10분 시점에도 coverage가 계속 오르는 타깃만 연장하되, 두 arm에 동일하게 적용한다.
-- 소요 시간은 R1이 순차 소요를 병렬도 4로 나눠 계산한 값이며 실측이 아니다. 첫 M4 배치의 실제 소요로 확인한다. FA 연결이 늦어지면 baseline부터 실행한다.
+- 소요 시간은 R1이 순차 소요를 병렬도 4로 나눠 계산한 값이며 실측이 아니다. 첫 M4 배치의 실제 소요로 확인한다.
 - 시드 목록·run.json의 `libfuzzer`·`parallel`·`budget` 기록은 R1 runner(#41)를 따른다.
-- STATUS FA 2종은 #55(#45 위에 적층)로 구현됐다. #45 → #55 순서로 머지돼야 baseline 7 + FA 7이 충족된다. 머지 전에는 연결된 타깃만 실행한다.
+- STATUS FA 2종은 #55(#45 위에 적층)로 구현돼 #45 → #55 순서로 머지됐다. M4는 baseline 7 + FA 7로 실행했다.
 
 ### 고정 실행 조건 (D18, 두 arm 공통)
 | 항목 | 값 | 이유·비고 |
@@ -88,7 +88,7 @@ R1 실측(#15, #18): RLC 52K~429K exec/s, MAC 8,174 exec/s(known 크래시 skip 
 mutator를 링크만 해도 결과가 달라질 수 있다(R1 #39 관측, 표본 작음: passthrough FA ≠ baseline). 전략 효과와 mutator 경로 효과를 분리하기 위해, M4에서 소수 타깃(`mac_ul_sch`, `rlc_am_data_sn18`) 1회로 크기를 먼저 본다.
 - passthrough는 별도 바이너리가 아니라 **FA 바이너리를 `OCUDU_MUTATE_FA_RATIO=0`으로 실행**한 것이다(#51: 0 = 순수 generic, RLC 어댑터도 0을 지원). 다른 조건(`len_control` 등)은 FA arm과 같다.
 - 영향이 크면 M6에 passthrough arm을 해당 타깃에만 추가한다. 크기 판단 기준은 M4 결과를 보고 회의에서 정한다.
-- RLC FA 연결이 늦으면 가능한 타깃(MAC)만 먼저 하고 나머지는 연결 후로 미룬다.
+- M4에서 두 타깃 모두 실행했다. 같은 실험 안에 baseline arm이 없어 이 결과만으로 링크 효과를 분리했다고 보지 않는다.
 
 ### 공정성 규칙 (두 arm 공통)
 1. 동일 seed 목록, 동일 시간 예산, 동일 머신, 동일 병렬도. exec/s 오염은 병렬도 고정과 "같은 실험 안 비교"로 통제한다(순차 실행 가정은 폐기)
