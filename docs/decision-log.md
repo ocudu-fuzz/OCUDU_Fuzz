@@ -1,13 +1,14 @@
 # Decision Log
 
 > 결정은 여기 기록돼야 확정. 카톡·회의에서 정한 것도 총괄이 여기 옮긴다.
-> 갱신: 2026-10-29 (W5) — P11 확정(D25), 10-29 일괄 머지·FA arm 7타깃(D26). 최신화는 상황판 방 담당.
+> 갱신: 2026-11-01 (W5) — M4 예비 결과 후속 D27~D29, P12 오픈. 최신화는 상황판 방 담당.
 
 ## 🔴 미결 (OPEN)
 
 | ID | 무엇을 정하나 | 현재 제안 | 결정권자 | 열린 날 | 기한 |
 |---|---|---|---|---|---|
 | P3 | 제출 요건(무엇·포맷·기한) | GitHub 검사 12/14 필참 여부 포함 확인 | 총괄 | 09-27 | 다음 회의(11-02 주) |
+| P12 | M6에 passthrough arm(FA 비율 0) 포함 여부 | M4 1회는 별도 실험이라 관찰만(R4 10-31). 넣는다면 baseline과 **같은 실험** 안에서. 총괄 권고: coverage 포화라 제외 | R4 | 11-01 | M6 설계 전 |
 
 ## ✅ 확정
 
@@ -39,5 +40,8 @@
 | D24 | 10-26 | **이번 퍼저 실행(M4)에 FA arm 포함** — baseline 7 + field-aware 7, RLC FA 연결(10-28) 후 실행. D18 ⑧(M4 = baseline만) 변경. FA 방식(v1/blend, P11)·passthrough 대조는 R4 결정 |
 | D25 | 10-28 | **P11 확정**(R4, GitHub): field-aware mutator = **blend**, FA 비율 기본 50% (`OCUDU_MUTATE_FA_RATIO`, 0~100으로 덮어쓰기). MAC·RLC 코드 기본값 모두 50 (#50·#51·#45) |
 | D26 | 10-29 | **10-29 일괄 머지**(#42·#52·#53·#54·#45+#55, 리뷰 없음 = 동의 간주): RLC FA 6종 연결로 **M4 퍼저 실행 FA arm = 7타깃 전부**(D24의 '준비 안 된 타깃 제외' 해당 없음). 이번 배치는 mutator가 공용 `count_mutation` 미호출이라 `fallback_ratio` = "fallback 미집계" 표기(eval/baseline-design.md), FA 비율 50은 실행 메모에 수동 기록. 실행 = R1 Docker, main `8fca3b4` 기준 |
+| D27 | 11-01 | **M4 예비 배치 완료·결과 보존**: 공식 실행 R1 Docker(10-31, main `878f34d`) + 독립 재현 R2 WSL(`6b7b95f`) 결과 일치 — finding 0, coverage 두 arm 동일(포화). FA run은 "예비, 출처 run-memo.md"로 포함(R4). `metrics.csv`·`run-memo.md`는 `eval/results/m4-20261031/`에 커밋(R1 PR, 로그·corpus 제외). M6부터 run.json 기록 없는 FA run 제외(R4) |
+| D28 | 11-01 | **M6·재현축 실행 체계**: 공식 머신 = **R1 Docker**(D22 '권장' → 확정), 설계(실험 JSON)=R2, 실행=R1. M6 axis1은 최종 coverage 대신 **execs/time-to-saturation 곡선** + 5회 반복. **재현축**(skip-known OFF, arm별 time/execs-to-known-crash)을 별도 실험으로 추가 — 중간발표 전 MAC 1회 파일럿(예비), 본 실험은 M6. R2 WSL 장시간 사냥(skip-known ON)은 비공식 버그 사냥, 신규 crash는 3/3 재현 + stack_hash '재현 사실'까지 |
+| D29 | 11-01 | **fallback 카운터 분리**: `fallback_ratio` = FA를 시도했으나 적용 불가로 libFuzzer 기본 변형에 넘긴 비율(R4 'FA 실패율' 정의 유지). blend(D25)에서 설계상 기본 변형을 고른 비율은 별도 열 `fa_pick_ratio`로 집계(합산 금지 — blend면 ~0.5로 고정돼 지표 의미 상실). D21 `count_mutation` 이관(R2 MAC·R3 RLC)은 이 정의로 진행 |
 
 > 정정 기록(10-26): D10~D16은 #30에서 "10-13 회의"로 기록됐으나 회의는 10-12에 열림. D16의 이전 문구(R1 몫 5개 W3 슬립·R1·R3 W2 보고 즉시 제출·MVP=MAC 단독 축소 조건)는 회의 전 초안 기준이었고, R1 산출물이 10-12에 PR로 제출되어 회의 결정과 달라 정정함.
