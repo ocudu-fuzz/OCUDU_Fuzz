@@ -1,0 +1,23 @@
+{
+  "name": "repro-axis-mac-pilot-nolbsr",
+  "note": "재현축 파일럿 보조 조건 S-noLBSR(R2 제안, 미합의). repro-axis-mac-pilot.json 과 모든 설정이 같고 시드만 다르다: 커밋 시드 13개에서 Long BSR 계열 2개(long_bsr_lcid62_f0_l2 = 3E023F10, long_trunc_bsr_lcid60_f0_l1 = 3C0180)를 뺀 11개. 기본 시드는 길이 바이트 1개만 00 으로 바뀌면 정답 입력이 되므로 두 arm 모두 즉시 발견(바닥효과)할 가능성이 높다는 R2 추측을 확인하고, 그 경우 M6 본 실험의 시드 조건 후보로 쓴다. seed_dir 은 저장소 루트 기준 상대경로이며 실행 전 eval/repro-axis-design.md 7절 명령으로 만든다(out/ 은 커밋 안 됨). 빌드 skip-known OFF, FA arm OCUDU_MUTATE_FA_RATIO=50, 병렬도 1, D18①③ 옵션, MAC-LBSR-A 는 known(정답지).",
+  "reps": 5,
+  "budget": {"seconds": 300},
+  "parallel": 1,
+  "libfuzzer": {"timeout": 5, "rss_limit_mb": 2048, "max_len": 4096, "len_control": 100},
+  "seed_dir": "out/seeds/repro-axis-mac-nolbsr",
+  "base_seed": 7000,
+  "repro_axis": {
+    "target_signature": "MAC-LBSR-A",
+    "also_report": ["MAC-LBSR-B"],
+    "required_build": {"skip_known": "OFF", "skip_known_env": "unset"},
+    "runtime_env": {"field-aware": {"OCUDU_MUTATE_FA_RATIO": "50"}},
+    "seed_condition": "S-noLBSR",
+    "removed_seeds": ["long_bsr_lcid62_f0_l2.bin", "long_trunc_bsr_lcid60_f0_l1.bin"],
+    "forbidden_seed_prefixes_hex": ["3e00", "3c00", "3e0038"]
+  },
+  "arms": {
+    "baseline": {"mac_ul_sch": "mac_ul_sch_pdu_fuzzer"},
+    "field-aware": {"mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"}
+  }
+}

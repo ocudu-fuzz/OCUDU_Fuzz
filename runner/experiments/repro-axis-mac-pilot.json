@@ -1,0 +1,22 @@
+{
+  "name": "repro-axis-mac-pilot",
+  "note": "재현축 파일럿(D28, R2 설계 / R1 실행). MAC 1타깃 x baseline·field-aware x 300초 x 5회. 지표 = arm별 rep별 MAC-LBSR-A 첫 발견까지의 벽시계(elapsed_s)·execs(cases_total), eval/repro-axis-design.md. 빌드는 skip-known OFF 필수(OCUDU_FUZZ_SKIP_KNOWN 을 unset 한 별도 BUILD_DIR, run.json build_info.skip_known=OFF 확인): ON 빌드로 돌리면 정답 크래시가 건너뛰어져 전 rep 미발견이 된다(m4-prelim·m6-axis1 과 반대). FA arm 은 OCUDU_MUTATE_FA_RATIO=50(D25 blend, 코드 기본값과 같지만 명시 export, 러너가 env 를 기록하지 않으므로 실행 메모에 남김). 시드 = 커밋된 corpus/mac/mac_ul_sch_pdu_fuzzer/ 13개(정답 입력 3E00·3C00·3E0038 미포함 확인, edge_long_bsr_l0 제외). 단일 타깃이라 병렬도 1(D18③의 4는 7타깃 캠페인 값이며 러너가 타깃 수로 캡하므로 실효값 동일). arm 은 rep 안에서 순차 실행(러너 기본), 같은 머신(R1 Docker, D22/D28)에서 다른 퍼징과 동시 실행 금지. libFuzzer 옵션은 D18①③. MAC-LBSR-A 는 known(정답지)이며 신규·성과로 집계하지 않는다. 바닥효과(두 arm 모두 1초 안팎 발견) 확인용으로 repro-axis-mac-pilot-nolbsr.json 을 같은 세션에 함께 돌린다.",
+  "reps": 5,
+  "budget": {"seconds": 300},
+  "parallel": 1,
+  "libfuzzer": {"timeout": 5, "rss_limit_mb": 2048, "max_len": 4096, "len_control": 100},
+  "seed_dir": null,
+  "base_seed": 7000,
+  "repro_axis": {
+    "target_signature": "MAC-LBSR-A",
+    "also_report": ["MAC-LBSR-B"],
+    "required_build": {"skip_known": "OFF", "skip_known_env": "unset"},
+    "runtime_env": {"field-aware": {"OCUDU_MUTATE_FA_RATIO": "50"}},
+    "seed_condition": "S-full",
+    "forbidden_seed_prefixes_hex": ["3e00", "3c00", "3e0038"]
+  },
+  "arms": {
+    "baseline": {"mac_ul_sch": "mac_ul_sch_pdu_fuzzer"},
+    "field-aware": {"mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"}
+  }
+}
