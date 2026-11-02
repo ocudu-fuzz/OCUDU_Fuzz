@@ -1,0 +1,3 @@
+arm,rep,seed,target,binary,seed_corpus_sha256,valid_ratio,fallback_ratio,exec_per_sec,line_pct,branch_pct,func_pct,unique_crash,unique_crash_new,unique_crash_known,first_crash_s,first_new_crash_s,cases,libfuzzer_cov,crash_events,wall_s,crash_found,new_crash_found,mutate_calls,timing_invalid
+passthrough,0,1000,mac_ul_sch,mac_ul_sch_pdu_fa_fuzzer,de2df358845a9c7ff0baf2c822ddda485aea8dc224a4dd5a05b643842cf5fa36,0.3373,,69079,78.83,60.53,65,0,0,0,,,41462061,241,0,600.21,False,False,,
+passthrough,0,1000,rlc_am_data_sn18,rlc_am_data_sn18_fa_fuzzer,59dd2388ea36b0c9e4546d3f49b17327e2cd4e1c34313db7d613aa006933da38,0.4871,,450945,33.09,60,18.18,0,0,0,,,270720841,96,0,600.34,False,False,,
