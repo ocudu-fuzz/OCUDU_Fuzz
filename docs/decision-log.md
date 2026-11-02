@@ -1,7 +1,7 @@
 # Decision Log
 
 > 결정은 여기 기록돼야 확정. 카톡·회의에서 정한 것도 총괄이 여기 옮긴다.
-> 갱신: 2026-11-01 (W5) — M4 예비 결과 후속 D27~D29, P12 오픈. 최신화는 상황판 방 담당.
+> 갱신: 2026-11-02 (W5) — 11-02 회의 결정 D30~D33(포화 확정·전략 전환·triage 절차·fallback 분리). 최신화는 상황판 방 담당.
 
 ## 🔴 미결 (OPEN)
 
@@ -43,5 +43,9 @@
 | D27 | 11-01 | **M4 예비 배치 완료·결과 보존**: 공식 실행 R1 Docker(10-31, main `878f34d`) + 독립 재현 R2 WSL(`6b7b95f`) 결과 일치 — finding 0, coverage 두 arm 동일(포화). FA run은 "예비, 출처 run-memo.md"로 포함(R4). `metrics.csv`·`run-memo.md`는 `eval/results/m4-20261031/`에 커밋(R1 PR, 로그·corpus 제외). M6부터 run.json 기록 없는 FA run 제외(R4) |
 | D28 | 11-01 | **M6·재현축 실행 체계**: 공식 머신 = **R1 Docker**(D22 '권장' → 확정), 설계(실험 JSON)=R2, 실행=R1. M6 axis1은 최종 coverage 대신 **execs/time-to-saturation 곡선** + 5회 반복. **재현축**(skip-known OFF, arm별 time/execs-to-known-crash)을 별도 실험으로 추가 — 중간발표 전 MAC 1회 파일럿(예비), 본 실험은 M6. R2 WSL 장시간 사냥(skip-known ON)은 비공식 버그 사냥, 신규 crash는 3/3 재현 + stack_hash '재현 사실'까지 |
 | D29 | 11-01 | **fallback 카운터 분리**: `fallback_ratio` = FA를 시도했으나 적용 불가로 libFuzzer 기본 변형에 넘긴 비율(R4 'FA 실패율' 정의 유지). blend(D25)에서 설계상 기본 변형을 고른 비율은 별도 열 `fa_pick_ratio`로 집계(합산 금지 — blend면 ~0.5로 고정돼 지표 의미 상실). D21 `count_mutation` 이관(R2 MAC·R3 RLC)은 이 정의로 진행 |
+| D30 | 11-02 | **7 파서 포화 확정·추가 시간 투입 중단**: 600초(R1 Docker 공식 + R2 WSL 재현) + 3600초(R2 WSL 장시간) 세 실행 모두 신규 crash 0, 최종 coverage 두 arm 동일. 작은 단일-PDU 파서는 포화라 신규 crash·최종 coverage로 arm 구분 불가. R2 장시간 사냥 종료. 신규 crash는 더 깊은(상태) 경로에서만 기대 |
+| D31 | 11-02 | **전략 전환**(D28 보완): (a) 새 버그 경로 = **M5 상태 하니스**(RLC 다중 PDU 재조립·MAC CE 연쇄)를 중간발표(11-09) 직후 착수로 앞당김 — 단일 PDU unpack만으론 도달 못 하는 코드가 목표. (b) FA 증명 = **③ 재현축 실험**(skip-known OFF, 알려진 LBSR을 정답지로 arm별 execs/time-to-crash)을 중간발표 전 MAC 파일럿 + M6 본실험, M6 axis1(포화 곡선)보다 우선 |
+| D32 | 11-02 | **크래시 triage 5단계 절차 채택**: ①발견(sanitizer) ②재현(3/3 + stack_hash) ③원인(코드 근거) ④도달성(악성 UE가 실제 UL로 그 입력 전송 가능한가 / 하니스가 production 필터 우회 아닌가) ⑤영향(DoS·R/W 범위). 모든 crash는 '몇 단계까지 확인'으로 기록, '취약점' 호칭은 ⑤에서만. decode_lbsr = 현재 ③까지, ④ 도달성 분석 R2 진행 중 |
+| D33 | 11-02 | **fallback 카운터 분리 확정**(D29 확정, R2 총괄·R4 'FA 실패율' 정의 유지): `fallback_ratio` = FA가 적용 실패해 기본 변형에 넘긴 비율만, blend(D25)가 설계상 기본 변형을 고른 비율은 별도 열 `fa_pick_ratio`. 합산 금지(합치면 blend는 ~0.5 고정돼 지표 무의미). 이 정의로 D21 `count_mutation` 이관(R2 MAC·R3 RLC) 착수 |
 
 > 정정 기록(10-26): D10~D16은 #30에서 "10-13 회의"로 기록됐으나 회의는 10-12에 열림. D16의 이전 문구(R1 몫 5개 W3 슬립·R1·R3 W2 보고 즉시 제출·MVP=MAC 단독 축소 조건)는 회의 전 초안 기준이었고, R1 산출물이 10-12에 PR로 제출되어 회의 결정과 달라 정정함.
