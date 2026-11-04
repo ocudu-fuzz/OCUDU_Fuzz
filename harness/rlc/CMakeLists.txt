@@ -47,6 +47,14 @@ add_custom_target(r3_rlc_fuzzers DEPENDS
   rlc_am_data_sn12_fuzzer rlc_am_data_sn18_fuzzer
   rlc_am_status_sn12_fuzzer rlc_am_status_sn18_fuzzer)
 
+# going-deeper (b), R1: one PDU into the real RX entry rlc_rx_um_entity::handle_pdu (README "RX 엔티티 하니스").
+# Links ocudu_rlc, which also defines the STATUS parser symbols of r3_rlc_status_parser: keep it a separate
+# executable. Not in targets.json (official experiments) and not in r3_rlc_fuzzers.
+ocudu_fuzz_add_harness(rlc_um_rx_sn12_fuzzer
+  SOURCES rlc_um_rx_fuzzer.cpp
+  LIBS ocudu_rlc
+  DEFINITIONS R3_RLC_SN_BITS=12)
+
 # R3 data extension: shared RNG, layer-specific structural edits. H11 common
 # accounting remains a separate integration dependency; see the R3 handoff.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

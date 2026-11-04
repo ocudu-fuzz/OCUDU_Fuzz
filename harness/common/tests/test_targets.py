@@ -18,6 +18,9 @@ SPEC = importlib.util.spec_from_file_location("experiment_configs", ROOT / "runn
 CONFIGS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CONFIGS)
 MUTATOR_SYMBOL = " T LLVMFuzzerCustomMutator"
+# Non-official RLC harnesses (not in targets.json, so not in official experiments).
+# rlc_um_rx_sn12_fuzzer: going-deeper (b), R1. See harness/rlc/README.md "RX 엔티티 하니스".
+NON_CATALOG_RLC = {"rlc_um_rx_sn12_fuzzer"}
 
 
 def defined_symbols(path):
@@ -58,9 +61,14 @@ class CatalogTests(unittest.TestCase):
     def test_catalog_keeps_existing_binary_names(self):
         # Base names = names already on main: R3 harness/rlc (#12), MAC #32, runner/experiments/m4-prelim.json.
         # Only *_fuzzer tokens are compared, not how R3's fragment calls its helper.
+        # NON_CATALOG_RLC: harnesses registered in that file on purpose but kept out of targets.json.
         rlc = (ROOT / "harness/rlc/CMakeLists.txt").read_text()
         tokens = set(re.findall(r"\b(rlc_\w+_sn\d+\w*_fuzzer)\b", rlc))
-        self.assertEqual(tokens, {p["base"] for p in PROFILES if p["layer"] == "rlc"})
+        catalog = {p["base"] for p in PROFILES if p["layer"] == "rlc"}
+        self.assertEqual(NON_CATALOG_RLC - tokens, set(), "stale NON_CATALOG_RLC entry")
+        self.assertEqual(NON_CATALOG_RLC & catalog, set(),
+                         "NON_CATALOG_RLC entry is in targets.json: remove it from NON_CATALOG_RLC")
+        self.assertEqual(tokens - NON_CATALOG_RLC, catalog)
         m4 = json.loads((ROOT / "runner/experiments/m4-prelim.json").read_text())
         self.assertEqual(m4["arms"]["baseline"], {p["id"]: p["base"] for p in PROFILES})
         self.assertEqual(next(p["base"] for p in PROFILES if p["layer"] == "mac"), "mac_ul_sch_pdu_fuzzer")
