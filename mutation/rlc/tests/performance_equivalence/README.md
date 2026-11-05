@@ -62,6 +62,29 @@ python3 mutation/rlc/tests/performance_equivalence/benchmark_fuzzer.py \
 - 같은 시작 입력과 seed가 동일한 전체 퍼징 경로를 뜻하지 않으므로 반복별 분산과 MAC 대조군을 함께 해석함.
 - 산출물에는 실행 중 추가된 corpus가 포함되므로 결과 폴더를 저장소에 커밋하지 않음.
 
+## 기본 퍼저 대비 기존·수정 FA 비교
+
+```sh
+python3 mutation/rlc/tests/performance_equivalence/benchmark_three_arms.py \
+  --original /path/to/original/harnesses \
+  --optimized /path/to/candidate/harnesses \
+  --seeds /path/to/official/corpus/rlc \
+  --sanitizer-env /path/to/official/oracle/sanitizer.env \
+  --output /tmp/r3-three-arms-new \
+  --seconds 15 --repetitions 3 --cpu 0
+```
+
+- `--original`에는 같은 원본 빌드의 `<stem>_fuzzer`와 `<stem>_fa_fuzzer`가 모두 있어야 함.
+- `--optimized`에는 코어 두 파일만 수정한 FA 실행 파일을 둠. 빌드·OCUDU·시드 조건은 위 비교와 같게 맞춤.
+- RLC 6종에서 기본 퍼저·기존 FA·수정 FA를 모두 새로 실행하며 이전 2-arm 결과에 새 baseline 값만 붙이지 않음.
+- 3회 순서는 기본→기존 FA→수정 FA, 기존 FA→수정 FA→기본, 수정 FA→기본→기존 FA로 회전함.
+- 같은 회차는 같은 RNG seed와 시작 corpus를 사용하며 총 54개 실행을 수행함.
+- 각 arm의 처리량 중앙값을 B·O·N이라 두고 기존 FA의 기본 대비 비율은 `100 × O/B`, 수정 FA는 `100 × N/B`, 기존 FA 대비 변화율은 `100 × (N/O − 1)`로 계산함.
+- 각 회차끼리 계산한 비율 범위도 별도로 기록하며 중앙값끼리의 비율과 혼동하지 않음.
+- `--dry-run`은 입력·해시·CPU와 실행 계획만 확인하고 퍼저를 실행하지 않음.
+- `--build-metadata`에 `source_sha256`·`output_sha256`을 가진 후보 빌드 JSON을 지정하면 후보 실행 파일을 해당 기록과 대조함.
+- 이전 도구와 같이 로그·시드·바이너리·설정 해시와 오류를 기록하며, 이 측정도 공식 600초·병렬 4의 결과를 대체하지 않음.
+
 ## 공식 조건과 비교하는 범위
 
 - 공식 비교의 환경·명령·진행 상태·실측 결과는 [RLC FA 성능 보고서](../../../../docs/roles/R3-rlc/FA-performance-report.md)에 기록함.
