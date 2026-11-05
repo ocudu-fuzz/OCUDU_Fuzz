@@ -90,6 +90,7 @@ python3 harness/rlc/check_status_fa.py --build-dir build/fuzz \
   - 부작용: 실행 이력 때문에 생긴 coverage로 입력이 corpus에 더 저장될 수 있다(입력이 새 경로를 연 것이 아님). 시드 9개를 2500개씩 복사해 corpus 모드로 읽으면 INITED의 `corp:`가 8(1벌) → 18(2500벌, `-detect_leaks=0`이면 17)이었다. 실제 퍼징 중 저장 수는 재지 않았다.
   - 위 2500벌 corpus 읽기에서 libFuzzer는 누수 확인용 재실행을 425회 더 했다(`-detect_leaks=0`이면 실행 수 20426 → 20001). 공유 객체가 입력 도중 할당한 메모리를 다음 입력까지 들고 있기 때문으로 본다. LeakSanitizer 보고는 없었다.
   - RSS: 시드 9개를 단일 파일 모드로 반복, ASan quarantine 끔. 9만·90만·270만 회 실행의 최대 RSS 102·103·103 MB. quarantine 기본값에서는 213·428·428 MB다(ASan이 해제 메모리를 붙잡아 두는 몫).
+- 시험 퍼징(M4와 같은 libFuzzer 설정 timeout 5·rss_limit_mb 2048·max_len 4096·len_control 100, 600초 × 3회, seed 1000/1001000/2001000, 파서 하니스와 함께 6개 동시 실행): crash 0. `rlc_rx_um_entity.cpp` 줄 coverage 192/314(llvm-cov export 요약 기준)이고 3회 모두 같은 줄 집합이다. libFuzzer cov는 6.5만 회(약 2초) 안에 622가 된 뒤 끝까지 늘지 않았다. 남은 줄은 대부분 PDU 여러 개로 쌓인 상태가 있어야 닿는 것으로 본다(소스 읽기 분류, 실행 확인 안 함).
 - 가짜 상위 계층은 SDU 바이트를 한 번 읽고 버린다(저장하지 않음).
 - 새 엔티티에서 시작하므로 sn12 SN 2048~4095는 첫 PDU에서 폐기된다. 이것은 실제 동작이다. 여러 PDU로 상태를 쌓는 것은 이 하니스의 범위가 아니다.
 
