@@ -1,0 +1,1245 @@
+{
+  "recorded_date": "2026-11-05",
+  "scope": "R3 RLC FA optimization; compact projection of local evidence, not official M4 results",
+  "official_commit": "878f34da9de987ca4de0c803a19a0491f1e687e7",
+  "pr_base_commit": "e1f95b05dab85ac8fdf2a3bad4ee974b0bf59ce1",
+  "ocudu_commit": "ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d",
+  "um_rx_five_condition_patch_applied": false,
+  "optimized_source_sha256": {
+    "field_mutator.cpp": "5e2f3cbb4a17c3e81c0997cea7c81e231528190e85e4ff85fbdc81ed440999a8",
+    "status_mutator.cpp": "8640f366e4cd34297196c3adc0fec05a4a6257b787f658b95ae4c8e8f4f4a935"
+  },
+  "environment": {
+    "official": {
+      "cpu": "Intel Core i7-11700K",
+      "visible_cpus": 16,
+      "architecture": "x86-64",
+      "kernel": "6.8.0-138-generic",
+      "compiler": "clang 18.1.3",
+      "host_ram": null,
+      "container_cpu_quota": null,
+      "container_memory_limit": null,
+      "distribution": null,
+      "null_meaning": "not recorded in official M4 memo"
+    },
+    "local": {
+      "host_cpu": "Apple M3",
+      "host_ram_gib": 24,
+      "visible_cpus": 8,
+      "architecture": "Linux aarch64",
+      "kernel": "6.10.14-linuxkit",
+      "compiler": "clang 18.1.3",
+      "distribution": "Ubuntu 24.04",
+      "container_cpu_quota": 4,
+      "container_memory_limit_gib": 6
+    }
+  },
+  "official_vs_local_original_600s": {
+    "conditions": {
+      "budget_seconds": 600,
+      "reps": 1,
+      "parallel": 4,
+      "seed": 1000,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "len_control": 100
+      },
+      "initial_seed_hashes_match_all_three": true
+    },
+    "metric": "exec_per_sec",
+    "fa_ratio": 50,
+    "rows": [
+      {
+        "target": "mac_ul_sch",
+        "official_before": 10547.0,
+        "local_before": 7967.0,
+        "local_vs_official_pct": -24.461932303024557
+      },
+      {
+        "target": "rlc_um_data_sn6",
+        "official_before": 415096.0,
+        "local_before": 245017.0,
+        "local_vs_official_pct": -40.973413379073754
+      },
+      {
+        "target": "rlc_um_data_sn12",
+        "official_before": 410758.0,
+        "local_before": 234689.0,
+        "local_vs_official_pct": -42.864411648708
+      },
+      {
+        "target": "rlc_am_data_sn12",
+        "official_before": 402900.0,
+        "local_before": 239132.0,
+        "local_vs_official_pct": -40.64730702407545
+      },
+      {
+        "target": "rlc_am_data_sn18",
+        "official_before": 396808.0,
+        "local_before": 268806.0,
+        "local_vs_official_pct": -32.25791818713333
+      },
+      {
+        "target": "rlc_am_status_sn12",
+        "official_before": 13622.0,
+        "local_before": 11654.0,
+        "local_vs_official_pct": -14.447217736015272
+      },
+      {
+        "target": "rlc_am_status_sn18",
+        "official_before": 23338.0,
+        "local_before": 8451.0,
+        "local_vs_official_pct": -63.78867083726112
+      }
+    ],
+    "caution": "Both use original FA code; a single run on different machines does not isolate hardware causation."
+  },
+  "final_v2_same_local_15s": {
+    "seconds": 15,
+    "repetitions": 3,
+    "parallelism": 1,
+    "cpu": 0,
+    "fa_ratio": 50,
+    "skip_known": true,
+    "libfuzzer": {
+      "len_control": 100,
+      "max_len": 4096,
+      "timeout": 5,
+      "rss_limit_mb": 2048
+    },
+    "seeds": [
+      1000,
+      1001000,
+      2001000
+    ],
+    "order": [
+      "before-after",
+      "after-before",
+      "before-after"
+    ],
+    "metric": "median of executed_units / precise wall seconds; change = after median / before median - 1",
+    "sanitizer_env_sha256": "dc930f92f55b8482a6e068246bd6d7520a1dec916e030ab14431d8509715367b",
+    "binary_sha256": {
+      "mac_ul_sch_pdu/before": "89288b89081b265e290e73430a2ac4184f3e7a83576583bf13c8dda1f17629fb",
+      "mac_ul_sch_pdu/after": "89288b89081b265e290e73430a2ac4184f3e7a83576583bf13c8dda1f17629fb",
+      "rlc_um_data_sn6/before": "dfa6ed5ca41c9ca2bdb60720717d66e737801d4e61f9ca499e7454c7cf717a33",
+      "rlc_um_data_sn6/after": "6ad53affdcf10e4db027c3417038f4154f3f15b686f10a9dc848185f58e86ebb",
+      "rlc_um_data_sn12/before": "2c57ae15ab33460a12e08072fb935425f0836ed874ef21ff153e2fb7ead32d07",
+      "rlc_um_data_sn12/after": "217629fe6cddc83d13f2debcd9b5759490863cadb28dff03a2a14b55f2733af9",
+      "rlc_am_data_sn12/before": "aedfcc351d7a50114a10ae66f7e4789810a95c8aadd3b396075d77561458de29",
+      "rlc_am_data_sn12/after": "38d295c7b14f64caf254894d06007539c7b0b3adf1c31c53e56a42dc83f2b466",
+      "rlc_am_data_sn18/before": "a7636a8dc57fbd953dbd5001b868297602550bf4025aede87ce49fcd3b7df397",
+      "rlc_am_data_sn18/after": "9db8796e62062982bb63c413a5a561b52e5e696b5b7a2b08c931e02ffe41d539",
+      "rlc_am_status_sn12/before": "6d3f9d6bba17d3aeff72e85dc1b6e316bc4733dd2c19718310377973366fe1b5",
+      "rlc_am_status_sn12/after": "dfb06d2c73d3762705c3ba28f285adc7e68b7275048bad59c70f0afc17d16b7f",
+      "rlc_am_status_sn18/before": "68dd664f5cbef69532d6870d31a05df11408b25fa1d9680d50d9b24ca58bffdf",
+      "rlc_am_status_sn18/after": "4b1c744853bbc01e61c8fd981112addd76d5999f12cff9729732c7dab06842fb"
+    },
+    "summary": [
+      {
+        "target": "mac_ul_sch_pdu",
+        "before": 39671.058968445774,
+        "after": 38366.43355503476,
+        "median_throughput_change_pct": -3.2886074819649003,
+        "paired_ratios": [
+          1.1070611459865214,
+          1.0802055321919912,
+          0.8023981080689443
+        ],
+        "paired_median": 1.0802055321919912,
+        "paired_min": 0.8023981080689443,
+        "paired_max": 1.1070611459865214
+      },
+      {
+        "target": "rlc_um_data_sn6",
+        "before": 428617.9873774102,
+        "after": 424607.46257397666,
+        "median_throughput_change_pct": -0.9356874703212448,
+        "paired_ratios": [
+          0.9910660063880413,
+          0.9878953641315662,
+          1.005854040609905
+        ],
+        "paired_median": 0.9910660063880413,
+        "paired_min": 0.9878953641315662,
+        "paired_max": 1.005854040609905
+      },
+      {
+        "target": "rlc_um_data_sn12",
+        "before": 428309.45234406303,
+        "after": 432526.22449455765,
+        "median_throughput_change_pct": 0.9845153142002738,
+        "paired_ratios": [
+          1.0528146210845235,
+          1.0053305705519162,
+          1.0194596136164813
+        ],
+        "paired_median": 1.0194596136164813,
+        "paired_min": 1.0053305705519162,
+        "paired_max": 1.0528146210845235
+      },
+      {
+        "target": "rlc_am_data_sn12",
+        "before": 427032.5461591819,
+        "after": 439741.58124999073,
+        "median_throughput_change_pct": 2.9761279802011487,
+        "paired_ratios": [
+          1.0314457566311506,
+          1.036649740403982,
+          1.007259702820126
+        ],
+        "paired_median": 1.0314457566311506,
+        "paired_min": 1.007259702820126,
+        "paired_max": 1.036649740403982
+      },
+      {
+        "target": "rlc_am_data_sn18",
+        "before": 406891.4070740651,
+        "after": 426945.1646024786,
+        "median_throughput_change_pct": 4.928528147748068,
+        "paired_ratios": [
+          1.0492852814774807,
+          1.0418817213427576,
+          1.021067804476014
+        ],
+        "paired_median": 1.0418817213427576,
+        "paired_min": 1.021067804476014,
+        "paired_max": 1.0492852814774807
+      },
+      {
+        "target": "rlc_am_status_sn12",
+        "before": 32273.707719451264,
+        "after": 43399.608169268155,
+        "median_throughput_change_pct": 34.473573803580514,
+        "paired_ratios": [
+          1.4440681637593493,
+          0.8560727334185597,
+          1.3992952093006978
+        ],
+        "paired_median": 1.3992952093006978,
+        "paired_min": 0.8560727334185597,
+        "paired_max": 1.4440681637593493
+      },
+      {
+        "target": "rlc_am_status_sn18",
+        "before": 41936.011777082575,
+        "after": 59105.459852803586,
+        "median_throughput_change_pct": 40.94201462692231,
+        "paired_ratios": [
+          1.099517617361482,
+          2.521743688885684,
+          1.84568653367948
+        ],
+        "paired_median": 1.84568653367948,
+        "paired_min": 1.099517617361482,
+        "paired_max": 2.521743688885684
+      }
+    ],
+    "trials": [
+      {
+        "target": "mac_ul_sch_pdu",
+        "arm": "before",
+        "rep": 0,
+        "pair_position": 0,
+        "executed_units": 557408,
+        "wall_seconds": 16.083974508,
+        "exec_per_wall_s": 34656.11063501444,
+        "reported_average_exec_per_sec": 34838,
+        "returncode": 0,
+        "seed_manifest_sha256": "dc5602267b8c84516d05f0ecfe081b42b0c8de535fbd7dd4c80cd05682ff4aff",
+        "final_corpus_manifest_sha256": "8ce57515d812c48543a5f6c968c9308a251ad19e08a3f135c5212e4d1a754cc9"
+      },
+      {
+        "target": "mac_ul_sch_pdu",
+        "arm": "after",
+        "rep": 0,
+        "pair_position": 1,
+        "executed_units": 617467,
+        "wall_seconds": 16.093937924,
+        "exec_per_wall_s": 38366.43355503476,
+        "reported_average_exec_per_sec": 38591,
+        "returncode": 0,
+        "seed_manifest_sha256": "dc5602267b8c84516d05f0ecfe081b42b0c8de535fbd7dd4c80cd05682ff4aff",
+        "final_corpus_manifest_sha256": "7929dd502cbc3b7d1dcf34f43740c5473603ec8ddbe5b2b942b36dc4b7aa6dad"
+      },
+      {
+        "target": "mac_ul_sch_pdu",
+        "arm": "after",
+        "rep": 1,
+        "pair_position": 0,
+        "executed_units": 690830,
+        "wall_seconds": 16.120963633,
+        "exec_per_wall_s": 42852.89736562983,
+        "reported_average_exec_per_sec": 43176,
+        "returncode": 0,
+        "seed_manifest_sha256": "dc5602267b8c84516d05f0ecfe081b42b0c8de535fbd7dd4c80cd05682ff4aff",
+        "final_corpus_manifest_sha256": "fcc780a76f535fc33199878dbbf287c72ead893469ba5f450c106f4a24047a67"
+      },
+      {
+        "target": "mac_ul_sch_pdu",
+        "arm": "before",
+        "rep": 1,
+        "pair_position": 1,
+        "executed_units": 641945,
+        "wall_seconds": 16.181695591,
+        "exec_per_wall_s": 39671.058968445774,
+        "reported_average_exec_per_sec": 40121,
+        "returncode": 0,
+        "seed_manifest_sha256": "dc5602267b8c84516d05f0ecfe081b42b0c8de535fbd7dd4c80cd05682ff4aff",
+        "final_corpus_manifest_sha256": "ce516a1e4e133179bb8e6e0a0f0705ae837f19f297646ffdd48028c495484c8f"
+      },
+      {
+        "target": "mac_ul_sch_pdu",
+        "arm": "before",
+        "rep": 2,
+        "pair_position": 0,
+        "executed_units": 677498,
+        "wall_seconds": 16.126984382,
+        "exec_per_wall_s": 42010.20996561414,
+        "reported_average_exec_per_sec": 42343,
+        "returncode": 0,
+        "seed_manifest_sha256": "dc5602267b8c84516d05f0ecfe081b42b0c8de535fbd7dd4c80cd05682ff4aff",
+        "final_corpus_manifest_sha256": "0eee24b302c4941e80784a258a8550709f99f7a2656d7cc9493f4b23b8eecfc0"
+      },
+      {
+        "target": "mac_ul_sch_pdu",
+        "arm": "after",
+        "rep": 2,
+        "pair_position": 1,
+        "executed_units": 544176,
+        "wall_seconds": 16.143386174,
+        "exec_per_wall_s": 33708.9129959879,
+        "reported_average_exec_per_sec": 34011,
+        "returncode": 0,
+        "seed_manifest_sha256": "dc5602267b8c84516d05f0ecfe081b42b0c8de535fbd7dd4c80cd05682ff4aff",
+        "final_corpus_manifest_sha256": "be9805020038c92276d30e68148d498f582ef6a1e059295a8fa5ada6abd7ac12"
+      },
+      {
+        "target": "rlc_um_data_sn6",
+        "arm": "before",
+        "rep": 0,
+        "pair_position": 0,
+        "executed_units": 6947214,
+        "wall_seconds": 16.215324132,
+        "exec_per_wall_s": 428435.09901168593,
+        "reported_average_exec_per_sec": 434200,
+        "returncode": 0,
+        "seed_manifest_sha256": "ff3442277f324823651b0c7dc5b6bb5d42a4985c1c2954809c1be6b460df3bd3",
+        "final_corpus_manifest_sha256": "8620f2dd763430a600cdce3d8803ee39c195d49dd341dbe2e36059031afe4d73"
+      },
+      {
+        "target": "rlc_um_data_sn6",
+        "arm": "after",
+        "rep": 0,
+        "pair_position": 1,
+        "executed_units": 6885734,
+        "wall_seconds": 16.216705091,
+        "exec_per_wall_s": 424607.46257397666,
+        "reported_average_exec_per_sec": 430358,
+        "returncode": 0,
+        "seed_manifest_sha256": "ff3442277f324823651b0c7dc5b6bb5d42a4985c1c2954809c1be6b460df3bd3",
+        "final_corpus_manifest_sha256": "8620f2dd763430a600cdce3d8803ee39c195d49dd341dbe2e36059031afe4d73"
+      },
+      {
+        "target": "rlc_um_data_sn6",
+        "arm": "after",
+        "rep": 1,
+        "pair_position": 0,
+        "executed_units": 6865580,
+        "wall_seconds": 16.214213674,
+        "exec_per_wall_s": 423429.72271354566,
+        "reported_average_exec_per_sec": 429098,
+        "returncode": 0,
+        "seed_manifest_sha256": "ff3442277f324823651b0c7dc5b6bb5d42a4985c1c2954809c1be6b460df3bd3",
+        "final_corpus_manifest_sha256": "7dee73c9dae794db31348bafac5467759762e85913c58cba2a331999aca7a49c"
+      },
+      {
+        "target": "rlc_um_data_sn6",
+        "arm": "before",
+        "rep": 1,
+        "pair_position": 1,
+        "executed_units": 6962300,
+        "wall_seconds": 16.243602007,
+        "exec_per_wall_s": 428617.9873774102,
+        "reported_average_exec_per_sec": 435143,
+        "returncode": 0,
+        "seed_manifest_sha256": "ff3442277f324823651b0c7dc5b6bb5d42a4985c1c2954809c1be6b460df3bd3",
+        "final_corpus_manifest_sha256": "7dee73c9dae794db31348bafac5467759762e85913c58cba2a331999aca7a49c"
+      },
+      {
+        "target": "rlc_um_data_sn6",
+        "arm": "before",
+        "rep": 2,
+        "pair_position": 0,
+        "executed_units": 7139679,
+        "wall_seconds": 16.195992257,
+        "exec_per_wall_s": 440829.98353584606,
+        "reported_average_exec_per_sec": 446229,
+        "returncode": 0,
+        "seed_manifest_sha256": "ff3442277f324823651b0c7dc5b6bb5d42a4985c1c2954809c1be6b460df3bd3",
+        "final_corpus_manifest_sha256": "cea3c875c87c237a8f610b01cd9b32d4bdbdb698f6b127282d9d1f343f566200"
+      },
+      {
+        "target": "rlc_um_data_sn6",
+        "arm": "after",
+        "rep": 2,
+        "pair_position": 1,
+        "executed_units": 7194544,
+        "wall_seconds": 16.225466132,
+        "exec_per_wall_s": 443410.62016152864,
+        "reported_average_exec_per_sec": 449659,
+        "returncode": 0,
+        "seed_manifest_sha256": "ff3442277f324823651b0c7dc5b6bb5d42a4985c1c2954809c1be6b460df3bd3",
+        "final_corpus_manifest_sha256": "cea3c875c87c237a8f610b01cd9b32d4bdbdb698f6b127282d9d1f343f566200"
+      },
+      {
+        "target": "rlc_um_data_sn12",
+        "arm": "before",
+        "rep": 0,
+        "pair_position": 0,
+        "executed_units": 6616781,
+        "wall_seconds": 16.230957883,
+        "exec_per_wall_s": 407664.2332323647,
+        "reported_average_exec_per_sec": 413548,
+        "returncode": 0,
+        "seed_manifest_sha256": "7f2ffbe6ebde5fc5520e405a1e8b7c71d3c31a99f90b3ca98258021ab2d58e86",
+        "final_corpus_manifest_sha256": "17787c66f2e8420304deced6bfa795d9318a0cdc6cf02e91661e13fcfd70f913"
+      },
+      {
+        "target": "rlc_um_data_sn12",
+        "arm": "after",
+        "rep": 0,
+        "pair_position": 1,
+        "executed_units": 6971521,
+        "wall_seconds": 16.243253507,
+        "exec_per_wall_s": 429194.8652402449,
+        "reported_average_exec_per_sec": 435720,
+        "returncode": 0,
+        "seed_manifest_sha256": "7f2ffbe6ebde5fc5520e405a1e8b7c71d3c31a99f90b3ca98258021ab2d58e86",
+        "final_corpus_manifest_sha256": "17787c66f2e8420304deced6bfa795d9318a0cdc6cf02e91661e13fcfd70f913"
+      },
+      {
+        "target": "rlc_um_data_sn12",
+        "arm": "after",
+        "rep": 1,
+        "pair_position": 0,
+        "executed_units": 7029058,
+        "wall_seconds": 16.251171841,
+        "exec_per_wall_s": 432526.22449455765,
+        "reported_average_exec_per_sec": 439316,
+        "returncode": 0,
+        "seed_manifest_sha256": "7f2ffbe6ebde5fc5520e405a1e8b7c71d3c31a99f90b3ca98258021ab2d58e86",
+        "final_corpus_manifest_sha256": "690ef1eddb97de1ae61e7556cbd244da023139018a8f8111ec050be74837cb0a"
+      },
+      {
+        "target": "rlc_um_data_sn12",
+        "arm": "before",
+        "rep": 1,
+        "pair_position": 1,
+        "executed_units": 6996968,
+        "wall_seconds": 16.26321234,
+        "exec_per_wall_s": 430232.83799785894,
+        "reported_average_exec_per_sec": 437310,
+        "returncode": 0,
+        "seed_manifest_sha256": "7f2ffbe6ebde5fc5520e405a1e8b7c71d3c31a99f90b3ca98258021ab2d58e86",
+        "final_corpus_manifest_sha256": "690ef1eddb97de1ae61e7556cbd244da023139018a8f8111ec050be74837cb0a"
+      },
+      {
+        "target": "rlc_um_data_sn12",
+        "arm": "before",
+        "rep": 2,
+        "pair_position": 0,
+        "executed_units": 6946886,
+        "wall_seconds": 16.219315175,
+        "exec_per_wall_s": 428309.45234406303,
+        "reported_average_exec_per_sec": 434180,
+        "returncode": 0,
+        "seed_manifest_sha256": "7f2ffbe6ebde5fc5520e405a1e8b7c71d3c31a99f90b3ca98258021ab2d58e86",
+        "final_corpus_manifest_sha256": "c4b918949538d44ef669540dbd1441eb4403d4972a63b84a0dd329e0b7d389c7"
+      },
+      {
+        "target": "rlc_um_data_sn12",
+        "arm": "after",
+        "rep": 2,
+        "pair_position": 1,
+        "executed_units": 7095131,
+        "wall_seconds": 16.249228049,
+        "exec_per_wall_s": 436644.1887949652,
+        "reported_average_exec_per_sec": 443445,
+        "returncode": 0,
+        "seed_manifest_sha256": "7f2ffbe6ebde5fc5520e405a1e8b7c71d3c31a99f90b3ca98258021ab2d58e86",
+        "final_corpus_manifest_sha256": "c4b918949538d44ef669540dbd1441eb4403d4972a63b84a0dd329e0b7d389c7"
+      },
+      {
+        "target": "rlc_am_data_sn12",
+        "arm": "before",
+        "rep": 0,
+        "pair_position": 0,
+        "executed_units": 6947785,
+        "wall_seconds": 16.228908258,
+        "exec_per_wall_s": 428111.6689765688,
+        "reported_average_exec_per_sec": 434236,
+        "returncode": 0,
+        "seed_manifest_sha256": "380cf5d8d1693cee97de02dc8112b57363b33da5404bbf76c44f435dfb6d1c4e",
+        "final_corpus_manifest_sha256": "100c4ddf54292bb7230ba2b67f171a00b0726e086e8cbabd20dab227484e4409"
+      },
+      {
+        "target": "rlc_am_data_sn12",
+        "arm": "after",
+        "rep": 0,
+        "pair_position": 1,
+        "executed_units": 7171765,
+        "wall_seconds": 16.241367425,
+        "exec_per_wall_s": 441573.9643301617,
+        "reported_average_exec_per_sec": 448235,
+        "returncode": 0,
+        "seed_manifest_sha256": "380cf5d8d1693cee97de02dc8112b57363b33da5404bbf76c44f435dfb6d1c4e",
+        "final_corpus_manifest_sha256": "100c4ddf54292bb7230ba2b67f171a00b0726e086e8cbabd20dab227484e4409"
+      },
+      {
+        "target": "rlc_am_data_sn12",
+        "arm": "after",
+        "rep": 1,
+        "pair_position": 0,
+        "executed_units": 7138422,
+        "wall_seconds": 16.233220383,
+        "exec_per_wall_s": 439741.58124999073,
+        "reported_average_exec_per_sec": 446151,
+        "returncode": 0,
+        "seed_manifest_sha256": "380cf5d8d1693cee97de02dc8112b57363b33da5404bbf76c44f435dfb6d1c4e",
+        "final_corpus_manifest_sha256": "e605cc99cb9b1a699d16eb08be638ef8f1c71e230329dcf421c727dfd9beb029"
+      },
+      {
+        "target": "rlc_am_data_sn12",
+        "arm": "before",
+        "rep": 1,
+        "pair_position": 1,
+        "executed_units": 6871897,
+        "wall_seconds": 16.199855881,
+        "exec_per_wall_s": 424194.9465772534,
+        "reported_average_exec_per_sec": 429493,
+        "returncode": 0,
+        "seed_manifest_sha256": "380cf5d8d1693cee97de02dc8112b57363b33da5404bbf76c44f435dfb6d1c4e",
+        "final_corpus_manifest_sha256": "e605cc99cb9b1a699d16eb08be638ef8f1c71e230329dcf421c727dfd9beb029"
+      },
+      {
+        "target": "rlc_am_data_sn12",
+        "arm": "before",
+        "rep": 2,
+        "pair_position": 0,
+        "executed_units": 6939250,
+        "wall_seconds": 16.249932382,
+        "exec_per_wall_s": 427032.5461591819,
+        "reported_average_exec_per_sec": 433703,
+        "returncode": 0,
+        "seed_manifest_sha256": "380cf5d8d1693cee97de02dc8112b57363b33da5404bbf76c44f435dfb6d1c4e",
+        "final_corpus_manifest_sha256": "2f6a4eb77c3a4bd086290b80b3b1a9c0abcc12df1d7009b11cc5e095cd03eaa5"
+      },
+      {
+        "target": "rlc_am_data_sn12",
+        "arm": "after",
+        "rep": 2,
+        "pair_position": 1,
+        "executed_units": 6987900,
+        "wall_seconds": 16.245917591,
+        "exec_per_wall_s": 430132.6755388193,
+        "reported_average_exec_per_sec": 436743,
+        "returncode": 0,
+        "seed_manifest_sha256": "380cf5d8d1693cee97de02dc8112b57363b33da5404bbf76c44f435dfb6d1c4e",
+        "final_corpus_manifest_sha256": "2f6a4eb77c3a4bd086290b80b3b1a9c0abcc12df1d7009b11cc5e095cd03eaa5"
+      },
+      {
+        "target": "rlc_am_data_sn18",
+        "arm": "before",
+        "rep": 0,
+        "pair_position": 0,
+        "executed_units": 6597872,
+        "wall_seconds": 16.215314173,
+        "exec_per_wall_s": 406891.4070740651,
+        "reported_average_exec_per_sec": 412367,
+        "returncode": 0,
+        "seed_manifest_sha256": "d18f260a151ea27aa611031324b0a32df5a7fb2aa534eb3381888c75684fade6",
+        "final_corpus_manifest_sha256": "7e3d380cc58691a189b5e0673f80c4fbb1b96c6e6ec876be27904ccafcf11f2a"
+      },
+      {
+        "target": "rlc_am_data_sn18",
+        "arm": "after",
+        "rep": 0,
+        "pair_position": 1,
+        "executed_units": 6928042,
+        "wall_seconds": 16.227006591,
+        "exec_per_wall_s": 426945.1646024786,
+        "reported_average_exec_per_sec": 433002,
+        "returncode": 0,
+        "seed_manifest_sha256": "d18f260a151ea27aa611031324b0a32df5a7fb2aa534eb3381888c75684fade6",
+        "final_corpus_manifest_sha256": "7e3d380cc58691a189b5e0673f80c4fbb1b96c6e6ec876be27904ccafcf11f2a"
+      },
+      {
+        "target": "rlc_am_data_sn18",
+        "arm": "after",
+        "rep": 1,
+        "pair_position": 0,
+        "executed_units": 6758708,
+        "wall_seconds": 16.243007091,
+        "exec_per_wall_s": 416099.5536192862,
+        "reported_average_exec_per_sec": 422419,
+        "returncode": 0,
+        "seed_manifest_sha256": "d18f260a151ea27aa611031324b0a32df5a7fb2aa534eb3381888c75684fade6",
+        "final_corpus_manifest_sha256": "6fbeb8cedbaa273e8bed0198dc5fbb9180e34d0a35fb36c45a607821f9cec2cf"
+      },
+      {
+        "target": "rlc_am_data_sn18",
+        "arm": "before",
+        "rep": 1,
+        "pair_position": 1,
+        "executed_units": 6464108,
+        "wall_seconds": 16.185636133,
+        "exec_per_wall_s": 399373.1198998529,
+        "reported_average_exec_per_sec": 404006,
+        "returncode": 0,
+        "seed_manifest_sha256": "d18f260a151ea27aa611031324b0a32df5a7fb2aa534eb3381888c75684fade6",
+        "final_corpus_manifest_sha256": "6fbeb8cedbaa273e8bed0198dc5fbb9180e34d0a35fb36c45a607821f9cec2cf"
+      },
+      {
+        "target": "rlc_am_data_sn18",
+        "arm": "before",
+        "rep": 2,
+        "pair_position": 0,
+        "executed_units": 6797604,
+        "wall_seconds": 16.21963934,
+        "exec_per_wall_s": 419097.11168707156,
+        "reported_average_exec_per_sec": 424850,
+        "returncode": 0,
+        "seed_manifest_sha256": "d18f260a151ea27aa611031324b0a32df5a7fb2aa534eb3381888c75684fade6",
+        "final_corpus_manifest_sha256": "2e535594f1896e06953694853fc5c1d9507f09c8e812c28afb79e44a199d299d"
+      },
+      {
+        "target": "rlc_am_data_sn18",
+        "arm": "after",
+        "rep": 2,
+        "pair_position": 1,
+        "executed_units": 6928789,
+        "wall_seconds": 16.191537341,
+        "exec_per_wall_s": 427926.56769255694,
+        "reported_average_exec_per_sec": 433049,
+        "returncode": 0,
+        "seed_manifest_sha256": "d18f260a151ea27aa611031324b0a32df5a7fb2aa534eb3381888c75684fade6",
+        "final_corpus_manifest_sha256": "2e535594f1896e06953694853fc5c1d9507f09c8e812c28afb79e44a199d299d"
+      },
+      {
+        "target": "rlc_am_status_sn12",
+        "arm": "before",
+        "rep": 0,
+        "pair_position": 0,
+        "executed_units": 520212,
+        "wall_seconds": 16.118755382,
+        "exec_per_wall_s": 32273.707719451264,
+        "reported_average_exec_per_sec": 32513,
+        "returncode": 0,
+        "seed_manifest_sha256": "51277d015716e0948552e20291ff41638d69ab3732e15ede56aa1cde542af234",
+        "final_corpus_manifest_sha256": "8b03eca9635fa8632087d90cab0d45f3e0a0a94e33aaf267885755c00ed99023"
+      },
+      {
+        "target": "rlc_am_status_sn12",
+        "arm": "after",
+        "rep": 0,
+        "pair_position": 1,
+        "executed_units": 749443,
+        "wall_seconds": 16.080592716,
+        "exec_per_wall_s": 46605.43384413393,
+        "reported_average_exec_per_sec": 46840,
+        "returncode": 0,
+        "seed_manifest_sha256": "51277d015716e0948552e20291ff41638d69ab3732e15ede56aa1cde542af234",
+        "final_corpus_manifest_sha256": "27229884aca4a1a2dc5e599a8df0e13b5370b4c5ce1f285819bc4dd8df98d1cc"
+      },
+      {
+        "target": "rlc_am_status_sn12",
+        "arm": "after",
+        "rep": 1,
+        "pair_position": 0,
+        "executed_units": 697624,
+        "wall_seconds": 16.07443084,
+        "exec_per_wall_s": 43399.608169268155,
+        "reported_average_exec_per_sec": 43601,
+        "returncode": 0,
+        "seed_manifest_sha256": "51277d015716e0948552e20291ff41638d69ab3732e15ede56aa1cde542af234",
+        "final_corpus_manifest_sha256": "77a41c19990cf1dd7340c03edd4218e01fd990e0d602e0776b2162074aa217c6"
+      },
+      {
+        "target": "rlc_am_status_sn12",
+        "arm": "before",
+        "rep": 1,
+        "pair_position": 1,
+        "executed_units": 817221,
+        "wall_seconds": 16.119975382,
+        "exec_per_wall_s": 50696.1692331448,
+        "reported_average_exec_per_sec": 51076,
+        "returncode": 0,
+        "seed_manifest_sha256": "51277d015716e0948552e20291ff41638d69ab3732e15ede56aa1cde542af234",
+        "final_corpus_manifest_sha256": "2ebcc52bceec8df0069056b10451537769f6bf87b716044db174700dcf89290e"
+      },
+      {
+        "target": "rlc_am_status_sn12",
+        "arm": "before",
+        "rep": 2,
+        "pair_position": 0,
+        "executed_units": 469811,
+        "wall_seconds": 16.072844132,
+        "exec_per_wall_s": 29230.109876113118,
+        "reported_average_exec_per_sec": 29363,
+        "returncode": 0,
+        "seed_manifest_sha256": "51277d015716e0948552e20291ff41638d69ab3732e15ede56aa1cde542af234",
+        "final_corpus_manifest_sha256": "e2b995037ffb81cfd1cf79e0345e09aecf40d04a019d2e7ea7398f3cf1d2f8bd"
+      },
+      {
+        "target": "rlc_am_status_sn12",
+        "arm": "after",
+        "rep": 2,
+        "pair_position": 1,
+        "executed_units": 658926,
+        "wall_seconds": 16.110048549,
+        "exec_per_wall_s": 40901.5527169781,
+        "reported_average_exec_per_sec": 41182,
+        "returncode": 0,
+        "seed_manifest_sha256": "51277d015716e0948552e20291ff41638d69ab3732e15ede56aa1cde542af234",
+        "final_corpus_manifest_sha256": "38f985f0cd0bd39aabc470342ee73fb572a8dee0068b55700d3131ad1395e180"
+      },
+      {
+        "target": "rlc_am_status_sn18",
+        "arm": "before",
+        "rep": 0,
+        "pair_position": 0,
+        "executed_units": 799623,
+        "wall_seconds": 16.114688675,
+        "exec_per_wall_s": 49620.75384307727,
+        "reported_average_exec_per_sec": 49976,
+        "returncode": 0,
+        "seed_manifest_sha256": "d83f4ad50ffcf762e454c2433da379a481157c9daf95b07cf8c87d4fd1f526f5",
+        "final_corpus_manifest_sha256": "522b9c3067a389f658ff78933689db9d1fda9da8d110a17cdd048b0df0db888e"
+      },
+      {
+        "target": "rlc_am_status_sn18",
+        "arm": "after",
+        "rep": 0,
+        "pair_position": 1,
+        "executed_units": 878800,
+        "wall_seconds": 16.107364924,
+        "exec_per_wall_s": 54558.89303722092,
+        "reported_average_exec_per_sec": 54925,
+        "returncode": 0,
+        "seed_manifest_sha256": "d83f4ad50ffcf762e454c2433da379a481157c9daf95b07cf8c87d4fd1f526f5",
+        "final_corpus_manifest_sha256": "51e23f9c1bace9356e274d0da4259f0d172637378bf1fe9872ad4c82f9d05819"
+      },
+      {
+        "target": "rlc_am_status_sn18",
+        "arm": "after",
+        "rep": 1,
+        "pair_position": 0,
+        "executed_units": 1703787,
+        "wall_seconds": 16.111175633,
+        "exec_per_wall_s": 105751.87303589369,
+        "reported_average_exec_per_sec": 106486,
+        "returncode": 0,
+        "seed_manifest_sha256": "d83f4ad50ffcf762e454c2433da379a481157c9daf95b07cf8c87d4fd1f526f5",
+        "final_corpus_manifest_sha256": "41ae13a91cf4aa43f4a273510214b564f6fbd5429649c61d956ef645784b3ac6"
+      },
+      {
+        "target": "rlc_am_status_sn18",
+        "arm": "before",
+        "rep": 1,
+        "pair_position": 1,
+        "executed_units": 674527,
+        "wall_seconds": 16.084672133,
+        "exec_per_wall_s": 41936.011777082575,
+        "reported_average_exec_per_sec": 42157,
+        "returncode": 0,
+        "seed_manifest_sha256": "d83f4ad50ffcf762e454c2433da379a481157c9daf95b07cf8c87d4fd1f526f5",
+        "final_corpus_manifest_sha256": "b0cedde22ace47d2fd0bd35d9a937936944dea4dfe7845ebae1e2317f887d142"
+      },
+      {
+        "target": "rlc_am_status_sn18",
+        "arm": "before",
+        "rep": 2,
+        "pair_position": 0,
+        "executed_units": 514907,
+        "wall_seconds": 16.079003841,
+        "exec_per_wall_s": 32023.563467721422,
+        "reported_average_exec_per_sec": 32181,
+        "returncode": 0,
+        "seed_manifest_sha256": "d83f4ad50ffcf762e454c2433da379a481157c9daf95b07cf8c87d4fd1f526f5",
+        "final_corpus_manifest_sha256": "958234c1f8049cc388397c48508f86f83b6ed22f8128ae909553d0b2f4a7f135"
+      },
+      {
+        "target": "rlc_am_status_sn18",
+        "arm": "after",
+        "rep": 2,
+        "pair_position": 1,
+        "executed_units": 950819,
+        "wall_seconds": 16.086821799,
+        "exec_per_wall_s": 59105.459852803586,
+        "reported_average_exec_per_sec": 59426,
+        "returncode": 0,
+        "seed_manifest_sha256": "d83f4ad50ffcf762e454c2433da379a481157c9daf95b07cf8c87d4fd1f526f5",
+        "final_corpus_manifest_sha256": "1fb91f1f66a008b5ea03dfe04f114c11d1d8cc632d0486d9810fead8e15b1ed5"
+      }
+    ],
+    "findings": 0,
+    "failed_runs": 0,
+    "total_runs": 42,
+    "limitations": [
+      "Fresh identical starting seeds and RNG seeds do not guarantee identical final corpora, feedback or coverage.",
+      "Short sequential measurements do not reproduce the official 600-second, parallelism-4 campaign.",
+      "Unchanged MAC is a control for environmental variation; its change must be considered before attributing RLC differences to code."
+    ]
+  },
+  "equivalence": {
+    "status": "equal",
+    "assertions": 2905561,
+    "mutations": 486010,
+    "explicit_applications": 577320,
+    "resolutions": 9938,
+    "compiler": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "reference_sha256": {
+      "field_mutator.cpp": "4a7037d405cdc5d49bc25710e7180112670d21f6eb3960dd1175ce642e439b9b",
+      "field_mutator.h": "74df66ef475570224c5323664d0074cff948567d89a69daed865ee9b4677e59e",
+      "status_mutator.cpp": "0988e8bbf90ad80e1a4f53694c1abcb2e54fb5bbd71f36c2d5144a3b3ac98c22",
+      "status_mutator.h": "59d343619ce964d7fcb7b4ead01e911c7075803d0352e1f35a640ea26c6f3833"
+    },
+    "seed_manifest_sha256": "5f6bd532148a886946358a7eb0b14ad90db693360242257bbdf27994e7167506",
+    "check_cpp_sha256": "3162d0ea179f293210b492fc639257d46f6d5711767cf9f2cdffe5c86ce63db7",
+    "check_driver_sha256": "2f87ec495e62cb912cc2a0d391708aa431d01556cff6a6d062e71def90637f4f"
+  },
+  "regression_results": [
+    {
+      "target": "r3_rlc_data_mutator_test",
+      "output": "PASS: 10 RLC mutator test groups; 16 fixed layouts, 64 SI transitions, no-ops, reserved/DC/P, common RNG, boundaries and bounded memory.\n",
+      "returncode": 0
+    },
+    {
+      "target": "r3_rlc_status_mutator_test",
+      "output": "PASS: 7 STATUS test groups; 2 SN widths, 8 literal layouts, all extension transitions, chain edits, >512 NACKs and bounded memory.\n",
+      "returncode": 0
+    },
+    {
+      "target": "r3_rlc_status_parser_test",
+      "output": "PASS: 214 pinned OCUDU STATUS parser checks across SN12/SN18.\n",
+      "returncode": 0
+    },
+    {
+      "target": "r3_rlc_status_adapter_0_test",
+      "ratio": 0,
+      "output": "PASS STATUS profile=0 ratio=0 field=0 fallback=512\n",
+      "returncode": 0
+    },
+    {
+      "target": "r3_rlc_status_adapter_0_test",
+      "ratio": 50,
+      "output": "PASS STATUS profile=0 ratio=50 field=237 fallback=275\n",
+      "returncode": 0
+    },
+    {
+      "target": "r3_rlc_status_adapter_0_test",
+      "ratio": 100,
+      "output": "PASS STATUS profile=0 ratio=100 field=452 fallback=60\n",
+      "returncode": 0
+    },
+    {
+      "target": "r3_rlc_status_adapter_0_test",
+      "ratio": "default",
+      "output": "PASS STATUS profile=0 ratio=50 field=237 fallback=275\n",
+      "returncode": 0
+    },
+    {
+      "target": "r3_rlc_status_adapter_1_test",
+      "ratio": 0,
+      "output": "PASS STATUS profile=1 ratio=0 field=0 fallback=512\n",
+      "returncode": 0
+    },
+    {
+      "target": "r3_rlc_status_adapter_1_test",
+      "ratio": 50,
+      "output": "PASS STATUS profile=1 ratio=50 field=237 fallback=275\n",
+      "returncode": 0
+    },
+    {
+      "target": "r3_rlc_status_adapter_1_test",
+      "ratio": 100,
+      "output": "PASS STATUS profile=1 ratio=100 field=452 fallback=60\n",
+      "returncode": 0
+    },
+    {
+      "target": "r3_rlc_status_adapter_1_test",
+      "ratio": "default",
+      "output": "PASS STATUS profile=1 ratio=50 field=237 fallback=275\n",
+      "returncode": 0
+    }
+  ],
+  "shared_build_inputs_unchanged": true,
+  "fixed_input_core": {
+    "scope": "Fixed-input mutation core with ASan/UBSan; five alternating-order repetitions",
+    "timing": "Mutation calls, RNG construction and result stores; input resets and returned-output hashing excluded",
+    "workloads": {
+      "rlc_um_data_sn6_fuzzer": {
+        "repetitions": 5,
+        "iterations_per_arm": 2226086,
+        "reference_ns_per_call": {
+          "median": 67.219,
+          "min": 66.868,
+          "max": 67.337
+        },
+        "current_ns_per_call": {
+          "median": 64.081,
+          "min": 63.722,
+          "max": 66.475
+        },
+        "speedup": {
+          "median": 1.045,
+          "min": 1.013,
+          "max": 1.055
+        }
+      },
+      "rlc_um_data_sn12_fuzzer": {
+        "repetitions": 5,
+        "iterations_per_arm": 2507806,
+        "reference_ns_per_call": {
+          "median": 73.269,
+          "min": 72.919,
+          "max": 73.448
+        },
+        "current_ns_per_call": {
+          "median": 63.956,
+          "min": 63.847,
+          "max": 64.009
+        },
+        "speedup": {
+          "median": 1.145,
+          "min": 1.14,
+          "max": 1.149
+        }
+      },
+      "rlc_am_data_sn12_fuzzer": {
+        "repetitions": 5,
+        "iterations_per_arm": 2358631,
+        "reference_ns_per_call": {
+          "median": 79.473,
+          "min": 79.375,
+          "max": 79.599
+        },
+        "current_ns_per_call": {
+          "median": 67.039,
+          "min": 66.979,
+          "max": 67.461
+        },
+        "speedup": {
+          "median": 1.185,
+          "min": 1.177,
+          "max": 1.188
+        }
+      },
+      "rlc_am_data_sn18_fuzzer": {
+        "repetitions": 5,
+        "iterations_per_arm": 2011116,
+        "reference_ns_per_call": {
+          "median": 95.479,
+          "min": 95.15,
+          "max": 95.562
+        },
+        "current_ns_per_call": {
+          "median": 67.176,
+          "min": 67.165,
+          "max": 67.752
+        },
+        "speedup": {
+          "median": 1.418,
+          "min": 1.408,
+          "max": 1.423
+        }
+      },
+      "rlc_am_status_sn12_fuzzer": {
+        "repetitions": 5,
+        "iterations_per_arm": 139517,
+        "reference_ns_per_call": {
+          "median": 1203.983,
+          "min": 1183.722,
+          "max": 1263.935
+        },
+        "current_ns_per_call": {
+          "median": 293.18,
+          "min": 289.365,
+          "max": 293.637
+        },
+        "speedup": {
+          "median": 4.107,
+          "min": 4.091,
+          "max": 4.304
+        }
+      },
+      "rlc_am_status_sn18_fuzzer": {
+        "repetitions": 5,
+        "iterations_per_arm": 177565,
+        "reference_ns_per_call": {
+          "median": 1249.299,
+          "min": 1225.611,
+          "max": 1270.797
+        },
+        "current_ns_per_call": {
+          "median": 296.067,
+          "min": 291.509,
+          "max": 303.676
+        },
+        "speedup": {
+          "median": 4.185,
+          "min": 4.14,
+          "max": 4.227
+        }
+      },
+      "status_sn12_chain32": {
+        "repetitions": 5,
+        "iterations_per_arm": 6779,
+        "reference_ns_per_call": {
+          "median": 17798.305,
+          "min": 17449.052,
+          "max": 18272.066
+        },
+        "current_ns_per_call": {
+          "median": 7390.047,
+          "min": 7348.312,
+          "max": 7454.928
+        },
+        "speedup": {
+          "median": 2.408,
+          "min": 2.341,
+          "max": 2.486
+        }
+      },
+      "status_sn12_chain600": {
+        "repetitions": 5,
+        "iterations_per_arm": 1024,
+        "reference_ns_per_call": {
+          "median": 363522.339,
+          "min": 349373.456,
+          "max": 366387.004
+        },
+        "current_ns_per_call": {
+          "median": 125427.488,
+          "min": 124372.314,
+          "max": 126709.798
+        },
+        "speedup": {
+          "median": 2.879,
+          "min": 2.809,
+          "max": 2.92
+        }
+      },
+      "status_sn18_chain32": {
+        "repetitions": 5,
+        "iterations_per_arm": 10293,
+        "reference_ns_per_call": {
+          "median": 19117.689,
+          "min": 18929.317,
+          "max": 22318.797
+        },
+        "current_ns_per_call": {
+          "median": 7489.896,
+          "min": 7436.284,
+          "max": 8162.736
+        },
+        "speedup": {
+          "median": 2.568,
+          "min": 2.463,
+          "max": 2.734
+        }
+      },
+      "status_sn18_chain600": {
+        "repetitions": 5,
+        "iterations_per_arm": 1024,
+        "reference_ns_per_call": {
+          "median": 383313.029,
+          "min": 375343.101,
+          "max": 386400.84
+        },
+        "current_ns_per_call": {
+          "median": 125015.911,
+          "min": 124158.611,
+          "max": 126487.674
+        },
+        "speedup": {
+          "median": 3.066,
+          "min": 2.991,
+          "max": 3.112
+        }
+      }
+    },
+    "limitations": [
+      "Output checksums compare returned bytes, size, flags, selected operation and RNG state for these inputs.",
+      "Matching checksums do not prove two evolving fuzzing runs have the same corpus or coverage.",
+      "Core timings exclude the protocol parser, libFuzzer scheduling and byte fallback; they are not full-fuzzer exec/s.",
+      "Legacy check.py summaries without provenance keys cannot verify pre-existing object/input hashes; available keys are listed above."
+    ]
+  },
+  "allocation_auxiliary_observation": {
+    "scope": "1024 calls per workload; counts C++ new calls and cumulative allocated bytes inside mutate only; not peak RSS",
+    "probe_sha256": "7f26a9c17f46b01f24eac9edcc96863e05ee4bb7b10239dd7c5b16bb7348f6da",
+    "csv_sha256": "f13bd6676fc84ff93ea4513570b9b684c82c3f4b1769dfea6e60fcd503c62ee6",
+    "rows": [
+      {
+        "workload": "rlc_um_data_sn6_fuzzer",
+        "arm": "original",
+        "calls": "1024",
+        "allocations_per_call": "0",
+        "allocated_bytes_per_call": "0"
+      },
+      {
+        "workload": "rlc_um_data_sn6_fuzzer",
+        "arm": "candidate",
+        "calls": "1024",
+        "allocations_per_call": "0",
+        "allocated_bytes_per_call": "0"
+      },
+      {
+        "workload": "rlc_um_data_sn12_fuzzer",
+        "arm": "original",
+        "calls": "1024",
+        "allocations_per_call": "0",
+        "allocated_bytes_per_call": "0"
+      },
+      {
+        "workload": "rlc_um_data_sn12_fuzzer",
+        "arm": "candidate",
+        "calls": "1024",
+        "allocations_per_call": "0",
+        "allocated_bytes_per_call": "0"
+      },
+      {
+        "workload": "rlc_am_data_sn12_fuzzer",
+        "arm": "original",
+        "calls": "1024",
+        "allocations_per_call": "0",
+        "allocated_bytes_per_call": "0"
+      },
+      {
+        "workload": "rlc_am_data_sn12_fuzzer",
+        "arm": "candidate",
+        "calls": "1024",
+        "allocations_per_call": "0",
+        "allocated_bytes_per_call": "0"
+      },
+      {
+        "workload": "rlc_am_data_sn18_fuzzer",
+        "arm": "original",
+        "calls": "1024",
+        "allocations_per_call": "0",
+        "allocated_bytes_per_call": "0"
+      },
+      {
+        "workload": "rlc_am_data_sn18_fuzzer",
+        "arm": "candidate",
+        "calls": "1024",
+        "allocations_per_call": "0",
+        "allocated_bytes_per_call": "0"
+      },
+      {
+        "workload": "rlc_am_status_sn12_fuzzer",
+        "arm": "original",
+        "calls": "1024",
+        "allocations_per_call": "6.33301",
+        "allocated_bytes_per_call": "1339.48"
+      },
+      {
+        "workload": "rlc_am_status_sn12_fuzzer",
+        "arm": "candidate",
+        "calls": "1024",
+        "allocations_per_call": "0",
+        "allocated_bytes_per_call": "0"
+      },
+      {
+        "workload": "rlc_am_status_sn18_fuzzer",
+        "arm": "original",
+        "calls": "1024",
+        "allocations_per_call": "6.33301",
+        "allocated_bytes_per_call": "1339.48"
+      },
+      {
+        "workload": "rlc_am_status_sn18_fuzzer",
+        "arm": "candidate",
+        "calls": "1024",
+        "allocations_per_call": "0",
+        "allocated_bytes_per_call": "0"
+      },
+      {
+        "workload": "status_sn12_chain32",
+        "arm": "original",
+        "calls": "1024",
+        "allocations_per_call": "22.9648",
+        "allocated_bytes_per_call": "76264.3"
+      },
+      {
+        "workload": "status_sn12_chain32",
+        "arm": "candidate",
+        "calls": "1024",
+        "allocations_per_call": "6",
+        "allocated_bytes_per_call": "1512"
+      },
+      {
+        "workload": "status_sn12_chain600",
+        "arm": "original",
+        "calls": "1024",
+        "allocations_per_call": "36.9893",
+        "allocated_bytes_per_call": "1.67028e+06"
+      },
+      {
+        "workload": "status_sn12_chain600",
+        "arm": "candidate",
+        "calls": "1024",
+        "allocations_per_call": "11",
+        "allocated_bytes_per_call": "49128"
+      },
+      {
+        "workload": "status_sn18_chain32",
+        "arm": "original",
+        "calls": "1024",
+        "allocations_per_call": "22.9648",
+        "allocated_bytes_per_call": "76264.3"
+      },
+      {
+        "workload": "status_sn18_chain32",
+        "arm": "candidate",
+        "calls": "1024",
+        "allocations_per_call": "6",
+        "allocated_bytes_per_call": "1512"
+      },
+      {
+        "workload": "status_sn18_chain600",
+        "arm": "original",
+        "calls": "1024",
+        "allocations_per_call": "36.9893",
+        "allocated_bytes_per_call": "1.67028e+06"
+      },
+      {
+        "workload": "status_sn18_chain600",
+        "arm": "candidate",
+        "calls": "1024",
+        "allocations_per_call": "11",
+        "allocated_bytes_per_call": "49128"
+      }
+    ],
+    "limitation": "Auxiliary local probe source and raw logs are retained locally; this is not a standalone published benchmark tool."
+  },
+  "source_record_sha256": {
+    "m4_comparison": "6990560f0aa189aff427e0728c9633fb457befddcc24c7ead75875ef4b45172b",
+    "equivalence": "389bb52774b6238137c58c40fde36a41352ec2b3a3caa2c0ee8d24e9f4bb040e",
+    "core": "8889cd4780d90b35228cbaf408d78c0ed2846097cd795410467f328a02ac272c",
+    "repeated": "5c3b563e16b442b084ceb0ab57de11145fceda20306717a07771d2721a85dfec",
+    "repeated_comparison": "0d2513ad4b0d5854272fa76f3c44a0964ec3904cab93118333f82710a9c1051b",
+    "build": "6aea0b5638ae20da769cfd67d89c1721b5daa6cbbf0e1c3f5a1ed0c5f68a5606",
+    "regression": "c56f109e6dcbb8ce0521bd673d5bc4ddfa432f330426be71414fe4b2b77707a5"
+  },
+  "not_measured": [
+    "Final V2 on the R1 official machine",
+    "Final V2 official 600s parallel-4 campaign",
+    "Final V2 coverage comparison",
+    "Final V2 baseline arm comparison"
+  ]
+}
