@@ -190,22 +190,6 @@ constexpr bool compact_fields_contained()
 }
 static_assert(compact_fields_contained(), "STATUS compact reader requires fields inside their byte layout");
 
-constexpr bool byte_aligned_optional_layouts_fit()
-{
-  for (const auto& layouts : detail::nacks) {
-    for (const auto& layout : layouts) {
-      const field segments[] = {layout.so_start, layout.so_end};
-      for (const auto f : segments) {
-        if (f.width && (f.width != 16 || f.offset % 8 != 0)) return false;
-      }
-      if (layout.range.width && (layout.range.width != 8 || layout.range.offset % 8 != 0)) return false;
-    }
-  }
-  return true;
-}
-static_assert(byte_aligned_optional_layouts_fit(), "STATUS optional direct reads require aligned SO16/range8 fields");
-
-
 constexpr bool packed_prefix_layouts_fit()
 {
   for (const auto& header : detail::headers) {
@@ -270,10 +254,9 @@ static_assert(boundary_layouts_fit(), "STATUS field width needs a boundary-list 
 size_t boundary_count(unsigned width, uint32_t value)
 {
   const uint32_t mx = maximum(width);
-  // Unsigned distances identify exactly the same adjacent value pairs, even
-  // for values outside the field width; wraparound adds no extra members.
-  bool current_is_boundary = value <= (width == 8 ? 2U : 1U) || uint32_t(value - (mx - 1U)) <= 1U;
-  if (width == 16) current_is_boundary |= uint32_t(value - 255U) <= 1U;
+  bool current_is_boundary = value == 0 || value == 1 || value == mx - 1 || value == mx;
+  if (width == 16) current_is_boundary |= value == 255 || value == 256;
+  else if (width == 8) current_is_boundary |= value == 2;
   return (width == 16 ? size_t{6} : width == 8 ? size_t{5} : size_t{4}) - size_t(current_is_boundary);
 }
 
@@ -472,17 +455,15 @@ public:
     value.byte_length = uint8_t(layout.bytes);
     if (complete_layout(data, size, offset, layout.bytes)) {
       if (layout.so_start.width) {
-        const size_t first = offset + layout.so_start.offset / 8U;
-        value.so_start = uint16_t((uint16_t(data[first]) << 8U) | data[first + 1]);
+        value.so_start = uint16_t(read_bits(data, offset, layout.so_start));
         value.present |= 16U;
       }
       if (layout.so_end.width) {
-        const size_t first = offset + layout.so_end.offset / 8U;
-        value.so_end = uint16_t((uint16_t(data[first]) << 8U) | data[first + 1]);
+        value.so_end = uint16_t(read_bits(data, offset, layout.so_end));
         value.present |= 32U;
       }
       if (layout.range.width) {
-        value.range = data[offset + layout.range.offset / 8U];
+        value.range = uint8_t(read_bits(data, offset, layout.range));
         value.present |= 64U;
       }
     } else {
