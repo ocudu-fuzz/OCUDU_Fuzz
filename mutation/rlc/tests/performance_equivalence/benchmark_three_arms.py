@@ -22,9 +22,9 @@ ARMS = ("baseline", "original_fa", "optimized_fa")
 ORDERS = tuple(ARMS[i:] + ARMS[:i] for i in range(3))
 
 
-def aggregate(trials):
+def aggregate(trials, targets=TARGETS):
     result = {}
-    for target in TARGETS:
+    for target in targets:
         rows = [r for r in trials if r["target"] == target and not r["errors"]]
         by_arm = {arm: [r for r in rows if r["arm"] == arm] for arm in ARMS}
         arms = {}
@@ -76,10 +76,14 @@ def main():
     parser.add_argument("--seconds", type=int, default=15)
     parser.add_argument("--repetitions", type=int, default=3, help="Multiple of 3, from 3 to 30")
     parser.add_argument("--cpu", type=int, default=0)
+    parser.add_argument("--targets", nargs="+", choices=TARGETS, default=TARGETS,
+                        help="Profiles to compare; defaults to all six RLC profiles")
     parser.add_argument("--build-metadata", type=Path,
                         help="Optional optimized build JSON with source_sha256 and output_sha256")
     parser.add_argument("--dry-run", action="store_true", help="Validate and print plan; run nothing and write nothing")
     args = parser.parse_args()
+    if len(set(args.targets)) != len(args.targets):
+        parser.error("targets must not contain duplicates")
     if args.seconds < 1 or not 3 <= args.repetitions <= 30 or args.repetitions % 3 or args.cpu < 0:
         parser.error("seconds positive, repetitions a multiple of 3 in 3..30, cpu nonnegative")
     original, optimized, seeds = [p.resolve(strict=True) for p in (args.original, args.optimized, args.seeds)]
@@ -113,7 +117,7 @@ def main():
     seed_manifest = manifest(seeds)
     frozen_files = {str(p): sha(p) for p in runner_files}
     binaries, binary_hashes, selected_seeds = {}, {}, {}
-    for target in TARGETS:
+    for target in args.targets:
         selected = seeds / (target + "_fuzzer")
         if not selected.is_dir() or not manifest(selected):
             raise ValueError(f"Missing or empty seed corpus: {selected}")
@@ -137,7 +141,7 @@ def main():
                 all(sha(path) == binary_hashes[f"{target}/{arm}"] for (target, arm), path in binaries.items()))
 
     plan = [{"target": target, "rep": rep, "order": ORDERS[rep % 3], "seed": 1000 + rep * 1000000}
-            for target in TARGETS for rep in range(args.repetitions)]
+            for target in args.targets for rep in range(args.repetitions)]
     report = {
         "scope": "same local batch: baseline versus original FA versus optimized FA; exploratory throughput measurement",
         "limitations": [
@@ -147,6 +151,7 @@ def main():
             "Ratios of arm medians and medians of per-repetition ratios are distinct; both are labeled separately."],
         "status": "planned" if args.dry_run else "running", "seconds": args.seconds,
         "repetitions": args.repetitions, "parallelism": 1, "cpu": args.cpu, "machine": list(os.uname()),
+        "targets": args.targets,
         "base_environment": env, "binary_paths": {f"{target}/{arm}": str(path) for (target, arm), path in binaries.items()},
         "binary_sha256": binary_hashes, "input_seed_root": str(seeds), "input_seed_manifest": seed_manifest,
         "input_seed_manifest_sha256": manifest_hash(seed_manifest), "frozen_input_files_sha256": frozen_files,
@@ -220,7 +225,7 @@ def main():
                     row["errors"].append("Frozen binary, seeds, runner or configuration changed")
                 save(folder / "run.json", row)
                 report["trials"].append(row)
-                report["summary"] = aggregate(report["trials"])
+                report["summary"] = aggregate(report["trials"], args.targets)
                 save(output / "summary.json", report)
                 print(json.dumps({"target": target, "rep": rep, "arm": arm,
                                   "completed_runs": len(report["trials"]), "expected_runs": report["expected_runs"],

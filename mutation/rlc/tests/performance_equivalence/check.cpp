@@ -26,6 +26,8 @@ static uint64_t checks = 0;
 static uint64_t mutations = 0;
 static uint64_t applications = 0;
 static uint64_t resolutions = 0;
+static uint64_t forced_selection_mutations = 0;
+static uint64_t forced_selection_cases = 0;
 static std::string context;
 
 void require(bool value, const char* what)
@@ -178,6 +180,146 @@ bytes status_chain(unsigned bits, size_t nacks, unsigned extensions)
   return input;
 }
 
+// Invert splitmix64 so below(total) starts at each desired candidate ordinal.
+// All arithmetic here is uint64_t modulo 2^64, including multiplication/subtraction.
+constexpr uint64_t inverse_odd(uint64_t value)
+{
+  uint64_t inverse = 1;
+  for (unsigned i = 0; i < 6; ++i) inverse *= 2 - value * inverse;
+  return inverse;
+}
+static_assert(inverse_odd(0xBF58476D1CE4E5B9ULL) * 0xBF58476D1CE4E5B9ULL == 1);
+static_assert(inverse_odd(0x94D049BB133111EBULL) * 0x94D049BB133111EBULL == 1);
+uint64_t undo_xor_shift(uint64_t value, unsigned distance)
+{
+  uint64_t result = value;
+  for (unsigned shift = distance; shift < 64; shift += distance) result ^= value >> shift;
+  return result;
+}
+uint64_t seed_for_first_draw(uint64_t output)
+{
+  uint64_t state = undo_xor_shift(output, 31) * inverse_odd(0x94D049BB133111EBULL);
+  state = undo_xor_shift(state, 27) * inverse_odd(0xBF58476D1CE4E5B9ULL);
+  return undo_xor_shift(state, 30) - 0x9E3779B97F4A7C15ULL;
+}
+
+void force_selection_ordinals(const bytes& input, unsigned profile, size_t capacity)
+{
+  // Conservative bound independent of the optimized counting code:
+  // one NACK contributes at most 4 SN + 6 SO-start + 6 SO-end + 5 range +
+  // 3 mismatch flags + 5 structural choices = 29. Header/fallback/truncation/
+  // bootstrap/header-transition/final-insertion contribute at most 11.
+  // Thus k=0..bound-1 covers every k % total for every actual total <= bound.
+  const auto parsed = ref::status::resolve(input.data(), input.size(),
+                                          static_cast<ref::status::profile>(profile));
+  const size_t bound = 11 + 29 * parsed.nacks.size();
+  const auto prefix = context + " capacity=" + std::to_string(capacity);
+  ++forced_selection_cases;
+  resolve_equal(input, profile, true);
+  for (size_t ordinal = 0; ordinal < bound; ++ordinal) {
+    context = prefix + " first-draw=" + std::to_string(ordinal);
+    const uint64_t seed = seed_for_first_draw(ordinal);
+    ocudu_mutate::Rng probe(seed);
+    require(probe.next() == ordinal, "splitmix inverse roundtrip");
+    mutate_equal(input, profile, true, capacity, seed);
+    ++forced_selection_mutations;
+  }
+  context = prefix;
+}
+
+void forced_selection_fixture(const bytes& input, unsigned profile, size_t last_stride, bool all_prefixes)
+{
+  const size_t base = profile == 0 ? 2 : 3;
+  const auto fixture_context = context;
+  std::vector<size_t> capacities = {input.size() - 1, input.size(), input.size() + 1,
+                                   input.size() + base - 1, input.size() + base,
+                                   input.size() + 3, input.size() + 4};
+  std::sort(capacities.begin(), capacities.end());
+  capacities.erase(std::unique(capacities.begin(), capacities.end()), capacities.end());
+  for (size_t capacity : capacities) {
+    context = fixture_context + " full";
+    force_selection_ordinals(input, profile, capacity);
+  }
+  bytes trailing = input;
+  trailing.push_back(0xa5);
+  context = fixture_context + " trailing";
+  force_selection_ordinals(trailing, profile, trailing.size() + 4);
+  std::vector<size_t> lengths;
+  if (all_prefixes) {
+    for (size_t length = 0; length < input.size(); ++length) lengths.push_back(length);
+  } else {
+    lengths = {0, 1, 2, 3};
+    for (size_t length = input.size() - last_stride; length < input.size(); ++length)
+      lengths.push_back(length);
+  }
+  std::sort(lengths.begin(), lengths.end());
+  lengths.erase(std::unique(lengths.begin(), lengths.end()), lengths.end());
+  for (size_t length : lengths) {
+    const bytes truncated(input.begin(), input.begin() + length);
+    for (size_t capacity : {length, length + 4}) {
+      context = fixture_context + " prefix=" + std::to_string(length);
+      force_selection_ordinals(truncated, profile, capacity);
+    }
+  }
+}
+
+void force_all_small_status_choices()
+{
+  context = "splitmix inverse high-bit checks";
+  for (unsigned bit = 0; bit < 64; ++bit) {
+    for (uint64_t output : {uint64_t{1} << bit, ~(uint64_t{1} << bit)}) {
+      ocudu_mutate::Rng rng(seed_for_first_draw(output));
+      require(rng.next() == output, "splitmix high-bit inverse roundtrip");
+    }
+  }
+  for (unsigned profile = 0; profile < 2; ++profile) {
+    const unsigned bits = profile == 0 ? 12 : 18;
+    const size_t base = profile == 0 ? 2 : 3;
+    const uint32_t mx = (1U << bits) - 1;
+    for (unsigned extensions = 0; extensions < 4; ++extensions) {
+      const size_t stride = base + 4 * (extensions / 2) + extensions % 2;
+      for (size_t count : {0U, 1U, 2U, 9U}) {
+        bytes input = status_chain(bits, count, extensions);
+        const uint32_t ack[] = {0, 1, mx - 1, mx};
+        set_bits(input, 4, bits, ack[extensions]);
+        context = "forced ordinal profile=" + std::to_string(profile) + " count=" + std::to_string(count) +
+                  " ext=" + std::to_string(extensions);
+        forced_selection_fixture(input, profile, stride, count <= 2);
+      }
+    }
+    // Nonuniform extension/presence/boundary counts exercise skipping across
+    // unlike blocks and the inline-to-overflow entry boundary (8 -> 9).
+    for (unsigned phase : {0U, 3U}) {
+      bytes input = status_chain(bits, 0, 0);
+      set_bits(input, 4, bits, 17);
+      set_bits(input, 4 + bits, 1, 1);
+      size_t last_stride = 0;
+      for (size_t index = 0; index < 9; ++index) {
+        const unsigned ext = unsigned(index + phase) % 4;
+        bytes entry = status_chain(bits, 1, ext);
+        entry.erase(entry.begin(), entry.begin() + 3);
+        const uint32_t sn_values[] = {0, 1, mx - 1, mx, 17};
+        set_bits(entry, 0, bits, sn_values[index % 5]);
+        set_bits(entry, bits, 1, index != 8);
+        if (ext / 2) {
+          const uint32_t so_values[] = {0, 1, 65534, 65535, 255, 256, 7};
+          set_bits(entry, base * 8, 16, so_values[index % 7]);
+          set_bits(entry, base * 8 + 16, 16, so_values[(index + 2) % 7]);
+        }
+        if (ext % 2) {
+          const uint32_t range_values[] = {0, 1, 254, 255, 2, 7};
+          set_bits(entry, (base + 4 * (ext / 2)) * 8, 8, range_values[index % 6]);
+        }
+        last_stride = entry.size();
+        input.insert(input.end(), entry.begin(), entry.end());
+      }
+      context = "forced mixed ordinal profile=" + std::to_string(profile) + " phase=" + std::to_string(phase);
+      forced_selection_fixture(input, profile, last_stride, false);
+    }
+  }
+  require(forced_selection_mutations < 100000, "forced ordinal test stays within 100000 extra mutations");
+}
+
 void sequences(unsigned profile, bool status, uint64_t seed)
 {
   bytes a(4096, 0xa5), b = a;
@@ -255,6 +397,7 @@ int main(int argc, char** argv)
       }
     }
   }
+  force_all_small_status_choices();
   for (bool status : {false, true}) {
     for (unsigned p : {0U, 1U, 3U, 4U, 255U}) {
       for (bytes input : {bytes{}, bytes{0xff}, bytes{0xff, 0x00, 0xff, 0x80}}) {
@@ -269,5 +412,7 @@ int main(int argc, char** argv)
   }
   std::cout << "{\"assertions\":" << checks << ",\"mutations\":" << mutations
             << ",\"explicit_applications\":" << applications << ",\"resolutions\":" << resolutions
+            << ",\"forced_selection_cases\":" << forced_selection_cases
+            << ",\"forced_selection_mutations\":" << forced_selection_mutations
             << ",\"status\":\"equal\"}\n";
 }

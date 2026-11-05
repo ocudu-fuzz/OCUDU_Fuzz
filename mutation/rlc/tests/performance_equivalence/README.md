@@ -12,9 +12,11 @@ python3 mutation/rlc/tests/performance_equivalence/check.py \
 - 공식 M4 커밋 `878f34d`의 원본 코어를 출력 디렉터리에 추출해 현재 코어와 함께 ASan·UBSan으로 빌드함.
 - 같은 입력·설정·난수 상태에서 해석 결과, 변형한 바이트, 길이, 결과 플래그, 선택 연산, 난수 소비를 비교함.
 - 시작 시드, 잘린 입력, 경계값, 긴 STATUS NACK 목록 등을 검사함.
+- 작은 STATUS 목록은 첫 난수 값을 제어해 모든 후보 선택 위치를 검사함. SN12·SN18, NACK 0·1·2·9개, 모든 확장 조합·혼합 목록·절단·용량 경계와 8→9개 저장 경계를 포함함.
+- 참조 해석의 NACK 수를 N이라 할 때 후보 수의 독립 상한 `11 + 29N`까지 첫 난수 값을 순회함. `below(total)`가 모든 후보 번호를 방문하므로 그룹 단위 선택의 경계를 확인할 수 있음.
 - `run.stdout`에 검사 건수와 `status: equal`이 기록되며 `run.stderr`에 오류 출력이 남음.
 - `summary.json`에는 결과와 기준 커밋, 컴파일러, 소스·헤더·스키마·객체·시드 해시가 기록됨.
-- 약 290만 회라는 검사 건수는 고정 합격 기준이 아님. 입력과 검사 코드에 따라 달라지므로 실제 `assertions`, `mutations`, `explicit_applications`, `resolutions` 값을 확인해야 함.
+- 검사 건수는 고정 합격 기준이 아님. 입력과 검사 코드에 따라 달라지므로 실제 `assertions`, `mutations`, `explicit_applications`, `resolutions`, `forced_selection_cases`, `forced_selection_mutations` 값을 확인해야 함.
 
 ## 변형 코어만 측정
 
@@ -79,6 +81,7 @@ python3 mutation/rlc/tests/performance_equivalence/benchmark_three_arms.py \
 - RLC 6종에서 기본 퍼저·기존 FA·수정 FA를 모두 새로 실행하며 이전 2-arm 결과에 새 baseline 값만 붙이지 않음.
 - 3회 순서는 기본→기존 FA→수정 FA, 기존 FA→수정 FA→기본, 수정 FA→기본→기존 FA로 회전함.
 - 같은 회차는 같은 RNG seed와 시작 corpus를 사용하며 총 54개 실행을 수행함.
+- STATUS만 비교하려면 `--targets rlc_am_status_sn12 rlc_am_status_sn18`을 추가함. 3회 기준 총 18개 실행이며, 각 실행 시간을 늘리려면 `--seconds 30`처럼 지정함.
 - 각 arm의 처리량 중앙값을 B·O·N이라 두고 기존 FA의 기본 대비 비율은 `100 × O/B`, 수정 FA는 `100 × N/B`, 기존 FA 대비 변화율은 `100 × (N/O − 1)`로 계산함.
 - 각 회차끼리 계산한 비율 범위도 별도로 기록하며 중앙값끼리의 비율과 혼동하지 않음.
 - `--dry-run`은 입력·해시·CPU와 실행 계획만 확인하고 퍼저를 실행하지 않음.
