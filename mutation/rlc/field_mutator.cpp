@@ -12,20 +12,33 @@ using detail::layout;
 uint32_t read(const uint8_t* data, field f)
 {
   uint32_t value = 0;
-  for (unsigned i = 0; i < f.width; ++i) {
-    const unsigned bit = f.offset + i;
-    value = (value << 1U) | ((data[bit / 8U] >> (7U - bit % 8U)) & 1U);
+  unsigned remaining = f.width;
+  unsigned offset = f.offset % 8U;
+  data += f.offset / 8U;
+  while (remaining) {
+    const unsigned bits = std::min(remaining, 8U - offset);
+    const unsigned shift = 8U - offset - bits;
+    value = (value << bits) | ((*data >> shift) & ((1U << bits) - 1U));
+    remaining -= bits;
+    offset = 0;
+    ++data;
   }
   return value;
 }
 
 void write(uint8_t* data, field f, uint32_t value)
 {
-  for (unsigned i = 0; i < f.width; ++i) {
-    const unsigned bit = f.offset + i;
-    const uint8_t mask = uint8_t(1U << (7U - bit % 8U));
-    data[bit / 8U] = uint8_t((data[bit / 8U] & ~mask) |
-                           (((value >> (f.width - 1U - i)) & 1U) ? mask : 0));
+  unsigned remaining = f.width;
+  unsigned offset = f.offset % 8U;
+  data += f.offset / 8U;
+  while (remaining) {
+    const unsigned bits = std::min(remaining, 8U - offset);
+    const unsigned shift = 8U - offset - bits;
+    const uint8_t mask = uint8_t(((1U << bits) - 1U) << shift);
+    remaining -= bits;
+    *data = uint8_t((*data & ~mask) | ((value >> remaining << shift) & mask));
+    offset = 0;
+    ++data;
   }
 }
 
@@ -43,26 +56,31 @@ const layout* table(profile selected)
   return index < 4 ? detail::layouts[index] : nullptr;
 }
 
-} // namespace
-
-resolved_pdu resolve(const uint8_t* data, size_t size, profile selected)
+resolved_pdu resolve_layout(const uint8_t* data, size_t size, const layout* layouts,
+                            operation op = operation::transition_si)
 {
-  const layout* layouts = table(selected);
-  if (!layouts || !data || size == 0) {
+  if (!layouts || !data || size == 0 || op == operation::byte_fallback) {
     return {};
   }
   const auto si = view(data, size, layouts[0].si);
   const layout& selected_layout = layouts[si.value];
-  return {si, view(data, size, selected_layout.sn), view(data, size, selected_layout.so),
+  // Only SI transitions need both field values. Truncation needs the selected
+  // header length, while mismatch_si changes just SI and byte fallback needs no
+  // layout at all. Public resolve() still requests the complete field view.
+  const auto sn = op == operation::set_sn || op == operation::transition_si
+                      ? view(data, size, selected_layout.sn) : field_view{};
+  const auto so = op == operation::set_so || op == operation::transition_si
+                      ? view(data, size, selected_layout.so) : field_view{};
+  return {si, sn, so,
           selected_layout.bytes, size >= selected_layout.bytes};
 }
 
-mutation_result apply(uint8_t* data, size_t size, size_t max_size,
-                      profile selected, operation op, uint32_t argument)
+mutation_result apply_resolved(uint8_t* data, size_t size, size_t max_size,
+                               const layout* layouts, const resolved_pdu* resolved,
+                               operation op, uint32_t argument)
 {
   size = std::min(size, max_size);
   mutation_result result{size, false, false, op};
-  const layout* layouts = table(selected);
   if (!layouts || max_size == 0 || !data) {
     return result;
   }
@@ -75,7 +93,8 @@ mutation_result apply(uint8_t* data, size_t size, size_t max_size,
     result.applied = result.size != size;
     return result;
   }
-  const auto old = resolve(data, size, selected);
+  const auto parsed = resolved ? resolved_pdu{} : resolve_layout(data, size, layouts, op);
+  const auto& old = resolved ? *resolved : parsed;
   if (op == operation::set_sn || op == operation::set_so) {
     const auto f = op == operation::set_sn ? old.sn : old.so;
     if (f.present && argument <= maximum(f.bit_width) && argument != f.value) {
@@ -133,6 +152,19 @@ mutation_result apply(uint8_t* data, size_t size, size_t max_size,
   return result;
 }
 
+} // namespace
+
+resolved_pdu resolve(const uint8_t* data, size_t size, profile selected)
+{
+  return resolve_layout(data, size, table(selected));
+}
+
+mutation_result apply(uint8_t* data, size_t size, size_t max_size,
+                      profile selected, operation op, uint32_t argument)
+{
+  return apply_resolved(data, size, max_size, table(selected), nullptr, op, argument);
+}
+
 mutation_result mutate(uint8_t* data, size_t size, size_t max_size,
                        profile selected, ocudu_mutate::Rng& rng)
 {
@@ -141,7 +173,8 @@ mutation_result mutate(uint8_t* data, size_t size, size_t max_size,
   operation op = choice < 2 ? operation::set_sn : choice < 4 ? operation::transition_si :
                  choice == 4 ? operation::set_so : choice == 5 ? operation::mismatch_si :
                  choice == 6 ? operation::truncate : operation::byte_fallback;
-  const auto current = resolve(data, size, selected);
+  const layout* layouts = table(selected);
+  const auto current = resolve_layout(data, size, layouts, op);
   uint32_t argument = uint32_t(rng.next());
   if (op == operation::set_sn || op == operation::set_so) {
     const auto f = op == operation::set_sn ? current.sn : current.so;
@@ -159,8 +192,8 @@ mutation_result mutate(uint8_t* data, size_t size, size_t max_size,
     const uint32_t boundaries[] = {0, header ? header - 1 : 0, header, header + 1};
     argument = boundaries[argument % 4U];
   }
-  auto result = apply(data, size, max_size, selected, op, argument);
-  if (!result.applied && max_size && data && table(selected)) {
+  auto result = apply_resolved(data, size, max_size, layouts, &current, op, argument);
+  if (!result.applied && max_size && data && layouts) {
     result.use_byte_fallback = true;
   }
   return result;
