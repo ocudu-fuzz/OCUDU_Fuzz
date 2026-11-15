@@ -1,0 +1,135 @@
+{
+  "command": "nm --defined-only --demangle <coverage binary>",
+  "scope": "Selected deep entity symbol families only; not a complete source inventory",
+  "results": [
+    {
+      "binary": "mac_ul_sch_pdu_fuzzer",
+      "checked_prefixes": [
+        "ocudu::pdu_rx_handler::",
+        "ocudu::mac_ul_processor::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "d3337e67189f7d4087743760a59745d20b4f186a3c02699af25af9bfe68ae348"
+    },
+    {
+      "binary": "mac_ul_sch_pdu_fa_fuzzer",
+      "checked_prefixes": [
+        "ocudu::pdu_rx_handler::",
+        "ocudu::mac_ul_processor::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "23a2bc0c3340d2faae7640123431697c69bba4770137839fae0a13229454f4db"
+    },
+    {
+      "binary": "rlc_um_data_sn6_fuzzer",
+      "checked_prefixes": [
+        "ocudu::rlc_rx_um_entity::",
+        "ocudu::rlc_rx_am_entity::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "32265300d1977b0ee13af7c24936cdfbca258c7bbd581d4397b72881e96ec5eb"
+    },
+    {
+      "binary": "rlc_um_data_sn6_fa_fuzzer",
+      "checked_prefixes": [
+        "ocudu::rlc_rx_um_entity::",
+        "ocudu::rlc_rx_am_entity::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "690468a9d7a65f40442387338a7f47e7d31519d89e230886a5e0f34e9e0f2b12"
+    },
+    {
+      "binary": "rlc_um_data_sn12_fuzzer",
+      "checked_prefixes": [
+        "ocudu::rlc_rx_um_entity::",
+        "ocudu::rlc_rx_am_entity::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "52e680d0815b270a5776d2b3ec1a58f5ef5f6cb03806bc78b69304bcfc6b0baf"
+    },
+    {
+      "binary": "rlc_um_data_sn12_fa_fuzzer",
+      "checked_prefixes": [
+        "ocudu::rlc_rx_um_entity::",
+        "ocudu::rlc_rx_am_entity::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "91f6a8b234cb0837fdbe54b1716954dd9f4a1878a2e96bb13c666e1a4c1a3407"
+    },
+    {
+      "binary": "rlc_am_data_sn12_fuzzer",
+      "checked_prefixes": [
+        "ocudu::rlc_rx_um_entity::",
+        "ocudu::rlc_rx_am_entity::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "fbb737220372e6c4bbf663ed822f516e72c43a91c10b7869e4906ccdc347b128"
+    },
+    {
+      "binary": "rlc_am_data_sn12_fa_fuzzer",
+      "checked_prefixes": [
+        "ocudu::rlc_rx_um_entity::",
+        "ocudu::rlc_rx_am_entity::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "892acff08e35514c1b99dffba57611dbfc5e36c5d75420d57d5553058091750b"
+    },
+    {
+      "binary": "rlc_am_data_sn18_fuzzer",
+      "checked_prefixes": [
+        "ocudu::rlc_rx_um_entity::",
+        "ocudu::rlc_rx_am_entity::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "c3af2569109d3722fa8c87ae32d46649f71918f957a48a57870c5c0f43b41e72"
+    },
+    {
+      "binary": "rlc_am_data_sn18_fa_fuzzer",
+      "checked_prefixes": [
+        "ocudu::rlc_rx_um_entity::",
+        "ocudu::rlc_rx_am_entity::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "9f6bec1d56e2ab67fd5ebafb79d16db1d106c3b402ac62e321a90f1dfc036581"
+    },
+    {
+      "binary": "rlc_am_status_sn12_fuzzer",
+      "checked_prefixes": [
+        "ocudu::rlc_rx_um_entity::",
+        "ocudu::rlc_rx_am_entity::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "f170d961a8196b48e1728a8d63b5a5c3368e0c198814e8b6e684d4510aefa90e"
+    },
+    {
+      "binary": "rlc_am_status_sn12_fa_fuzzer",
+      "checked_prefixes": [
+        "ocudu::rlc_rx_um_entity::",
+        "ocudu::rlc_rx_am_entity::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "92299e4f429f7014b5a54aa9c6533f1f1130ee41ed7a9635cc78050267a06ba4"
+    },
+    {
+      "binary": "rlc_am_status_sn18_fuzzer",
+      "checked_prefixes": [
+        "ocudu::rlc_rx_um_entity::",
+        "ocudu::rlc_rx_am_entity::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "3d8546a64f5167b9a0b1f5084d6d9700c34843db7767c183305eae077a6bdae4"
+    },
+    {
+      "binary": "rlc_am_status_sn18_fa_fuzzer",
+      "checked_prefixes": [
+        "ocudu::rlc_rx_um_entity::",
+        "ocudu::rlc_rx_am_entity::"
+      ],
+      "matching_defined_symbols": [],
+      "binary_sha256": "a88ae6cd988a8e547fb8de773cd3d99b90c6e0a07b66b6a1e142d74d958c22ce"
+    }
+  ],
+  "project_commit": "f74d43b5efb6c4321ba9122cace919a0b5c2463d",
+  "ocudu_commit": "ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d",
+  "coverage_build": "/tmp/r3-coverage-20261115"
+}

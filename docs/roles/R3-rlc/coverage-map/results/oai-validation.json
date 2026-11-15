@@ -1,0 +1,53 @@
+{
+  "schema": "r3-oai-entrypoint-validation/v1",
+  "date": "2026-11-15",
+  "repository": "https://github.com/OPENAIRINTERFACE/openairinterface5g",
+  "commit": "cb98db5b5d2d95c86673821bfc9fa1be9e225b97",
+  "tracked_source_changes": [],
+  "environment": {
+    "os": "Ubuntu 24.04",
+    "arch": "aarch64",
+    "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+  },
+  "test_mode": "upstream Makefile _STANDALONE_TESTING_, logging/time-average stubs, actual RLC entities",
+  "tests": [
+    {
+      "test": "test3",
+      "sn_bits": 6,
+      "make_command": [
+        "make",
+        "TEST=test3",
+        "all"
+      ],
+      "make_exit_code": 0,
+      "test_header_sha256": "028e787a0090fbbcc06b85b11923ef3f0c3ca6c3b210333633147302ec69bee3",
+      "expected_gzip_sha256": "004b0aa1aece7c7c9cc8cb01697327931bac5721ca31abda7af5e3d13d88d6ed",
+      "actual_test_output_sha256": "9a72bd48a9c9eeacf738479df05993e0d98f9f9f8b6bafaf8108de73cac33ae5",
+      "runtime_log_sha256": "9a72bd48a9c9eeacf738479df05993e0d98f9f9f8b6bafaf8108de73cac33ae5",
+      "test_output_equal": true,
+      "timer_expiry_log_count": 0
+    },
+    {
+      "test": "test13",
+      "sn_bits": 12,
+      "make_command": [
+        "make",
+        "TEST=test13",
+        "all"
+      ],
+      "make_exit_code": 0,
+      "test_header_sha256": "a8c91f44154740b72cbf658051e054287fd17bbe6bc1cc090d76cac2e1f885c8",
+      "expected_gzip_sha256": "0507ae1c340e657220706aa2d9e2ca31dd0a95da18d6c1dcd2f36c9d17307e45",
+      "actual_test_output_sha256": "0f1d8ff15388115d58b6f0a5eb5c51f6c8fa443d79c0660e3cae04cb9b1ecfcf",
+      "runtime_log_sha256": "c24a4643b9486333ce3183027c1efc815eff1fde6ca4c8605c838e050bad4975",
+      "test_output_equal": true,
+      "timer_expiry_log_count": 1
+    }
+  ],
+  "build_log_sha256": "bc90047780f3ed8cec6fa5a56623c8e540f81b2a02df56003dbdc20a11815825",
+  "limits": [
+    "Existing deterministic tests only; no new fuzz harness or OAI fuzz campaign.",
+    "Makefile diffs TEST lines only. Timer expiry is a separate log observation, not a timer-state or expiry-boundary assertion.",
+    "No production gNB integration or 2-UE isolation claim."
+  ]
+}
