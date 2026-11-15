@@ -13,7 +13,8 @@
 |---|---|
 | 타깃 | `mac_ul_sch` 하나 (알려진 crash가 MAC뿐이라 RLC는 재현축이 성립하지 않는다) |
 | 정답지 | MAC-LBSR-A(`ul_bsr.cpp:89`, 입력 `3E 00`), MAC-LBSR-B(`:112`, `3E 00 38`). 서명별로 따로 기록 |
-| skip-known | **OFF**. 컴파일 타임 옵션이므로 `OCUDU_FUZZ_SKIP_KNOWN`을 정의하지 않고 빌드. run.json의 skip_known=false로 확인 |
+| skip-known | **OFF**. 컴파일 타임 옵션이므로 `OCUDU_FUZZ_SKIP_KNOWN`을 정의하지 않고 빌드한다. M4 공식 빌드(`OCUDU_FUZZ_SKIP_KNOWN=1 REQUIRE_FIELD_AWARE=ON ./scripts/build.sh`)에서 **`OCUDU_FUZZ_SKIP_KNOWN=1`만 뺀** `REQUIRE_FIELD_AWARE=ON ./scripts/build.sh`. run.json의 skip_known=false로 확인 |
+| 코드 기준 | main `f74d43b`(R3 #69 기준선과 동일)로 고정. #66(원본 패치)·#67(RLC FA 최적화, Draft)은 적용하지 않는다. 병합돼 FA 속도가 바뀌면 이 실험은 그 전 커밋으로 유지하고 보고서에 커밋을 적는다 |
 | libFuzzer | timeout 5 · rss 2048 · max_len 4096 · len_control 100 (D18 ①, 두 arm 동일) |
 | FA 비율 | 50 (D25), run.json 기록 |
 | 머신 | 모든 arm·rep 동일 머신(공식 = R1 Docker, D28) |
@@ -47,7 +48,8 @@ A와 B 결과는 같은 표에 섞지 않고 따로 보고한다.
 ## 5. arm 구성
 - 기본: baseline / FA(50%).
 - **passthrough(FA 바이너리를 `OCUDU_MUTATE_FA_RATIO=0`) 포함**을 R4 결정으로 한다(P12). 이유: 재현축은 coverage가 아니라 적중 시각을 보므로, "FA 전략 효과"와 "mutator를 링크한 것 자체의 효과"를 분리하는 것이 결론의 해석에 직접 필요하다. D28·P12의 "같은 실험 안에서" 조건을 따른다.
-- 선행 조건: 러너에 **arm별 환경변수**(`env`) 지원이 없다. R1에게 `experiment.py`의 arm 정의에 선택 키 `env`를 추가해 달라고 요청한다. 준비되기 전에는 2 arm으로 먼저 진행하고, passthrough는 준비 후 같은 시드·머신으로 추가한다(그 경우 "같은 실험 안" 조건이 약해지므로 보고서에 명시).
+- 선행 조건: 러너에 **arm별 환경변수**(`env`) 지원이 없다. R1에게 `experiment.py`의 arm 정의에 선택 키 `env`를 추가해 달라고 요청한다. 준비되기 전에는 2 arm으로 먼저 진행하고, passthrough는 준비 후 같은 시드·머신으로 추가한다(그 경우 "같은 실험 안" 조건이 약해지므로 보고서에 명시). 대안: R1이 M4 EXP2에서 한 것처럼 FA 바이너리를 `OCUDU_MUTATE_FA_RATIO=0` 환경변수로 따로 실행한 폴더를 `repro_analysis.py`에 두 번째 폴더 인자로 넘겨 합친다(arm 이름은 그 폴더 이름).
+- FA 유효성: 현재 run.json에 FA 비율 env가 기록되지 않는다(R1 후속 PR 예정). 그 전에는 R1이 `run-memo.md`에 FA 비율·skip-known을 손으로 적는 M4 방식을 따른다.
 
 ## 6. 절차
 1. **파일럿** `runner/experiments/m6-repro-mac-pilot.json`: 3회 × 60초, 조건 A, 2 arm. 확인할 것: (a) 적중 시각 해상도(`elapsed_s`가 1초 단위로 구분되는가), (b) 누적 실행 수를 계산할 수 있는가, (c) 두 arm이 모두 1초 안에 닿는가.
@@ -74,3 +76,10 @@ A와 B 결과는 같은 표에 섞지 않고 따로 보고한다.
 | passthrough 포함 (P12 결론) | R2 |
 | 러너 arm별 `env` 지원 | R1 |
 | 조건 B ablation 허용 | R2 (MAC 담당) |
+| 스키마 필드 정의 시점과 LBSR 인지 시점 (순환 논증 한계) | R2 |
+| `count_mutation` 이관(D21·D33) 상태 — fallback_ratio·연산자별 기여도 가능 여부 | R2·R3 |
+| skip-known OFF 빌드로 파일럿 실행, 결과 폴더 | R1 |
+| 실제 run 폴더 1개(results.jsonl+로그) — 집계 스크립트 검증용 | R1 |
+| run.json에 실행 env 기록 또는 run-memo.md 수기 기록 | R1 |
+| 실험 기준 커밋 고정, #67 병합 시점 | R3 |
+| #69 커버리지 기준선 CSV·측정 스크립트(축 1 전/후 기준값) | R3 |

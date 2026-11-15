@@ -24,15 +24,18 @@ from pathlib import Path
 FINDING = {"sanitizer", "abort", "leak", "timeout", "oom", "deadly_signal", "target_exited", "libfuzzer"}
 
 
-def load_runs(exp_dir):
+def load_runs(exp_dirs):
+    """results.jsonl 을 깊이 상관없이 찾는다. arm = rep<k> 폴더의 부모 이름(없으면 results.jsonl 폴더 이름).
+    여러 실험 폴더를 받아 합칠 수 있다(예: passthrough 를 따로 돌린 폴더). 합칠 때는 보고서에 '같은 실험 안이 아님'을 적을 것."""
     runs = []
-    for path in sorted(Path(exp_dir).glob("*/rep*/results.jsonl")):
-        m = re.fullmatch(r"rep(\d+)", path.parent.name)
-        if not m:
-            continue
-        recs = [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
-        recs.sort(key=lambda r: r["segment"])
-        runs.append({"arm": path.parent.parent.name, "rep": int(m.group(1)), "records": recs})
+    for exp_dir in exp_dirs:
+        for i, path in enumerate(sorted(Path(exp_dir).rglob("results.jsonl"))):
+            m = re.fullmatch(r"rep(\d+)", path.parent.name)
+            rep = int(m.group(1)) if m else i
+            arm = path.parent.parent.name if m else path.parent.name
+            recs = [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
+            recs.sort(key=lambda r: r["segment"])
+            runs.append({"arm": arm, "rep": rep, "records": recs})
     return runs
 
 
@@ -115,16 +118,16 @@ def report(summary, pair):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("exp_dir")
+    ap.add_argument("exp_dir", nargs="+", help="실험 폴더(여러 개면 합침)")
     ap.add_argument("--budget-s", type=float, default=120.0, help="예산 초(미적중 run 의 중단 시각)")
     ap.add_argument("--sigs", default="MAC-LBSR-A,MAC-LBSR-B")
     ap.add_argument("--pair", default="baseline,field-aware", help="비교할 두 arm 이름")
     args = ap.parse_args()
     runs = load_runs(args.exp_dir)
     if not runs:
-        sys.exit("results.jsonl 을 찾지 못함: %s/<arm>/rep<k>/results.jsonl" % args.exp_dir)
+        sys.exit("results.jsonl 을 찾지 못함: %s" % args.exp_dir)
     pair = tuple(args.pair.split(","))
-    print("# 재현축 결과: %s (run %d개)" % (args.exp_dir, len(runs)))
+    print("# 재현축 결과: %s (run %d개)" % (" + ".join(args.exp_dir), len(runs)))
     print(report(summarize(runs, args.sigs.split(","), args.budget_s), pair))
 
 

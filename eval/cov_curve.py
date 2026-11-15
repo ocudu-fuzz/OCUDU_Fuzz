@@ -30,8 +30,9 @@ def run_dirs(root):
     if (root / "results.jsonl").exists():
         return [(root.parent.name if root.name.startswith("rep") else "run", root.name, root)]
     out = []
-    for p in sorted(root.glob("*/rep*/results.jsonl")):
-        out.append((p.parent.parent.name, p.parent.name, p.parent))
+    for p in sorted(root.rglob("results.jsonl")):
+        rep = p.parent.name.startswith("rep")
+        out.append((p.parent.parent.name if rep else p.parent.name, p.parent.name, p.parent))
     return out
 
 
