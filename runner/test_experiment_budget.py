@@ -20,6 +20,12 @@ log = os.environ.get("ARGV_LOG")
 if log:
     with open(log, "a") as f:
         f.write(json.dumps([os.path.basename(sys.argv[0])] + sys.argv[1:]) + "\n")
+env_log = os.environ.get("ENV_LOG")
+if env_log:
+    with open(env_log, "a") as f:
+        f.write(json.dumps([os.path.basename(sys.argv[0]),
+                            {k: v for k, v in os.environ.items() if k.startswith("OCUDU_MUTATE_")},
+                            {k: os.environ.get(k) for k in ("ASAN_OPTIONS", "UBSAN_OPTIONS", "LSAN_OPTIONS")}]) + "\n")
 crashes = int(os.environ.get("MOCK_CRASHES", "0"))
 if crashes:
     counter = os.path.join(os.environ["MOCK_COUNTERS"], hashlib.sha1(sys.argv[1].encode()).hexdigest())
@@ -65,6 +71,7 @@ class BudgetTests(unittest.TestCase):
                     "seed_dir": str(seeds.parent),
                     "arms": {"baseline": {"status": self.plain}, "field-aware": {"status": self.aware}}}
         self.argv_log = self.base / "argv.log"
+        self.env_log = self.base / "env.log"
         self.counters = self.base / "counters"
         self.counters.mkdir()
         self.runs = 0
@@ -72,8 +79,7 @@ class BudgetTests(unittest.TestCase):
 
     def write_manifest(self):
         (self.build / "harnesses/manifest.tsv").write_text(
-            "name\tlayer\tpath\n%s\trlc\t%s\n%s\trlc\t%s\n" % (self.plain, self.paths[self.plain], self.aware,
-                                                                self.paths[self.aware]))
+            "name\tlayer\tpath\n" + "".join("%s\trlc\t%s\n" % item for item in self.paths.items()))
 
     def elf_pair(self, aware_source=C_MUTATOR):
         compiler = shutil.which("cc") or shutil.which("clang-18")
@@ -109,13 +115,22 @@ class BudgetTests(unittest.TestCase):
         p = subprocess.run([sys.executable, str(self.repo / "runner/experiment.py"), str(cfg), "--build-dir",
                             str(self.build), "--out", str(out), "--cov-build-dir", str(self.base / "nocov"), *extra],
                            capture_output=True, text=True, timeout=120,
-                           env=dict(os.environ, ARGV_LOG=str(self.argv_log), MOCK_COUNTERS=str(self.counters),
-                                    **(env or {})))
+                           env=dict({k: v for k, v in os.environ.items() if not k.startswith("OCUDU_MUTATE_")},
+                                    ARGV_LOG=str(self.argv_log), ENV_LOG=str(self.env_log),
+                                    MOCK_COUNTERS=str(self.counters), **(env or {})))
         directory = next(out.iterdir())
         return p, directory, json.loads((directory / "experiment.json").read_text())
 
     def argv_lines(self):
         return [json.loads(line) for line in self.argv_log.read_text().splitlines()]
+
+    def env_by_binary(self):
+        """ENV_LOG: binary name -> list of the OCUDU_MUTATE_* environments its runs saw."""
+        by_binary = {}
+        for line in self.env_log.read_text().splitlines():
+            name, env, _ = json.loads(line)
+            by_binary.setdefault(name, []).append(env)
+        return by_binary
 
     def record_seeds(self, directory, rep, arm="baseline"):
         records = [json.loads(line) for line in (directory / arm / ("rep%d" % rep) / "results.jsonl").read_text().splitlines()]
@@ -159,7 +174,7 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(set(aslr), {"randomize_va_space", "addr_no_randomize"})
         self.assertIn(aslr["randomize_va_space"], (None, 0, 1, 2))
         self.assertIn(aslr["addr_no_randomize"], (None, True, False))
-        self.assertEqual(set(run_json["host"]), {"node", "cpus", "aslr"})      # no new keys, no runtime env record yet
+        self.assertEqual(set(run_json["host"]), {"node", "cpus", "aslr"})      # host/build_info: no new keys
 
     def test_build_info_without_the_new_lines_has_no_skip_known_key(self):
         # builds from before this record: nothing is guessed
@@ -503,6 +518,330 @@ class BudgetTests(unittest.TestCase):
         p, _, index = self.experiment()
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
         self.assertIn("no seed corpus for status", index["error"])
+
+    # --- per-arm env ---------------------------------------------------------------------------------------
+    PT = "rlc_status_pt_fuzzer"
+    UNSET = {"value": None, "source": "unset"}
+    FA = "OCUDU_MUTATE_FA_RATIO"
+    MAC = "OCUDU_MUTATE_MAC_SCHEMA"
+
+    def three_arms(self, passthrough_env=None):
+        """baseline / field-aware / passthrough, each with its own mock binary so the env log tells them apart.
+        passthrough is the LAST arm; its env defaults to the required explicit FA ratio 0."""
+        self.paths[self.PT] = self.base / self.PT
+        self.paths[self.PT].write_text(MOCK)
+        self.paths[self.PT].chmod(0o755)
+        self.write_manifest()
+        self.cfg["reps"] = 1
+        self.cfg["arms"]["passthrough"] = {"status": self.PT}
+        self.cfg["arm_env"] = {"passthrough": {self.FA: "0"} if passthrough_env is None else passthrough_env}
+
+    def run_json_of(self, entry):
+        return json.loads((Path(entry["run_dir"]) / "run.json").read_text())
+
+    def schema_file(self, content=b'{"schema": 1}'):
+        path = self.base / "schema.json"
+        path.write_bytes(content)
+        return str(path)
+
+    def assert_refused_before_any_run(self, text, *extra, env=None):
+        self.argv_log.unlink(missing_ok=True)
+        self.env_log.unlink(missing_ok=True)
+        p, _, index = self.experiment(*extra, env=env)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertEqual(index["status"], "failed")
+        self.assertIn("experiment preflight failed", index["error"])
+        self.assertIn(text, index["error"])
+        self.assertEqual(index["runs"], [])
+        self.assertFalse(self.argv_log.exists() and self.argv_log.read_text())   # no harness ever started
+        self.assertFalse(self.env_log.exists() and self.env_log.read_text())
+        return index
+
+    def test_arm_env_reaches_only_that_arms_runs_and_is_recorded(self):
+        self.three_arms()
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(index["status"], "completed")        # arms differ on purpose: same-settings check not tripped
+        self.assertEqual(index["arm_env"], self.cfg["arm_env"])
+        self.assertEqual(index["inherited_runtime_env"], {})
+        seen = self.env_by_binary()
+        self.assertEqual(seen, {self.plain: [{}], self.aware: [{}], self.PT: [{self.FA: "0"}]})
+        for entry in index["runs"]:
+            expected = {self.FA: self.UNSET, self.MAC: self.UNSET}
+            if entry["arm"] == "passthrough":
+                expected[self.FA] = {"value": "0", "source": "arm"}
+            self.assertEqual(entry["runtime_env"], expected)
+            self.assertEqual(self.run_json_of(entry)["runtime_env"], expected)
+            self.assertEqual(self.run_json_of(entry)["args"]["env"],
+                             [self.FA + "=0"] if entry["arm"] == "passthrough" else [])
+
+    def test_without_arm_env_nothing_is_passed_and_both_watched_keys_are_recorded_unset(self):
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual((index["arm_env"], index["inherited_runtime_env"]), ({}, {}))
+        self.assertEqual(self.env_by_binary(), {self.plain: [{}, {}], self.aware: [{}, {}]})
+        expected = {self.FA: self.UNSET, self.MAC: self.UNSET}
+        for entry in index["runs"]:
+            run_json = self.run_json_of(entry)
+            self.assertEqual(run_json["args"]["env"], [])         # the experiment passed no --env
+            self.assertEqual(run_json["runtime_env"], expected)
+            self.assertEqual(entry["runtime_env"], expected)
+        self.assertNotIn("WARNING: the environment has", p.stderr)
+
+    def test_inherited_value_is_recorded_as_inherited_and_the_arm_value_wins(self):
+        self.three_arms()
+        p, _, index = self.experiment(env={self.FA: "50", "OCUDU_MUTATE_OTHER": "x"})
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(index["inherited_runtime_env"], {self.FA: "50", "OCUDU_MUTATE_OTHER": "x"})
+        self.assertIn("WARNING: the environment has OCUDU_MUTATE_FA_RATIO=50, OCUDU_MUTATE_OTHER=x", p.stderr)
+        self.assertIn("inherited", p.stderr)
+        both = {self.FA: "50", "OCUDU_MUTATE_OTHER": "x"}
+        self.assertEqual(self.env_by_binary(), {self.plain: [both], self.aware: [both],
+                                                self.PT: [dict(both, **{self.FA: "0"})]})
+        for entry in index["runs"]:
+            ratio = ({"value": "0", "source": "arm"} if entry["arm"] == "passthrough"
+                     else {"value": "50", "source": "inherited"})
+            self.assertEqual(entry["runtime_env"], {self.FA: ratio, self.MAC: self.UNSET,
+                                                    "OCUDU_MUTATE_OTHER": {"value": "x", "source": "inherited"}})
+
+    def test_invalid_arm_env_is_refused_in_preflight(self):
+        for arm_env, text in (({"ghost": {self.FA: "0"}}, "unknown arm 'ghost'"),
+                              ({"field-aware": "OCUDU_MUTATE_FA_RATIO=0"}, "arm_env[field-aware] must be an object"),
+                              ({"field-aware": {self.FA: 0}}, "must be a string"),
+                              ({"field-aware": {self.FA: True}}, "must be a string"),
+                              ({"field-aware": {self.FA: None}}, "must be a string"),
+                              ({"field-aware": {"ASAN_OPTIONS": "detect_leaks=0"}}, "ASAN_OPTIONS"),
+                              ({"field-aware": {"UBSAN_OPTIONS": "x"}}, "sanitizer environment is fixed"),
+                              ({"field-aware": {"OCUDU_FUZZ_SKIP_KNOWN": "1"}}, "OCUDU_FUZZ_SKIP_KNOWN"),
+                              ({"field-aware": {"OCUDU_FUZZ_STATS_FILE": "/tmp/x"}}, "runner-managed"),
+                              ({"field-aware": {"ocudu_mutate_x": "1"}}, "'ocudu_mutate_x' is not allowed"),
+                              ({"field-aware": {"OCUDU_MUTATE_FA_RATI0": "10"}}, "unknown key: allowed keys are"),
+                              ({"field-aware": {"OCUDU_MUTATE_OTHER": "1"}}, "'OCUDU_MUTATE_OTHER' is not allowed"),
+                              ([{"field-aware": {self.FA: "10"}}], "arm_env must be an object"),
+                              ("OCUDU_MUTATE_FA_RATIO=0", "arm_env must be an object")):
+            with self.subTest(arm_env=arm_env):
+                self.cfg["arm_env"] = arm_env
+                self.assert_refused_before_any_run(text)
+
+    def test_invalid_arm_env_values_are_refused_before_the_earlier_arms_run(self):
+        for key, value, text in ((self.FA, "", "must not be empty"), (self.FA, "\u0000", "NUL"),
+                                 (self.FA, "0\u0000", "NUL"), (self.FA, "\ud800", "lone surrogate"),
+                                 (self.FA, "off", "canonical integer 0..100"), (self.FA, "0.5", "canonical integer"),
+                                 (self.FA, " 0", "canonical integer"), (self.FA, "0 ", "canonical integer"),
+                                 (self.FA, "101", "canonical integer"), (self.FA, "150", "canonical integer"),
+                                 (self.FA, "-1", "canonical integer"), (self.FA, "+5", "canonical integer"),
+                                 (self.FA, "00", "canonical integer"), (self.FA, "07", "canonical integer"),
+                                 (self.MAC, "", "must not be empty"),
+                                 (self.MAC, "schema.json", "absolute path of an existing file"),
+                                 (self.MAC, str(self.base / "missing.json"), "absolute path of an existing file"),
+                                 (self.MAC, str(self.base), "absolute path of an existing file")):
+            with self.subTest(key=key, value=value):
+                self.three_arms({key: value})          # invalid value on the LAST arm: baseline/field-aware must not run
+                self.assert_refused_before_any_run(text)
+
+    def run_py(self, *extra, env=None):
+        out = self.base / "standalone"
+        shutil.rmtree(out, ignore_errors=True)
+        return subprocess.run([sys.executable, str(ROOT / "runner/run.py"), "--build-dir", str(self.build),
+                               "--targets", self.plain, "--time", "2", "--out", str(out), "--run-id", "r", *extra],
+                              capture_output=True, text=True, timeout=60,
+                              env=dict({k: v for k, v in os.environ.items() if not k.startswith("OCUDU_MUTATE_")},
+                                       ARGV_LOG=str(self.argv_log), ENV_LOG=str(self.env_log), **(env or {}))), out / "r"
+
+    def test_run_py_env_option_is_validated_and_recorded(self):
+        for items in (["NOEQUALS"], ["=x"], ["ASAN_OPTIONS=x"], ["OCUDU_FUZZ_SKIP_KNOWN=1"], ["OCUDU_MUTATE_FA_RATI0=5"],
+                      ["OCUDU_MUTATE_OTHER=1"], [self.FA + "=1", self.FA + "=2"], [self.FA + "="], [self.FA + "=off"],
+                      [self.FA + "=0.5"], [self.FA + "= 0"], [self.FA + "=101"], [self.FA + "=150"], [self.FA + "=-1"],
+                      [self.MAC + "=schema.json"], [self.MAC + "=" + str(self.base / "missing.json")]):
+            with self.subTest(items=items):
+                p, run_dir = self.run_py(*["--env=%s" % i for i in items])
+                self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+                self.assertIn("ERROR:", p.stderr)
+                self.assertFalse(run_dir.exists())                  # refused before the run directory is created
+        self.assertFalse(self.env_log.exists())
+        p, run_dir = self.run_py("--env", self.FA + "=7", "--env", self.FA + "=7")   # same value twice
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        run_json = json.loads((run_dir / "run.json").read_text())
+        self.assertEqual(run_json["runtime_env"], {self.FA: {"value": "7", "source": "arm"}, self.MAC: self.UNSET})
+        self.assertEqual(self.env_by_binary(), {self.plain: [{self.FA: "7"}]})
+
+    def test_run_py_refuses_an_invalid_inherited_value_unless_env_overrides_it(self):
+        for key, value in ((self.FA, "off"), (self.FA, "150"), (self.MAC, "relative.json")):
+            with self.subTest(key=key, value=value):
+                p, run_dir = self.run_py(env={key: value})
+                self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+                self.assertIn("inherited environment", p.stderr)
+                self.assertFalse(run_dir.exists())
+        p, run_dir = self.run_py("--env", self.FA + "=7", env={self.FA: "off"})   # --env wins, the bad value is not used
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(json.loads((run_dir / "run.json").read_text())["runtime_env"][self.FA],
+                         {"value": "7", "source": "arm"})
+        self.assertEqual(self.env_by_binary(), {self.plain: [{self.FA: "7"}]})
+
+    def test_check_env_key_and_value_rules(self):
+        import run
+        self.assertEqual(run.parse_env_assignments([self.FA + "=7", self.MAC + "=" + self.schema_file()]),
+                         {self.FA: "7", self.MAC: str(self.base / "schema.json")})
+        for key in ("OCUDU_MUTATE_", "OCUDU_MUTATE_a", "XOCUDU_MUTATE_A", "OCUDU_MUTATE_A\n", "OCUDU_MUTATE_FA_RATIO\n",
+                    "OCUDU_MUTATE_OTHER", "OCUDU_MUTATE_FA_RATI0", "LSAN_OPTIONS", "OCUDU_FUZZ_STATS_FILE", ""):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                run.check_env_key(key)
+        for key in (self.FA, self.MAC):
+            run.check_env_key(key)
+        for value in ("0", "7", "50", "99", "100"):
+            run.check_env_value(self.FA, value)
+        run.check_env_value(self.MAC, self.schema_file())
+        for value in ("", "\u0000", "\ud800", "off", "0.5", " 0", "101", "150", "-1", "00", "5\n", 5, None):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                run.check_env_value(self.FA, value)
+
+    def test_mac_schema_is_recorded_with_the_sha256_of_the_file(self):
+        import hashlib
+        schema = self.schema_file()
+        digest = hashlib.sha256(Path(schema).read_bytes()).hexdigest()
+        self.cfg["arm_env"] = {"field-aware": {self.MAC: schema}}
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        by_arm = {r["arm"]: r["runtime_env"] for r in index["runs"]}
+        self.assertEqual(by_arm["field-aware"][self.MAC], {"value": schema, "source": "arm", "sha256": digest})
+        self.assertEqual(by_arm["baseline"][self.MAC], self.UNSET)       # no sha256 key without a schema
+        self.assertEqual(self.run_json_of(index["runs"][1])["runtime_env"][self.MAC]["sha256"], digest)
+        p, run_dir = self.run_py(env={self.MAC: schema})                    # inherited schema: same record, other source
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(json.loads((run_dir / "run.json").read_text())["runtime_env"][self.MAC],
+                         {"value": schema, "source": "inherited", "sha256": digest})
+
+    def test_sanitizer_env_reaches_the_targets_unchanged_with_arm_env(self):
+        self.cfg["arm_env"] = {"field-aware": {self.FA: "50"}}
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        expected = experiment.runner.triage.load_sanitizer_env()
+        self.assertEqual(set(expected), {"ASAN_OPTIONS", "UBSAN_OPTIONS", "LSAN_OPTIONS"})
+        lines = [json.loads(line) for line in self.env_log.read_text().splitlines()]
+        self.assertEqual({name for name, _, _ in lines}, {self.plain, self.aware})
+        for _, _, sanitizer in lines:                      # what the target process really saw (not only run.json)
+            self.assertEqual(sanitizer, expected)
+        for entry in index["runs"]:
+            self.assertEqual(self.run_json_of(entry)["sanitizer_env"], expected)
+
+    def test_env_is_the_same_in_every_segment_and_rep(self):
+        self.cfg["reps"] = 2
+        self.cfg["budget"] = {"seconds": 4}
+        self.cfg["arm_env"] = {"field-aware": {self.FA: "50"}}
+        p, _, index = self.experiment(env={"MOCK_CRASHES": "1"})          # every campaign restarts once: 2 segments
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.env_by_binary(), {self.plain: [{}] * 4, self.aware: [{self.FA: "50"}] * 4})
+        self.assertEqual({r["max_segments"][self.plain if r["arm"] == "baseline" else self.aware]
+                          for r in index["runs"]}, {2})
+        self.assertEqual(len(index["runs"]), 4)
+        for entry in index["runs"]:
+            expected = {self.FA: {"value": "50", "source": "arm"} if entry["arm"] == "field-aware" else self.UNSET,
+                        self.MAC: self.UNSET}
+            self.assertEqual(entry["runtime_env"], expected)
+            self.assertEqual(self.run_json_of(entry)["runtime_env"], expected)
+
+    def test_passthrough_arm_needs_a_global_custom_mutator(self):
+        self.elf_pair(aware_source=C_PLAIN)                        # "FA" binary without a mutator
+        self.cfg = dict(self.cfg, reps=1, arms={"baseline": {"status": self.plain}, "passthrough": {"status": self.aware}},
+                        arm_env={"passthrough": {self.FA: "0"}})
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertEqual(index["runs"], [])
+        self.assertIn("passthrough arm binary %s does not define" % self.aware, index["error"])
+        self.elf_pair()                                            # now with LLVMFuzzerCustomMutator
+        p, _, index = self.experiment()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(index["custom_mutator_checks"][self.aware], "ok: custom mutator present")
+
+    def test_arm_name_semantics_of_the_fa_ratio_are_enforced(self):
+        # passthrough must say "0" itself, otherwise it would run at the binary default 50
+        for passthrough_env, text in (({}, "must set arm_env.passthrough"), ({self.MAC: self.schema_file()}, "must set"),
+                                      ({self.FA: "50"}, "must set"), ({self.FA: "7"}, "must set")):
+            with self.subTest(passthrough=passthrough_env):
+                self.three_arms(passthrough_env)
+                self.assert_refused_before_any_run(text)
+        self.three_arms()
+        del self.cfg["arm_env"]                                    # no arm_env at all
+        self.assert_refused_before_any_run("must set arm_env.passthrough")
+        # a field-aware arm with ratio 0 is a passthrough run under another name
+        self.three_arms()
+        self.cfg["arm_env"]["field-aware"] = {self.FA: "0"}
+        self.assert_refused_before_any_run("passthrough run labelled field-aware")
+        self.three_arms()
+        self.assert_refused_before_any_run("would run with OCUDU_MUTATE_FA_RATIO=0 (inherited)",
+                                           env={self.FA: "0"})
+        self.cfg["arm_env"]["field-aware"] = {self.FA: "50"}     # an explicit arm value beats the inherited 0
+        p, _, index = self.experiment(env={self.FA: "0"})
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        by_arm = {r["arm"]: r["runtime_env"][self.FA] for r in index["runs"]}
+        self.assertEqual(by_arm, {"baseline": {"value": "0", "source": "inherited"},
+                                  "field-aware": {"value": "50", "source": "arm"},
+                                  "passthrough": {"value": "0", "source": "arm"}})
+        # the semantics also apply to arms that --arms leaves out
+        self.three_arms({})
+        self.assert_refused_before_any_run("must set arm_env.passthrough", "--arms", "baseline")
+
+    def test_inherited_ratio_zero_only_matters_when_field_aware_is_selected(self):
+        self.three_arms()
+        self.assert_refused_before_any_run("(inherited)", env={self.FA: "0"})
+        p, _, index = self.experiment("--arms", "baseline", "passthrough", env={self.FA: "0"})
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual({r["arm"] for r in index["runs"]}, {"baseline", "passthrough"})
+        self.assertEqual({r["arm"]: r["runtime_env"][self.FA] for r in index["runs"]},
+                         {"baseline": {"value": "0", "source": "inherited"}, "passthrough": {"value": "0", "source": "arm"}})
+        self.cfg["arm_env"]["field-aware"] = {self.FA: "0"}          # arm_env itself is checked for every config arm
+        self.assert_refused_before_any_run("passthrough run labelled field-aware", "--arms", "baseline", "passthrough")
+
+    def test_undecodable_inherited_bytes_are_recorded_escaped_instead_of_crashing(self):
+        env = {"OCUDU_MUTATE_OTHER": "a\udcffb"}                      # what os.environ gives for the bytes 61 ff 62
+        p, _, index = self.experiment(env=env)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(index["inherited_runtime_env"], {"OCUDU_MUTATE_OTHER": "a\\xffb"})
+        self.assertIn("OCUDU_MUTATE_OTHER=a\\xffb", p.stderr)
+        for entry in index["runs"]:
+            self.assertEqual(entry["runtime_env"]["OCUDU_MUTATE_OTHER"], {"value": "a\\xffb", "source": "inherited"})
+            self.assertEqual(self.run_json_of(entry)["runtime_env"]["OCUDU_MUTATE_OTHER"],
+                             {"value": "a\\xffb", "source": "inherited"})
+        p, run_dir = self.run_py(env=env)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(json.loads((run_dir / "run.json").read_text())["runtime_env"]["OCUDU_MUTATE_OTHER"],
+                         {"value": "a\\xffb", "source": "inherited"})
+
+    def test_undecodable_inherited_variable_names_are_recorded_escaped_instead_of_crashing(self):
+        env = {"OCUDU_MUTATE_\udcff": "x"}                               # the name is the bytes "OCUDU_MUTATE_" + ff
+        escaped = {"value": "x", "source": "inherited"}
+        p, _, index = self.experiment(env=env)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(index["inherited_runtime_env"], {"OCUDU_MUTATE_\\xff": "x"})
+        self.assertIn("OCUDU_MUTATE_\\xff=x", p.stderr)
+        for entry in index["runs"]:
+            self.assertEqual(entry["runtime_env"]["OCUDU_MUTATE_\\xff"], escaped)
+            self.assertEqual(self.run_json_of(entry)["runtime_env"]["OCUDU_MUTATE_\\xff"], escaped)
+        p, run_dir = self.run_py(env=env)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(json.loads((run_dir / "run.json").read_text())["runtime_env"]["OCUDU_MUTATE_\\xff"], escaped)
+
+    def test_invalid_inherited_fa_ratio_is_refused_in_preflight(self):
+        self.assert_refused_before_any_run("inherited environment", env={self.FA: "off"})
+        self.assert_refused_before_any_run("inherited environment", env={self.MAC: "relative.json"})
+        self.cfg["arm_env"] = {"baseline": {self.FA: "7"}, "field-aware": {self.FA: "50"}}   # every arm overrides it
+        p, _, index = self.experiment(env={self.FA: "off"})
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(index["inherited_runtime_env"], {self.FA: "off"})
+
+    def test_arms_filter_validates_but_does_not_apply_the_excluded_arms_env(self):
+        self.cfg["reps"] = 1
+        self.cfg["arm_env"] = {"field-aware": {self.FA: 1}}
+        self.assert_refused_before_any_run("must be a string", "--arms", "baseline")     # excluded arm's env is invalid
+        self.cfg["arm_env"] = {"field-aware": {"ASAN_OPTIONS": "x"}}
+        self.assert_refused_before_any_run("ASAN_OPTIONS", "--arms", "baseline")
+        self.cfg["arm_env"] = {"field-aware": {self.FA: "50"}}
+        p, _, index = self.experiment("--arms", "baseline")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual({r["arm"] for r in index["runs"]}, {"baseline"})
+        self.assertEqual(index["arm_env"], self.cfg["arm_env"])      # recorded as configured, not as applied
+        self.assertEqual(self.env_by_binary(), {self.plain: [{}]})
+        self.assertEqual(index["runs"][0]["runtime_env"][self.FA], self.UNSET)
 
 
 if __name__ == "__main__":

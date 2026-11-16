@@ -101,6 +101,14 @@ seed 범위가 겹치지 않는다(재시작 수 ~3,600 은 R1 임시 MAC 하니
 "max_len": 4096, "len_control": 100}` 을 명시한다(D18 ①③: `-len_control=100` 을 두 arm 에 명시, 병렬도 4 고정). timeout·rss_limit_mb·max_len 은 `run.py` 기본값과
 같은 값이지만 기록·재현을 위해 일부러 명시한 것이다. 키를 빼면 `run.py` 기본값(병렬 = min(타깃 수, CPU/2), `-len_control` 미지정)이 쓰인다.
 ASLR 상태는 값을 바꾸지 않고 `run.json` 의 `host.aslr` 에 기록만 한다(D18 ③, 아래 "기록").
+`"arm_env": {"<arm>": {"OCUDU_MUTATE_FA_RATIO": "0"}}` 로 **arm 별 환경 변수**를 줄 수 있다(예: FA 바이너리를 `OCUDU_MUTATE_FA_RATIO=0` 으로 돌리는 `passthrough` arm).
+`arms` 형식은 그대로이고, 해당 arm 의 run 에만 `run.py --env KEY=VALUE` 로 전달된다(`--env` 값이 상속된 env 를 덮어씀; sanitizer env 는 마지막에 적용되며 키 접두사가 달라 충돌하지 않음).
+키는 바이너리가 실제로 읽는 **두 개만** 허용한다: `OCUDU_MUTATE_FA_RATIO`, `OCUDU_MUTATE_MAC_SCHEMA`. sanitizer env 는 계약으로 고정, `OCUDU_FUZZ_*` 는 러너 관리 또는 빌드 시점 값이고, 그 밖의 키(예: 오타 `OCUDU_MUTATE_FA_RATI0`)는 조용히 무시되어 바이너리 기본값으로 돌기 때문에 거부한다.
+값은 비어 있지 않은 문자열(NUL·lone surrogate 불가)이어야 한다. `FA_RATIO` 는 부호·공백·앞자리 0 없는 정수 0..100(`0|[1-9][0-9]?|100`; 두 바이너리보다 엄격한 규칙 — MAC 은 `atoi`+clamp 라 `""`·`off` 를 0 으로 읽고, RLC 는 `strtol` 로 `[0,100]` 밖이나 뒤따르는 문자가 있으면 abort. 정규형만 받아 두 바이너리가 같게 읽는다), `MAC_SCHEMA` 는 존재하는 파일의 절대경로다. arm 이름은 `arms` 에 있어야 한다.
+`--arms` 로 제외한 arm 의 env 도 검증은 하지만 적용하지 않는다. 위반하면 preflight 에서 실패한다(run 없음, `experiment.json` status failed).
+**arm 이름 의미 검사**(`arm_env` 값은 `--arms` 로 제외한 arm 포함 모든 설정 arm 에 적용, 상속된 셸 값은 선택된 arm 에만 적용): `passthrough` arm 은 `arm_env.passthrough.OCUDU_MUTATE_FA_RATIO` 를 `"0"` 으로 **명시**해야 한다(없으면 바이너리 기본값 50 으로 돌면서 passthrough 로 분석됨). `field-aware` arm 의 유효 ratio(자기 `arm_env` 값, 없으면 상속된 셸 값 — `--arms` 로 field-aware 를 제외하면 상속값은 보지 않음)가 `"0"` 이면 거부한다(이름만 field-aware 인 passthrough 실행).
+셸에서 상속된 `OCUDU_MUTATE_FA_RATIO`·`OCUDU_MUTATE_MAC_SCHEMA` 값이 위 값 규칙에 어긋나고 선택된 arm 이 `arm_env` 로 덮어쓰지 않으면 preflight 에서 거부한다(`run.py` 도 같은 값을 exit 2 로 거부).
+`passthrough` arm 은 `field-aware` 처럼 바이너리가 전역 `LLVMFuzzerCustomMutator` 를 정의해야 한다. arm 끼리 env 가 다른 것은 의도이므로 동일 설정 검사(`parallel`·`libfuzzer`)에는 넣지 않는다.
 
 **`len_control` 비대칭 (값은 D18 ① 로 100 확정).** `LLVMFuzzerCustomMutator` 를 가진 바이너리(FA arm)는 `-len_control` 을 명시하지 않으면
 libFuzzer 가 기본값을 0 으로 바꾼다(로그: `INFO: found LLVMFuzzerCustomMutator … Disabling -len_control by default.`). baseline 은 100.
@@ -111,10 +119,11 @@ FA `-len_control=100` 과 baseline 미지정 → `lim` 이 460, 468/476, 484 …
 
 **기록.** `experiment.json`: `budget`, `reps`, `seed_rule`, `parallel_requested`, `libfuzzer_requested`, `allow_empty_seeds`, `empty_seed_targets`, `engine_default_differs`,
 실제 적용값 `effective`(첫 run 의 `run.json` 에서 읽음; 이후 run 이 다르면 실패)와 run 별 `parallel`·`libfuzzer`·`max_segments`.
+`experiment.json` 에는 `arm_env`(검증된 설정), `inherited_runtime_env`(실험을 시작한 셸의 `OCUDU_MUTATE_*`; 비어 있지 않으면 stderr 경고 — 같은 키를 `arm_env` 로 주지 않은 arm 은 상속값으로 돈다)와 run 별 `runtime_env` 도 있다.
 `run.json`: 실제 `parallel`(계산 후 기록 — 이전에는 요청값 0 만 남았다)·`parallel_requested`, `libfuzzer`{timeout, rss_limit_mb, max_len, extra_args},
-`budget`{seconds, cases, time_cap_s} (케이스 예산이면 `seconds` 는 null 이고 7일 안전 상한만 `time_cap_s` 로 기록).
+`budget`{seconds, cases, time_cap_s} (케이스 예산이면 `seconds` 는 null 이고 7일 안전 상한만 `time_cap_s` 로 기록), `runtime_env`(아래 "빌드·호스트 조건 기록").
 
-**빌드·호스트 조건 기록 (D18 ③⑨, #50·#51).** 새 최상위 키 없이 기존 `run.json` 의 `build_info` 와 `host.aslr` 에 넣는다.
+**빌드·호스트 조건 기록 (D18 ③⑨, #50·#51).** `build_info`·`host.aslr` 는 기존 `run.json` 필드에 넣고 새 최상위 키를 만들지 않는다. 런타임 env 기록 `runtime_env` 만 새 최상위 키다(아래).
 - `build_info` (`scripts/build.sh` → `${BUILD_DIR}/harnesses/build_info.txt`, `key=value` 줄을 `load_build_info()` 가 그대로 옮김):
   `skip_known=ON|OFF` (`OCUDU_FUZZ_SKIP_KNOWN` 이 **정의돼 있으면** 값이 `0` 이어도 ON — `harness/mac/CMakeLists.txt` 의 `if(DEFINED ENV{…})` 와 같은 규칙),
   `skip_known_env=<빌드 때 본 원래 값>|unset`, `mac_schema_default=<MAC FA 바이너리(mac_ul_sch_pdu_fa_fuzzer)에 컴파일된 기본 스키마 절대경로>`,
@@ -125,8 +134,10 @@ FA `-len_control=100` 과 baseline 미지정 → `lim` 이 460, 468/476, 484 …
 - 스키마 해시는 **빌드 시점** 값이고 레이어마다 의미가 다르다.
   MAC FA 는 **시작할 때** `mac_schema_default`(또는 env `OCUDU_MUTATE_MAC_SCHEMA`)를 읽으므로, 빌드 후 파일이 바뀌거나 env 가 덮어쓰면 `run.json` 의 `schema_sha256.mac_ulsch_schema.json` 과 실제 사용 스키마가 달라질 수 있다.
   RLC FA 는 `schemas/rlc_pdu_schema.json` 을 **빌드 때** 생성 layout 헤더에 구워 넣는다(`harness/rlc/CMakeLists.txt` 의 `generate_layout.py`·`generate_status_layout.py` 규칙이 이 스키마에 DEPENDS). 따라서 `schema_sha256.rlc_pdu_schema.json` 이 컴파일된 layout 을 식별하며, RLC 에는 default 경로·런타임 override 줄이 없다.
-- 런타임 환경 변수(`OCUDU_MUTATE_FA_RATIO`, 스키마 경로를 덮어쓰는 `OCUDU_MUTATE_MAC_SCHEMA` 등)는 **아직 기록하지 않는다**(후속). `OCUDU_FUZZ_SKIP_KNOWN` 은 빌드 시점 값이라 실행 때 설정해도 효과 없음(`build_info` 를 볼 것).
-- `experiment.json`·`metrics.md` 는 이 필드를 따로 복사·표기하지 않는다(필요하면 `run.json` 을 볼 것).
+- `runtime_env` (최상위): `{KEY: {"value": <문자열|null>, "source": "arm"|"inherited"|"unset"}}`, 키는 정렬. `value` 는 타깃이 실제로 받은 최종 env 값. `OCUDU_MUTATE_FA_RATIO`·`OCUDU_MUTATE_MAC_SCHEMA`(스키마 경로 override) 는 항상 넣고, 그 밖의 `OCUDU_MUTATE_*` 는 셸에서 상속돼 최종 env 에 있을 때만 `inherited` 로 넣는다(`--env`·`arm_env` 로는 줄 수 없으므로 셸 변수 오염을 보기 위한 기록). UTF-8 로 디코딩할 수 없는 상속값은 백슬래시 이스케이프 문자열(`\xff`)로 기록한다. `OCUDU_MUTATE_MAC_SCHEMA` 값이 있으면 항목에 그 파일의 `sha256`(읽지 못하면 null)도 넣는다 — 실제로 쓴 스키마 식별용(`build_info` 의 해시는 빌드 시점 값).
+  `source`: `arm` = `run.py --env` 로 받은 값(실험의 `arm_env` 에서 왔거나, `run.py` 를 직접 쓸 때 준 `--env` 도 `arm` 으로 표기), `inherited` = 부모 환경에서 상속, `unset` = 없음. `unset` 의 `value` 는 null = 바이너리 기본값(FA ratio 50, MAC 스키마는 `build_info.mac_schema_default`).
+  `OCUDU_FUZZ_SKIP_KNOWN` 은 빌드 시점 값이라 실행 때 설정해도 효과 없음(`build_info` 를 볼 것). `--env` 로도 줄 수 없다.
+- `build_info`·`host.aslr` 는 `experiment.json`·`metrics.md` 에 따로 복사·표기하지 않는다(필요하면 `run.json` 을 볼 것). `runtime_env` 는 run 마다 `experiment.json` 의 `runs[]` 에 복사하지만 `metrics.md` 에는 표기하지 않는다.
 
 **예상 소요 (계산값, 실측 아님).** 예산은 타깃당 600초이고 arm·rep 은 순차, arm 안의 타깃은 병렬이다. 병렬도 P 일 때 한 arm·rep 은
 약 ⌈7/P⌉ × 10분(+ 종료 여유 최대 30초). R4 문서의 140분/700분은 타깃까지 순차(P=1)일 때 값이다.
@@ -151,7 +162,7 @@ python3 runner/experiment_configs.py --write  # 목록 변경 시 "arms" 블록�
 ```
 
 정식 하니스와 mutator가 아직 없으면 기본/FA 전체 실험의 사전 검사가 실패하는 것이 정상이다.
-사전 검사는 `nm` 으로 `baseline` arm 바이너리에 `LLVMFuzzerCustomMutator` 정의가 없고(`T t W w` 모두 오염으로 봄) `field-aware` arm 에는 전역 정의(`T`/`W`)가 있는지도 본다. 심볼이 없는(stripped) 바이너리는 검증할 수 없으므로 실험을 거부한다
+사전 검사는 `nm` 으로 `baseline` arm 바이너리에 `LLVMFuzzerCustomMutator` 정의가 없고(`T t W w` 모두 오염으로 봄) `field-aware`·`passthrough` arm 에는 전역 정의(`T`/`W`)가 있는지도 본다. 심볼이 없는(stripped) 바이너리는 검증할 수 없으므로 실험을 거부한다
 (결과: `experiment.json` 의 `custom_mutator_checks`). ELF 가 아닌 파일(테스트 mock)은 검사를 건너뛰고 그렇게 기록한다.
 `run.py --targets all`은 두 arm을 섞어 선택하므로 비교 실험에는 `experiment.py`의 arm별 목록을 쓴다.
 기본/FA는 순차 실행하며 arm 안에서 동시에 실행할 타깃 수는 `--parallel`로 지정한다.
