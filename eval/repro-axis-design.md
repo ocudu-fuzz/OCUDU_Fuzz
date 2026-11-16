@@ -48,7 +48,7 @@ A와 B 결과는 같은 표에 섞지 않고 따로 보고한다.
 ## 5. arm 구성
 - 기본: baseline / FA(50%).
 - **passthrough(FA 바이너리를 `OCUDU_MUTATE_FA_RATIO=0`) 포함**을 R4 결정으로 한다(P12). 이유: 재현축은 coverage가 아니라 적중 시각을 보므로, "FA 전략 효과"와 "mutator를 링크한 것 자체의 효과"를 분리하는 것이 결론의 해석에 직접 필요하다. D28·P12의 "같은 실험 안에서" 조건을 따른다.
-- 선행 조건: 러너에 **arm별 환경변수**(`env`) 지원이 없다. R1이 최상위 `"arm_env": {"passthrough": {"OCUDU_MUTATE_FA_RATIO": "0"}}` 형식으로 추가하기로 했다(arm 값이 타깃→바이너리 맵이라 arm 안의 `env` 키는 타깃으로 읽히기 때문). 적용된 env는 run.json `runtime_env`에 남는다. 이 PR이 머지되면 `m6-repro-mac.json`에 `arm_env`와 passthrough arm을 추가한다. 준비되기 전에는 2 arm으로 먼저 진행하고, passthrough는 준비 후 같은 시드·머신으로 추가한다(그 경우 "같은 실험 안" 조건이 약해지므로 보고서에 명시). 대안: R1이 M4 EXP2에서 한 것처럼 FA 바이너리를 `OCUDU_MUTATE_FA_RATIO=0` 환경변수로 따로 실행한 폴더를 `repro_analysis.py`에 두 번째 폴더 인자로 넘겨 합친다(arm 이름은 그 폴더 이름).
+- 선행 조건: 러너에 **arm별 환경변수**(`env`) 지원이 없다. R1이 최상위 `"arm_env": {"passthrough": {"OCUDU_MUTATE_FA_RATIO": "0"}}` 형식으로 추가하기로 했다(arm 값이 타깃→바이너리 맵이라 arm 안의 `env` 키는 타깃으로 읽히기 때문). 적용된 env는 run.json `runtime_env`에 남는다. R1 #70(arm_env·runtime_env)이 올라왔고, `m6-repro-mac*.json`에는 `arm_env`(FA "50", passthrough "0")와 passthrough arm을 이미 넣었다. #70의 `parse_arm_env`·`check_arm_env_semantics`로 두 설정이 통과함을 확인했다. **#70 머지 전 러너로는 이 설정을 돌릴 수 없다.** FA 비율은 runtime_env에 남으므로 run-memo.md 수기 기록은 필요 없다. 준비되기 전에는 2 arm으로 먼저 진행하고, passthrough는 준비 후 같은 시드·머신으로 추가한다(그 경우 "같은 실험 안" 조건이 약해지므로 보고서에 명시). 대안: R1이 M4 EXP2에서 한 것처럼 FA 바이너리를 `OCUDU_MUTATE_FA_RATIO=0` 환경변수로 따로 실행한 폴더를 `repro_analysis.py`에 두 번째 폴더 인자로 넘겨 합친다(arm 이름은 그 폴더 이름).
 - FA 유효성: `runtime_env` 기록 전의 run은 R1이 `run-memo.md`에 FA 비율·skip-known을 손으로 적는 M4 방식을 따른다.
 
 ## 6. 절차

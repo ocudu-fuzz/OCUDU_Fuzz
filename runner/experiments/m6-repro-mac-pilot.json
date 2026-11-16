@@ -2,9 +2,16 @@
   "name": "m6-repro-mac-pilot",
   "note": "R4 eval/repro-axis-design.md 파일럿: MAC 한 타깃, 알려진 crash(MAC-LBSR-A/B)를 정답지로 arm별 첫 적중 시각·실행 수를 본다. 목적은 시간 해상도·적중 속도 확인이고 비교 결론은 내지 않는다(3회). 반드시 skip-known OFF 빌드(OCUDU_FUZZ_SKIP_KNOWN 환경변수를 정의하지 않고 scripts/build.sh)로 돌린다. 시드는 corpus/mac/mac_ul_sch_pdu_fuzzer/ 기본 조건(조건 A). 병렬도는 타깃이 1개라 실효 1이고 두 arm 같다. len_control 100 은 D18 ① 그대로 명시.",
   "reps": 3,
-  "budget": {"seconds": 60},
+  "budget": {
+    "seconds": 60
+  },
   "parallel": 4,
-  "libfuzzer": {"timeout": 5, "rss_limit_mb": 2048, "max_len": 4096, "len_control": 100},
+  "libfuzzer": {
+    "timeout": 5,
+    "rss_limit_mb": 2048,
+    "max_len": 4096,
+    "len_control": 100
+  },
   "seed_dir": null,
   "base_seed": 7000,
   "arms": {
@@ -13,6 +20,17 @@
     },
     "field-aware": {
       "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+    },
+    "passthrough": {
+      "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+    }
+  },
+  "arm_env": {
+    "field-aware": {
+      "OCUDU_MUTATE_FA_RATIO": "50"
+    },
+    "passthrough": {
+      "OCUDU_MUTATE_FA_RATIO": "0"
     }
   }
 }
