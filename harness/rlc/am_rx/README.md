@@ -82,7 +82,7 @@ python3 runner/run.py --build-dir build/am-rx-fuzz --targets rlc_am_rx_sn12_fuzz
   --time 60 --seed-dir /tmp/am-rx-seeds --timeout 5 --rss-limit-mb 2048 --max-len 4096 --libfuzzer-arg=-len_control=100
 ```
 
-## 측정 결과 (비공식, R1 Docker, 2026-11-16, main `f74d43b` + 이 폴더)
+## 측정 결과 (비공식, R1 Docker, 2026-11-16~17, main `f74d43b` + 이 폴더)
 
 | 항목 | `rlc_am_rx_sn12_fuzzer` | `rlc_am_rx_sn18_fuzzer` |
 |---|---|---|
@@ -92,11 +92,22 @@ python3 runner/run.py --build-dir build/am-rx-fuzz --targets rlc_am_rx_sn12_fuzz
 | 입력당 비용 (ASan 빌드) | 시드 평균 37 µs, SN=2047 0.6 ms | 시드 평균 51 µs, **SN=131071 17.6 ms** |
 | 60초 퍼징 (M4와 같은 libFuzzer 설정, seed 1, 4개 동시) | 14,894 exec/s, findings 0 | **834 exec/s**, findings 0 |
 | llvm-cov `rlc_rx_am_entity.cpp` (60초 corpus) | 357/514줄, 함수 18/21, 분기 115/254 | 370/514줄, 함수 21/21, 분기 116/254 |
+| 600초 × 3회 (같은 libFuzzer 설정, seed 1000/1001000/2001000, 4개 동시, 이 폴더를 넣은 커밋 `60e7a6a` 빌드) | findings 0. exec/s 16,523 / 15,469 / 17,421, 실행 수 928만~1,046만 | findings 0. exec/s **578 / 478 / 441**, 실행 수 26만~35만 |
+| llvm-cov `rlc_rx_am_entity.cpp` (600초 corpus 3벌) | 3회 모두 357/514줄. 안 닿은 줄 집합이 60초 corpus와 같음 | 3회 모두 370/514줄. 안 닿은 줄 집합이 60초 corpus와 같음 |
 | 메모리 (ASan quarantine 끔) | 9.3만·93만·279만 회 실행의 최대 RSS 103·103·103 MB | 9.3만·93만·279만 회(SN 최댓값 입력 제외) 103·103·103 MB. SN 최댓값 입력만 300·3000회: 102·103 MB |
 
-- 같은 실행에서 파서 하니스는 `rlc_am_data_sn12_fuzzer` 414,253 exec/s, `rlc_am_data_sn18_fuzzer` 394,129 exec/s였다.
+- 60초 실행에서 파서 하니스는 `rlc_am_data_sn12_fuzzer` 414,253 exec/s, `rlc_am_data_sn18_fuzzer` 394,129 exec/s였다.
+  600초 3회에서는 각각 434,673~443,503, 415,764~419,291 exec/s였다.
 - sn12에서 안 닿은 함수 3개는 t-StatusProhibit 관련이다(SRB 설정은 이 타이머를 쓰지 않음).
 - 시드만 실행하면 320/514(sn12), 333/514(sn18)다. 60초 corpus를 두 번 만들어 재생했을 때 안 닿은 줄 집합이 같았다.
+- 600초 corpus의 `lib/rlc` 전체는 717/2127줄(sn12), 739/2127줄(sn18)이고 `runner/coverage.py`로 재도 같다.
+  분기는 3회 가운데 한 번이 나머지와 1개 다르다(`lib/rlc` 안에서는 `rlc_am_pdu.cpp`뿐이고 줄 수는 같다).
+  STATUS NACK 병합 코드에서 `:92` 조건의 거짓 쪽(sn12, 2회만 닿음)과 `:35` 조건의 거짓 쪽(sn18, 1회만 닿음)이다.
+- sn12의 libFuzzer cov는 26만·52만 회 시점에 838~841이고, 67만~288만 회 사이에 860 이상이 되어 866~867에서 끝난다.
+  3회 모두 1,024바이트 이상인 입력이 corpus에 처음 들어온 뒤(76만 / 287만 / 61만 회)에 860에 닿았다(82만 / 288만 / 67만 회).
+  60초 corpus(약 90만 회)에는 그런 입력이 없고 cov는 841이다.
+- 60초 corpus와 비교하면 600초 corpus 3벌에서 늘어난 줄은 `lib/rlc` 밖에만 있다
+  (`lib/support/byte_buffer.cpp` 103 → 122줄, `byte_buffer_segment_list.h` 55 → 57줄).
 - 집합 비교의 입력 수가 실행 수보다 2개 적은 것은 0바이트 입력 2개(`empty`, `status_empty`)를 libFuzzer merge가 건너뛰기 때문이다.
 - 확인용 입력은 시드에 없는 경로용으로 직접 만든 8개다(SN≥1 full SDU, 세그먼트 3종, 폴링, 창 끝, 창 밖). 레포에는 넣지 않았다.
 
@@ -107,5 +118,8 @@ python3 runner/run.py --build-dir build/am-rx-fuzz --targets rlc_am_rx_sn12_fuzz
 - `rlc_am_status_pdu::trim`은 실행되지 않는다(grant가 보고 길이와 같음).
 - sn18은 입력당 비용이 SN 값에 비례한다. STATUS 보고를 만들 때 `RX_Next`부터 SN을 하나씩 보기 때문이다
   (`:569-579`, 창 크기 131072). gNB 기본 설정이 `max_sn_per_status`를 비워 두므로 하니스도 그대로 둔다.
+- sn18은 600초에 26만~35만 회를 실행했다(sn12는 928만~1,046만 회). 최종 corpus에 1,024바이트 이상인 입력이 없다
+  (가장 큰 입력 209~805바이트. libFuzzer의 길이 상한은 1330~2886까지 올라갔다). `byte_buffer.cpp`는 103/551줄이다(sn12는 122/551줄).
+  1 kB 이상 입력이 없는 것이 실행 수가 적어서인지는 확인하지 않았다. `lib/rlc`에서 닿은 줄 수는 60초와 600초 3회가 같다(739/2127).
 - 세그먼트 풀과 byte_buffer 풀은 미리 할당한 메모리를 재사용한다. 풀 안에서의 잘못된 접근은 ASan이 보지 못한다(코드 읽기 추론).
 - 전체 coverage %는 분모가 달라서(이 하니스는 `ocudu_rlc`를 링크) 파서 하니스나 M4 숫자와 직접 비교하지 않는다.
