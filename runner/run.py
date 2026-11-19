@@ -174,6 +174,41 @@ def read_mutation(path):
     return {"calls": calls, "fallback": fallback, "ratio": round(fallback / calls, 4)}
 
 
+# libFuzzer flags that make one segment run several fuzzing processes (value 0 = off, the default).
+MULTI_PROCESS_FLAGS = ("-jobs", "-workers", "-fork")
+
+
+def runs_one_process(libfuzzer_args):
+    """False when --libfuzzer-arg asks libFuzzer for several processes per segment."""
+    for arg in libfuzzer_args:
+        flag, _, value = arg.partition("=")
+        if flag in MULTI_PROCESS_FLAGS and value != "0":
+            return False
+    return True
+
+
+def segment_cases(log, stats, valid, one_process=True):
+    """Fuzz-target executions in one segment: what --runs budgets and what cases_total (and exec/s in metrics.py)
+    add up.
+
+    A segment that ran one libFuzzer process and whose log has its final stats (triage.final_execs) is counted
+    by them. The harness counter is not an execution count: a harness that feeds several PDUs per input may
+    call count_input() once per PDU, and then valid.inputs is many times the number of executions.
+    Everything else keeps the estimate used before final stats were read, max(last parsed count, valid.inputs):
+    - no final stats (process killed, or an exit path that prints none): the last status line can lag far
+      behind, and for a one-PDU-per-input harness valid.inputs is the closer number;
+    - several processes (-jobs/-workers/-fork in --libfuzzer-arg): the log and the shared counter file no longer
+      describe one process. The rest of the runner assumes one process per segment as well (parse_stats keeps
+      the last job only), so this mode is not made more exact here, only left as it was.
+    For a multi-PDU harness the estimate overcounts, and nothing marks the number as an estimate: a killed
+    segment is wall_timeout (runner exit 2) or salvaged (timing_valid false), but metrics.py still reads
+    cases_total of a plain wall_timeout run as is."""
+    final = triage.final_execs(log) if one_process else None
+    if final is not None:
+        return final
+    return max(stats.get("execs", 0), valid["inputs"] if valid else 0)
+
+
 def run_target(target, args, run_dir, run_meta, env):
     name = target["name"]
     tdir = run_dir / name
@@ -232,8 +267,7 @@ def run_target(target, args, run_dir, run_meta, env):
         if result["class"] == "wall_timeout":
             result["warnings"].append("incomplete_run: process exceeded wall-clock limit or was killed")
         valid = read_valid(stats_path)
-        seg_cases = max(result["stats"].get("execs", 0), valid["inputs"] if valid else 0)
-        cases_done += seg_cases
+        cases_done += segment_cases(log, result["stats"], valid, runs_one_process(args.libfuzzer_arg))
 
         record = {"schema": RECORD_SCHEMA, "run_id": run_meta["run_id"], "target": name,
                   "layer": target["layer"], "segment": segment, "mode": args.mode,

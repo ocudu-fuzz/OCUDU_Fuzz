@@ -40,7 +40,7 @@
 | `UBSAN_OPTIONS` | `exitcode=86:halt_on_error=1:print_stacktrace=1:symbolize=1` | 빌드도 `-fno-sanitize-recover=undefined` |
 | libFuzzer | `-timeout=5 -rss_limit_mb=2048 -max_len=4096 -error_exitcode=77 -timeout_exitcode=70 -print_final_stats=1 -artifact_prefix=<run>/<target>/artifacts/ -seed=<n>` | `runner/run.py` 인자로 조정 가능 |
 | 시간 | `-max_total_time=<남은 시간>`, 러너는 +30초 뒤 강제 종료 | |
-| 케이스 예산 | `--runs N` 이면 `-runs=<남은 케이스>`. 재시작해도 합계 N 을 지킨다 (시드 실행 포함, 크래시 입력 때문에 최대 수십 건 초과 가능) | R4 "케이스 수" |
+| 케이스 예산 | `--runs N` 이면 `-runs=<남은 케이스>`. 재시작해도 합계 N 을 지킨다 (시드 실행 포함, 크래시 입력 때문에 최대 수십 건 초과 가능). 케이스 수(`cases_total`)는 libFuzzer 가 센 실행 수(`stat::number_of_executed_units`)다. `valid.inputs` 는 실행 수로 쓰지 않는다 (하니스가 입력 하나에서 `count_input()` 을 여러 번 부를 수 있음). 로그에 final stats 가 없는 segment(kill 등)와 `--libfuzzer-arg` 로 `-jobs`·`-workers`·`-fork`(0 이 아닌 값)를 준 실행만 이전처럼 `parse_stats()` 가 읽은 실행 수와 `valid.inputs` 중 큰 값으로 추정한다 | R4 "케이스 수". 러너 구현 설명 (`run.py` `segment_cases`) |
 | valid 보고 | `OCUDU_FUZZ_STATS_FILE=<run>/<target>/logs/segment-NNN.valid.bin` — `count_input()` 이 이 파일을 mmap 해 {inputs, accepted} uint64 2개를 갱신 | 크래시로 죽어도 값이 남음 |
 | 실험 seed | `experiment.py`: rep k 의 `--seed` = `base_seed + seed_stride × k`(기본 stride 1,000,000, 모든 arm 동일), segment n 의 libFuzzer `-seed` = rep seed + n. 이전(~2026-10-23)에는 stride 1,000 | `runner/README.md` "시간 예산 실험". 실제 parallel·libFuzzer 값·budget 은 `run.json`/`experiment.json` 에 기록 |
 | mutation 보고 (**v1.2 H11, D21**) | `OCUDU_FUZZ_MUTATION_STATS_FILE=<run>/<target>/logs/segment-NNN.mutation.bin` — `count_mutation()` 이 이 파일을 mmap 해 {calls, fallback} uint64 2개를 갱신. **H10 의 `…valid.bin`(16바이트) 과 별개 파일** | R4 "fallback ratio". 호출하지 않는 바이너리(baseline 등)는 값 없음(`null`) |

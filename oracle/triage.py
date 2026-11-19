@@ -310,6 +310,23 @@ def parse_stats(log):
     return stats
 
 
+def final_execs(log):
+    """Executed inputs as counted by libFuzzer itself (final stats, stat::number_of_executed_units) when the log
+    holds exactly one such line, else None.
+
+    One libFuzzer process prints the line once, when it ends on its own with -print_final_stats=1. Measured with
+    r1_contract_probe for the ten selftest modes (normal end and each finding class).
+    None means the log is not one complete count:
+    - no line: the process was killed, or it left through a path that prints no stats (for example
+      -exit_on_item, or a later -print_final_stats=0 in --libfuzzer-arg). parse_stats() then only has the last
+      status line, which can lag behind the real count.
+    - several lines: with -jobs=N the parent copies each job's log into its own output (measured with -jobs=2:
+      one line per job). A job that was killed leaves no line, so the lines cannot be trusted to add up to the
+      whole segment."""
+    counts = [int(value) for key, value in STAT_RE.findall(log) if key == "number_of_executed_units"]
+    return counts[0] if len(counts) == 1 else None
+
+
 def triage(exit_code, log, known=None):
     cls, kind, warnings = classify(exit_code, log)
     result = {"exit_code": exit_code, "class": cls, "kind": kind, "frames": [], "stack_hash": None,

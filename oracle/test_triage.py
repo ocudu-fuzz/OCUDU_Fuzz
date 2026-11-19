@@ -258,5 +258,34 @@ class TrueTimeoutTests(unittest.TestCase):
                 self.assertEqual(r["kind"], "ubsan:signed-integer-overflow")
 
 
+class FinalExecs(unittest.TestCase):
+    """final_execs() tells the exact libFuzzer count apart from the last-status-line fallback of parse_stats()."""
+
+    STATUS = "#64\tpulse  cov: 10 ft: 12 corp: 3/9b lim: 4 exec/s: 32 rss: 30Mb\n"
+
+    def test_final_stats_give_the_count(self):
+        log = START + self.STATUS + "stat::number_of_executed_units: 100\nstat::average_exec_per_sec:     50\n"
+        self.assertEqual(triage.final_execs(log), 100)
+        self.assertEqual(triage.parse_stats(log)["execs"], 100)
+
+    def test_status_line_alone_is_not_a_final_count(self):
+        log = START + self.STATUS
+        self.assertIsNone(triage.final_execs(log))
+        self.assertEqual(triage.parse_stats(log)["execs"], 64)
+
+    def test_no_stats_at_all(self):
+        self.assertIsNone(triage.final_execs(""))
+        self.assertIsNone(triage.final_execs("stat::peak_rss_mb: 30\n"))
+
+    def test_several_final_stats_blocks_are_not_one_count(self):
+        # -jobs=2: the parent copies each job's log, so the log holds one final-stats block per job. A killed job
+        # would leave none, so the blocks are never taken as the count of the whole segment.
+        job = "================== Job %d exited with exit code 0 ============\n" + self.STATUS \
+            + "stat::number_of_executed_units: %d\nstat::peak_rss_mb: 30\n"
+        log = job % (0, 40) + job % (1, 25)
+        self.assertIsNone(triage.final_execs(log))
+        self.assertEqual(triage.parse_stats(log)["execs"], 25)      # parse_stats keeps the last job only
+
+
 if __name__ == "__main__":
     unittest.main()
