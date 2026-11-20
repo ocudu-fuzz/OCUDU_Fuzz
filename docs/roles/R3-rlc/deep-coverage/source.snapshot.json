@@ -1,0 +1,98 @@
+{
+  "schema": "r3-deep-source-snapshot/v1",
+  "base_commit": "f74d43b5efb6c4321ba9122cace919a0b5c2463d",
+  "ocudu_commit": "ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d",
+  "imports": [
+    {
+      "pr": 65,
+      "commit": "ff50b776fb0bb43701cb9f679efc20865e2f056f",
+      "path": "harness/rlc/CMakeLists.txt",
+      "sha256": "5fde7668a9ecbd59d8d83651eec177105b937f07f54cda89d1f95be164c5aa4c"
+    },
+    {
+      "pr": 65,
+      "commit": "ff50b776fb0bb43701cb9f679efc20865e2f056f",
+      "path": "harness/rlc/rlc_um_rx_fuzzer.cpp",
+      "sha256": "e827247600757b2494f7926526ecc4855af70ba17c50dfca02da86f60324ab8a"
+    },
+    {
+      "pr": 71,
+      "commit": "8bd313f51769d7214163314ca98dde7e75be224a",
+      "path": "harness/rlc/um_rx_seq/CMakeLists.txt",
+      "sha256": "04e291c01cfe8e1bde7c1d91f000c85506b06ebc817bc3edb436cab88b759f68"
+    },
+    {
+      "pr": 71,
+      "commit": "8bd313f51769d7214163314ca98dde7e75be224a",
+      "path": "harness/rlc/um_rx_seq/README.md",
+      "sha256": "1ddf8ce22edfeed0a4e3c710a0d86961069836036c0e938d64c8650aa1d61d59"
+    },
+    {
+      "pr": 71,
+      "commit": "8bd313f51769d7214163314ca98dde7e75be224a",
+      "path": "harness/rlc/um_rx_seq/rlc_um_rx_seq_fuzzer.cpp",
+      "sha256": "10f83b2e3bfe9bf0079a014ecc96ddf7135c67a71c6a70707e0d7d45b14df076"
+    },
+    {
+      "pr": 71,
+      "commit": "8bd313f51769d7214163314ca98dde7e75be224a",
+      "path": "harness/rlc/um_rx_seq/tlv_seed_gen.py",
+      "sha256": "95886808fa9a2e07050c98f3f8143f4ae3c5e9ac0982b6ed4033df9a121b44dc"
+    },
+    {
+      "pr": 72,
+      "commit": "e9da9569d0b2795e56babd05342da2af03bb6b1d",
+      "path": "harness/rlc/am_rx/CMakeLists.txt",
+      "sha256": "104618ad82e615683e60568e598b25b906d218f81d030dc61900e01bd7dfe317"
+    },
+    {
+      "pr": 72,
+      "commit": "e9da9569d0b2795e56babd05342da2af03bb6b1d",
+      "path": "harness/rlc/am_rx/README.md",
+      "sha256": "6d7feea07f6e28f901867dd6cc9821c7f395931e9f3a31fc1e7f513f1d31b9a3"
+    },
+    {
+      "pr": 72,
+      "commit": "e9da9569d0b2795e56babd05342da2af03bb6b1d",
+      "path": "harness/rlc/am_rx/rlc_am_rx_fuzzer.cpp",
+      "sha256": "6c5c84b160a36700085d3edbcc1dad580bf95ae920fcb03b4292e7635aaf7e91"
+    },
+    {
+      "pr": 73,
+      "commit": "62588b0bb0dd815920bb8973ee048707b36b5973",
+      "path": "harness/mac/ul_rx/CMakeLists.txt",
+      "sha256": "69b5218408c01c196d4dff87859b7d8689af7f4d390204aa67f3d548b578f4c3"
+    },
+    {
+      "pr": 73,
+      "commit": "62588b0bb0dd815920bb8973ee048707b36b5973",
+      "path": "harness/mac/ul_rx/README.md",
+      "sha256": "ec0d9bd8d0f3d00a15b874f29dd30717c8bf00f30e702445b812e89fe3cede5e"
+    },
+    {
+      "pr": 73,
+      "commit": "62588b0bb0dd815920bb8973ee048707b36b5973",
+      "path": "harness/mac/ul_rx/mac_ul_rx_fuzzer.cpp",
+      "sha256": "8d87fe1561df4e813cecad26a6113215ce7c117ee441b85e1bfca572f1383a1f"
+    },
+    {
+      "pr": 76,
+      "commit": "70d871d83bbbca598ae89fa82ba492434eb2eaa5",
+      "path": "harness/rlc/am_tx/CMakeLists.txt",
+      "sha256": "fbf22fb0f8e9a535cf5e9522d5e9b31bdb9544969b429a73d58c68c7724b2c56"
+    },
+    {
+      "pr": 76,
+      "commit": "70d871d83bbbca598ae89fa82ba492434eb2eaa5",
+      "path": "harness/rlc/am_tx/README.md",
+      "sha256": "78bf7fdf2a0addd64765db3e853a399ad341a1e056cf9cffba4f7ea1bdcdc64e"
+    },
+    {
+      "pr": 76,
+      "commit": "70d871d83bbbca598ae89fa82ba492434eb2eaa5",
+      "path": "harness/rlc/am_tx/rlc_am_status_tx_fuzzer.cpp",
+      "sha256": "03da40767e7b200c3fd9c7f8ace7a68fbd15cd141273827ee1f0c5fc168eead1"
+    }
+  ],
+  "source_changes": "Exact upstream branch files only; independent local experiment snapshot, not a merge or official harness registration."
+}

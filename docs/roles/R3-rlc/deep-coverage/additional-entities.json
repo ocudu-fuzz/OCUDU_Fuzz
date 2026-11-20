@@ -1,0 +1,1242 @@
+{
+  "ocudu_commit": "ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d",
+  "project_commit": "77914fe0442b97afa191b88c91f1ab96e724739c",
+  "corpora": {
+    "files-rlc_am_data_sn12_fuzzer": {
+      "source": "corpus/rlc/rlc_am_data_sn12_fuzzer",
+      "inputs": [
+        {
+          "name": "full",
+          "size": 3,
+          "sha256": "b445d01d9b42313675bfc66e9faceb325f9ea6c0fc81533e1521bcae04c97cdb"
+        },
+        {
+          "name": "poll",
+          "size": 3,
+          "sha256": "c1a4b641cec87e31fcaedba3092c99036fc7c7c72f44123d3f41a9a5acdf05fb"
+        }
+      ]
+    },
+    "empty": {
+      "source": null,
+      "inputs": [
+        {
+          "name": "zero",
+          "size": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    "files-rlc_am_data_sn18_fuzzer": {
+      "source": "corpus/rlc/rlc_am_data_sn18_fuzzer",
+      "inputs": [
+        {
+          "name": "full",
+          "size": 4,
+          "sha256": "f89b6e0f9f7f6d6ea41ce9217da2d7cb18b7e70234be008cee12549602ba557d"
+        },
+        {
+          "name": "poll",
+          "size": 4,
+          "sha256": "b44f0916e7c4c2c92155437a23205a2d6878c5df30318e5e2cbbeef0b1dbc4c8"
+        }
+      ]
+    },
+    "files-rlc_am_status_sn18_fuzzer": {
+      "source": "corpus/rlc/rlc_am_status_sn18_fuzzer",
+      "inputs": [
+        {
+          "name": "ack_only",
+          "size": 3,
+          "sha256": "709e80c88487a2411e1ee4dfb9f22a861492d20c4765150c0c794abd70f8147c"
+        },
+        {
+          "name": "one_nack",
+          "size": 6,
+          "sha256": "ed8c6c4cd690ecb732d108f6541b1cbb2be69f773ef6e71858632a3b5402de21"
+        }
+      ]
+    },
+    "files-mac_ul_sch_pdu_fuzzer": {
+      "source": "corpus/mac/mac_ul_sch_pdu_fuzzer",
+      "inputs": [
+        {
+          "name": "ccch48_lcid52.bin",
+          "size": 7,
+          "sha256": "9085481a01897d5012c9760876fd7fdb37592cfaeefe9f891ef60e6913682f07"
+        },
+        {
+          "name": "ccch64_lcid0.bin",
+          "size": 9,
+          "sha256": "eee1b4b9c07feafd2e0c2679d065e28fbebeaea3aba258d12eeb260acc04dab5"
+        },
+        {
+          "name": "padding_lcid63.bin",
+          "size": 5,
+          "sha256": "708f0585f4b9bf3a2bf06b9b49c9654573dd4c5e8df4bb40603d0d57a9168fde"
+        },
+        {
+          "name": "sdu_lcid1_f0_l3.bin",
+          "size": 5,
+          "sha256": "8bcd45cfddee13fae6d1ba8de6771b5aba6e31e69bc6751edb7a1163d9731d24"
+        },
+        {
+          "name": "sdu_lcid3_f1_l16.bin",
+          "size": 19,
+          "sha256": "ad80b7a7d852fcb575132820e13f00337fd4872be48205f25ab5e12deced628d"
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "label": "rlc_am_data_sn12_fuzzer",
+      "binary": "rlc_am_data_sn12_fuzzer",
+      "scope": "lib/rlc",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "files-rlc_am_data_sn12_fuzzer"
+    },
+    {
+      "label": "rlc_am_rx_sn12_fuzzer",
+      "binary": "rlc_am_rx_sn12_fuzzer",
+      "scope": "lib/rlc",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "files-rlc_am_data_sn12_fuzzer"
+    },
+    {
+      "label": "empty-rlc_am_rx_sn12_fuzzer",
+      "binary": "rlc_am_rx_sn12_fuzzer",
+      "scope": "lib/rlc",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "empty"
+    },
+    {
+      "label": "rlc_am_data_sn18_fuzzer",
+      "binary": "rlc_am_data_sn18_fuzzer",
+      "scope": "lib/rlc",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "files-rlc_am_data_sn18_fuzzer"
+    },
+    {
+      "label": "rlc_am_rx_sn18_fuzzer",
+      "binary": "rlc_am_rx_sn18_fuzzer",
+      "scope": "lib/rlc",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "files-rlc_am_data_sn18_fuzzer"
+    },
+    {
+      "label": "empty-rlc_am_rx_sn18_fuzzer",
+      "binary": "rlc_am_rx_sn18_fuzzer",
+      "scope": "lib/rlc",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "empty"
+    },
+    {
+      "label": "rlc_am_status_sn18_fuzzer",
+      "binary": "rlc_am_status_sn18_fuzzer",
+      "scope": "lib/rlc",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "files-rlc_am_status_sn18_fuzzer"
+    },
+    {
+      "label": "rlc_am_status_tx_fuzzer",
+      "binary": "rlc_am_status_tx_fuzzer",
+      "scope": "lib/rlc",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "files-rlc_am_status_sn18_fuzzer"
+    },
+    {
+      "label": "empty-rlc_am_status_tx_fuzzer",
+      "binary": "rlc_am_status_tx_fuzzer",
+      "scope": "lib/rlc",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "empty"
+    },
+    {
+      "label": "mac_ul_sch_pdu_fuzzer",
+      "binary": "mac_ul_sch_pdu_fuzzer",
+      "scope": "lib/mac",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "files-mac_ul_sch_pdu_fuzzer"
+    },
+    {
+      "label": "mac_ul_rx_ue_fuzzer",
+      "binary": "mac_ul_rx_ue_fuzzer",
+      "scope": "lib/mac",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "files-mac_ul_sch_pdu_fuzzer"
+    },
+    {
+      "label": "empty-mac_ul_rx_ue_fuzzer",
+      "binary": "mac_ul_rx_ue_fuzzer",
+      "scope": "lib/mac",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "empty"
+    },
+    {
+      "label": "mac_ul_rx_msg3_fuzzer",
+      "binary": "mac_ul_rx_msg3_fuzzer",
+      "scope": "lib/mac",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "files-mac_ul_sch_pdu_fuzzer"
+    },
+    {
+      "label": "empty-mac_ul_rx_msg3_fuzzer",
+      "binary": "mac_ul_rx_msg3_fuzzer",
+      "scope": "lib/mac",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "empty"
+    },
+    {
+      "label": "mac_ul_rx_msga_fuzzer",
+      "binary": "mac_ul_rx_msga_fuzzer",
+      "scope": "lib/mac",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "files-mac_ul_sch_pdu_fuzzer"
+    },
+    {
+      "label": "empty-mac_ul_rx_msga_fuzzer",
+      "binary": "mac_ul_rx_msga_fuzzer",
+      "scope": "lib/mac",
+      "description": "Fixed project fixtures, or one zero-byte input for control.",
+      "corpus": "empty"
+    }
+  ],
+  "comparison_plan": {
+    "schema": "r3-deep-comparison/v1",
+    "comparisons": [
+      {
+        "label": "parser-rlc_am_rx_sn12_fuzzer",
+        "before": "rlc_am_data_sn12_fuzzer",
+        "after": "rlc_am_rx_sn12_fuzzer",
+        "files": [
+          "lib/rlc/rlc_am_pdu.h",
+          "lib/rlc/rlc_rx_am_entity.cpp"
+        ],
+        "description": "Common parser and linked entity on identical files."
+      },
+      {
+        "label": "parser-rlc_am_rx_sn18_fuzzer",
+        "before": "rlc_am_data_sn18_fuzzer",
+        "after": "rlc_am_rx_sn18_fuzzer",
+        "files": [
+          "lib/rlc/rlc_am_pdu.h",
+          "lib/rlc/rlc_rx_am_entity.cpp"
+        ],
+        "description": "Common parser and linked entity on identical files."
+      },
+      {
+        "label": "parser-rlc_am_status_tx_fuzzer",
+        "before": "rlc_am_status_sn18_fuzzer",
+        "after": "rlc_am_status_tx_fuzzer",
+        "files": [
+          "lib/rlc/rlc_am_pdu.cpp",
+          "lib/rlc/rlc_tx_am_entity.cpp"
+        ],
+        "description": "Common parser and linked entity on identical files."
+      },
+      {
+        "label": "parser-mac_ul_rx_ue_fuzzer",
+        "before": "mac_ul_sch_pdu_fuzzer",
+        "after": "mac_ul_rx_ue_fuzzer",
+        "files": [
+          "lib/mac/mac_ul/mac_ul_sch_pdu.cpp",
+          "lib/mac/mac_ul/pdu_rx_handler.cpp"
+        ],
+        "description": "Common parser and linked entity on identical files."
+      },
+      {
+        "label": "parser-mac_ul_rx_msg3_fuzzer",
+        "before": "mac_ul_sch_pdu_fuzzer",
+        "after": "mac_ul_rx_msg3_fuzzer",
+        "files": [
+          "lib/mac/mac_ul/mac_ul_sch_pdu.cpp",
+          "lib/mac/mac_ul/pdu_rx_handler.cpp"
+        ],
+        "description": "Common parser and linked entity on identical files."
+      },
+      {
+        "label": "parser-mac_ul_rx_msga_fuzzer",
+        "before": "mac_ul_sch_pdu_fuzzer",
+        "after": "mac_ul_rx_msga_fuzzer",
+        "files": [
+          "lib/mac/mac_ul/mac_ul_sch_pdu.cpp",
+          "lib/mac/mac_ul/pdu_rx_handler.cpp"
+        ],
+        "description": "Common parser and linked entity on identical files."
+      }
+    ],
+    "entities": [
+      {
+        "label": "entity-rlc_am_rx_sn12_fuzzer",
+        "control": "empty-rlc_am_rx_sn12_fuzzer",
+        "case": "rlc_am_rx_sn12_fuzzer",
+        "file": "lib/rlc/rlc_rx_am_entity.cpp",
+        "description": "Same entity with setup control and project fixtures."
+      },
+      {
+        "label": "entity-rlc_am_rx_sn18_fuzzer",
+        "control": "empty-rlc_am_rx_sn18_fuzzer",
+        "case": "rlc_am_rx_sn18_fuzzer",
+        "file": "lib/rlc/rlc_rx_am_entity.cpp",
+        "description": "Same entity with setup control and project fixtures."
+      },
+      {
+        "label": "entity-rlc_am_status_tx_fuzzer",
+        "control": "empty-rlc_am_status_tx_fuzzer",
+        "case": "rlc_am_status_tx_fuzzer",
+        "file": "lib/rlc/rlc_tx_am_entity.cpp",
+        "description": "Same entity with setup control and project fixtures."
+      },
+      {
+        "label": "entity-mac_ul_rx_ue_fuzzer",
+        "control": "empty-mac_ul_rx_ue_fuzzer",
+        "case": "mac_ul_rx_ue_fuzzer",
+        "file": "lib/mac/mac_ul/pdu_rx_handler.cpp",
+        "description": "Same entity with setup control and project fixtures."
+      },
+      {
+        "label": "entity-mac_ul_rx_msg3_fuzzer",
+        "control": "empty-mac_ul_rx_msg3_fuzzer",
+        "case": "mac_ul_rx_msg3_fuzzer",
+        "file": "lib/mac/mac_ul/pdu_rx_handler.cpp",
+        "description": "Same entity with setup control and project fixtures."
+      },
+      {
+        "label": "entity-mac_ul_rx_msga_fuzzer",
+        "control": "empty-mac_ul_rx_msga_fuzzer",
+        "case": "mac_ul_rx_msga_fuzzer",
+        "file": "lib/mac/mac_ul/pdu_rx_handler.cpp",
+        "description": "Same entity with setup control and project fixtures."
+      }
+    ]
+  },
+  "results": {
+    "comparisons": [
+      {
+        "file": "lib/rlc/rlc_am_pdu.h",
+        "before_label": "rlc_am_data_sn12_fuzzer",
+        "after_label": "rlc_am_rx_sn12_fuzzer",
+        "status": "comparable",
+        "common_instrumented": 136,
+        "common_before_covered": 23,
+        "common_after_covered": 27,
+        "new_covered": 4,
+        "lost_covered": 0,
+        "additional_covered": 4,
+        "before_summary": {
+          "lines": {
+            "covered": 23,
+            "count": 136,
+            "percent": 16.911764705882355
+          },
+          "branches": {
+            "covered": 8,
+            "count": 30,
+            "percent": 26.666666666666668
+          },
+          "functions": {
+            "covered": 2,
+            "count": 11,
+            "percent": 18.181818181818183
+          },
+          "instantiations": {
+            "covered": 2,
+            "count": 11,
+            "percent": 18.181818181818183
+          }
+        },
+        "after_summary": {
+          "lines": {
+            "covered": 27,
+            "count": 176,
+            "percent": 15.340909090909092
+          },
+          "branches": {
+            "covered": 10,
+            "count": 56,
+            "percent": 17.857142857142858
+          },
+          "functions": {
+            "covered": 4,
+            "count": 19,
+            "percent": 21.052631578947366
+          },
+          "instantiations": {
+            "covered": 4,
+            "count": 19,
+            "percent": 21.052631578947366
+          }
+        }
+      },
+      {
+        "file": "lib/rlc/rlc_rx_am_entity.cpp",
+        "before_label": "rlc_am_data_sn12_fuzzer",
+        "after_label": "rlc_am_rx_sn12_fuzzer",
+        "status": "not_instrumented_in_both",
+        "common_instrumented": null,
+        "common_before_covered": null,
+        "common_after_covered": null,
+        "new_covered": null,
+        "lost_covered": null,
+        "additional_covered": null,
+        "before_summary": null,
+        "after_summary": {
+          "lines": {
+            "covered": 192,
+            "count": 514,
+            "percent": 37.35408560311284
+          },
+          "branches": {
+            "covered": 50,
+            "count": 254,
+            "percent": 19.68503937007874
+          },
+          "functions": {
+            "covered": 12,
+            "count": 21,
+            "percent": 57.14285714285714
+          },
+          "instantiations": {
+            "covered": 12,
+            "count": 21,
+            "percent": 57.14285714285714
+          }
+        }
+      },
+      {
+        "file": "lib/rlc/rlc_am_pdu.h",
+        "before_label": "rlc_am_data_sn18_fuzzer",
+        "after_label": "rlc_am_rx_sn18_fuzzer",
+        "status": "comparable",
+        "common_instrumented": 136,
+        "common_before_covered": 28,
+        "common_after_covered": 32,
+        "new_covered": 4,
+        "lost_covered": 0,
+        "additional_covered": 4,
+        "before_summary": {
+          "lines": {
+            "covered": 28,
+            "count": 136,
+            "percent": 20.588235294117645
+          },
+          "branches": {
+            "covered": 11,
+            "count": 30,
+            "percent": 36.666666666666664
+          },
+          "functions": {
+            "covered": 2,
+            "count": 11,
+            "percent": 18.181818181818183
+          },
+          "instantiations": {
+            "covered": 2,
+            "count": 11,
+            "percent": 18.181818181818183
+          }
+        },
+        "after_summary": {
+          "lines": {
+            "covered": 32,
+            "count": 176,
+            "percent": 18.181818181818183
+          },
+          "branches": {
+            "covered": 13,
+            "count": 56,
+            "percent": 23.214285714285715
+          },
+          "functions": {
+            "covered": 4,
+            "count": 19,
+            "percent": 21.052631578947366
+          },
+          "instantiations": {
+            "covered": 4,
+            "count": 19,
+            "percent": 21.052631578947366
+          }
+        }
+      },
+      {
+        "file": "lib/rlc/rlc_rx_am_entity.cpp",
+        "before_label": "rlc_am_data_sn18_fuzzer",
+        "after_label": "rlc_am_rx_sn18_fuzzer",
+        "status": "not_instrumented_in_both",
+        "common_instrumented": null,
+        "common_before_covered": null,
+        "common_after_covered": null,
+        "new_covered": null,
+        "lost_covered": null,
+        "additional_covered": null,
+        "before_summary": null,
+        "after_summary": {
+          "lines": {
+            "covered": 205,
+            "count": 514,
+            "percent": 39.88326848249027
+          },
+          "branches": {
+            "covered": 51,
+            "count": 254,
+            "percent": 20.078740157480315
+          },
+          "functions": {
+            "covered": 15,
+            "count": 21,
+            "percent": 71.42857142857143
+          },
+          "instantiations": {
+            "covered": 15,
+            "count": 21,
+            "percent": 71.42857142857143
+          }
+        }
+      },
+      {
+        "file": "lib/rlc/rlc_am_pdu.cpp",
+        "before_label": "rlc_am_status_sn18_fuzzer",
+        "after_label": "rlc_am_status_tx_fuzzer",
+        "status": "comparable",
+        "common_instrumented": 383,
+        "common_before_covered": 66,
+        "common_after_covered": 66,
+        "new_covered": 0,
+        "lost_covered": 0,
+        "additional_covered": 0,
+        "before_summary": {
+          "lines": {
+            "covered": 66,
+            "count": 383,
+            "percent": 17.232375979112273
+          },
+          "branches": {
+            "covered": 17,
+            "count": 138,
+            "percent": 12.318840579710146
+          },
+          "functions": {
+            "covered": 7,
+            "count": 14,
+            "percent": 50
+          },
+          "instantiations": {
+            "covered": 7,
+            "count": 14,
+            "percent": 50
+          }
+        },
+        "after_summary": {
+          "lines": {
+            "covered": 66,
+            "count": 383,
+            "percent": 17.232375979112273
+          },
+          "branches": {
+            "covered": 17,
+            "count": 138,
+            "percent": 12.318840579710146
+          },
+          "functions": {
+            "covered": 7,
+            "count": 14,
+            "percent": 50
+          },
+          "instantiations": {
+            "covered": 7,
+            "count": 14,
+            "percent": 50
+          }
+        }
+      },
+      {
+        "file": "lib/rlc/rlc_tx_am_entity.cpp",
+        "before_label": "rlc_am_status_sn18_fuzzer",
+        "after_label": "rlc_am_status_tx_fuzzer",
+        "status": "not_instrumented_in_both",
+        "common_instrumented": null,
+        "common_before_covered": null,
+        "common_after_covered": null,
+        "new_covered": null,
+        "lost_covered": null,
+        "additional_covered": null,
+        "before_summary": null,
+        "after_summary": {
+          "lines": {
+            "covered": 287,
+            "count": 952,
+            "percent": 30.14705882352941
+          },
+          "branches": {
+            "covered": 71,
+            "count": 364,
+            "percent": 19.505494505494507
+          },
+          "functions": {
+            "covered": 21,
+            "count": 36,
+            "percent": 58.333333333333336
+          },
+          "instantiations": {
+            "covered": 21,
+            "count": 36,
+            "percent": 58.333333333333336
+          }
+        }
+      },
+      {
+        "file": "lib/mac/mac_ul/mac_ul_sch_pdu.cpp",
+        "before_label": "mac_ul_sch_pdu_fuzzer",
+        "after_label": "mac_ul_rx_ue_fuzzer",
+        "status": "comparable",
+        "common_instrumented": 72,
+        "common_before_covered": 47,
+        "common_after_covered": 47,
+        "new_covered": 0,
+        "lost_covered": 0,
+        "additional_covered": 0,
+        "before_summary": {
+          "lines": {
+            "covered": 47,
+            "count": 72,
+            "percent": 65.27777777777779
+          },
+          "branches": {
+            "covered": 17,
+            "count": 24,
+            "percent": 70.83333333333334
+          },
+          "functions": {
+            "covered": 3,
+            "count": 4,
+            "percent": 75
+          },
+          "instantiations": {
+            "covered": 3,
+            "count": 4,
+            "percent": 75
+          }
+        },
+        "after_summary": {
+          "lines": {
+            "covered": 47,
+            "count": 72,
+            "percent": 65.27777777777779
+          },
+          "branches": {
+            "covered": 17,
+            "count": 24,
+            "percent": 70.83333333333334
+          },
+          "functions": {
+            "covered": 3,
+            "count": 4,
+            "percent": 75
+          },
+          "instantiations": {
+            "covered": 3,
+            "count": 4,
+            "percent": 75
+          }
+        }
+      },
+      {
+        "file": "lib/mac/mac_ul/pdu_rx_handler.cpp",
+        "before_label": "mac_ul_sch_pdu_fuzzer",
+        "after_label": "mac_ul_rx_ue_fuzzer",
+        "status": "not_instrumented_in_both",
+        "common_instrumented": null,
+        "common_before_covered": null,
+        "common_after_covered": null,
+        "new_covered": null,
+        "lost_covered": null,
+        "additional_covered": null,
+        "before_summary": null,
+        "after_summary": {
+          "lines": {
+            "covered": 76,
+            "count": 391,
+            "percent": 19.437340153452684
+          },
+          "branches": {
+            "covered": 32,
+            "count": 178,
+            "percent": 17.97752808988764
+          },
+          "functions": {
+            "covered": 8,
+            "count": 22,
+            "percent": 36.36363636363637
+          },
+          "instantiations": {
+            "covered": 8,
+            "count": 22,
+            "percent": 36.36363636363637
+          }
+        }
+      },
+      {
+        "file": "lib/mac/mac_ul/mac_ul_sch_pdu.cpp",
+        "before_label": "mac_ul_sch_pdu_fuzzer",
+        "after_label": "mac_ul_rx_msg3_fuzzer",
+        "status": "comparable",
+        "common_instrumented": 72,
+        "common_before_covered": 47,
+        "common_after_covered": 47,
+        "new_covered": 0,
+        "lost_covered": 0,
+        "additional_covered": 0,
+        "before_summary": {
+          "lines": {
+            "covered": 47,
+            "count": 72,
+            "percent": 65.27777777777779
+          },
+          "branches": {
+            "covered": 17,
+            "count": 24,
+            "percent": 70.83333333333334
+          },
+          "functions": {
+            "covered": 3,
+            "count": 4,
+            "percent": 75
+          },
+          "instantiations": {
+            "covered": 3,
+            "count": 4,
+            "percent": 75
+          }
+        },
+        "after_summary": {
+          "lines": {
+            "covered": 47,
+            "count": 72,
+            "percent": 65.27777777777779
+          },
+          "branches": {
+            "covered": 17,
+            "count": 24,
+            "percent": 70.83333333333334
+          },
+          "functions": {
+            "covered": 3,
+            "count": 4,
+            "percent": 75
+          },
+          "instantiations": {
+            "covered": 3,
+            "count": 4,
+            "percent": 75
+          }
+        }
+      },
+      {
+        "file": "lib/mac/mac_ul/pdu_rx_handler.cpp",
+        "before_label": "mac_ul_sch_pdu_fuzzer",
+        "after_label": "mac_ul_rx_msg3_fuzzer",
+        "status": "not_instrumented_in_both",
+        "common_instrumented": null,
+        "common_before_covered": null,
+        "common_after_covered": null,
+        "new_covered": null,
+        "lost_covered": null,
+        "additional_covered": null,
+        "before_summary": null,
+        "after_summary": {
+          "lines": {
+            "covered": 86,
+            "count": 391,
+            "percent": 21.994884910485936
+          },
+          "branches": {
+            "covered": 40,
+            "count": 178,
+            "percent": 22.47191011235955
+          },
+          "functions": {
+            "covered": 10,
+            "count": 22,
+            "percent": 45.45454545454545
+          },
+          "instantiations": {
+            "covered": 10,
+            "count": 22,
+            "percent": 45.45454545454545
+          }
+        }
+      },
+      {
+        "file": "lib/mac/mac_ul/mac_ul_sch_pdu.cpp",
+        "before_label": "mac_ul_sch_pdu_fuzzer",
+        "after_label": "mac_ul_rx_msga_fuzzer",
+        "status": "comparable",
+        "common_instrumented": 72,
+        "common_before_covered": 47,
+        "common_after_covered": 47,
+        "new_covered": 0,
+        "lost_covered": 0,
+        "additional_covered": 0,
+        "before_summary": {
+          "lines": {
+            "covered": 47,
+            "count": 72,
+            "percent": 65.27777777777779
+          },
+          "branches": {
+            "covered": 17,
+            "count": 24,
+            "percent": 70.83333333333334
+          },
+          "functions": {
+            "covered": 3,
+            "count": 4,
+            "percent": 75
+          },
+          "instantiations": {
+            "covered": 3,
+            "count": 4,
+            "percent": 75
+          }
+        },
+        "after_summary": {
+          "lines": {
+            "covered": 47,
+            "count": 72,
+            "percent": 65.27777777777779
+          },
+          "branches": {
+            "covered": 17,
+            "count": 24,
+            "percent": 70.83333333333334
+          },
+          "functions": {
+            "covered": 3,
+            "count": 4,
+            "percent": 75
+          },
+          "instantiations": {
+            "covered": 3,
+            "count": 4,
+            "percent": 75
+          }
+        }
+      },
+      {
+        "file": "lib/mac/mac_ul/pdu_rx_handler.cpp",
+        "before_label": "mac_ul_sch_pdu_fuzzer",
+        "after_label": "mac_ul_rx_msga_fuzzer",
+        "status": "not_instrumented_in_both",
+        "common_instrumented": null,
+        "common_before_covered": null,
+        "common_after_covered": null,
+        "new_covered": null,
+        "lost_covered": null,
+        "additional_covered": null,
+        "before_summary": null,
+        "after_summary": {
+          "lines": {
+            "covered": 95,
+            "count": 391,
+            "percent": 24.296675191815854
+          },
+          "branches": {
+            "covered": 41,
+            "count": 178,
+            "percent": 23.03370786516854
+          },
+          "functions": {
+            "covered": 10,
+            "count": 22,
+            "percent": 45.45454545454545
+          },
+          "instantiations": {
+            "covered": 10,
+            "count": 22,
+            "percent": 45.45454545454545
+          }
+        }
+      }
+    ],
+    "entities": [
+      {
+        "file": "lib/rlc/rlc_rx_am_entity.cpp",
+        "before_label": "empty-rlc_am_rx_sn12_fuzzer",
+        "after_label": "rlc_am_rx_sn12_fuzzer",
+        "status": "comparable",
+        "common_instrumented": 499,
+        "common_before_covered": 41,
+        "common_after_covered": 180,
+        "new_covered": 142,
+        "lost_covered": 3,
+        "additional_covered": 142,
+        "before_summary": {
+          "lines": {
+            "covered": 41,
+            "count": 514,
+            "percent": 7.976653696498054
+          },
+          "branches": {
+            "covered": 5,
+            "count": 254,
+            "percent": 1.968503937007874
+          },
+          "functions": {
+            "covered": 3,
+            "count": 21,
+            "percent": 14.285714285714285
+          },
+          "instantiations": {
+            "covered": 3,
+            "count": 21,
+            "percent": 14.285714285714285
+          }
+        },
+        "after_summary": {
+          "lines": {
+            "covered": 192,
+            "count": 514,
+            "percent": 37.35408560311284
+          },
+          "branches": {
+            "covered": 50,
+            "count": 254,
+            "percent": 19.68503937007874
+          },
+          "functions": {
+            "covered": 12,
+            "count": 21,
+            "percent": 57.14285714285714
+          },
+          "instantiations": {
+            "covered": 12,
+            "count": 21,
+            "percent": 57.14285714285714
+          }
+        }
+      },
+      {
+        "file": "lib/rlc/rlc_rx_am_entity.cpp",
+        "before_label": "empty-rlc_am_rx_sn18_fuzzer",
+        "after_label": "rlc_am_rx_sn18_fuzzer",
+        "status": "comparable",
+        "common_instrumented": 499,
+        "common_before_covered": 44,
+        "common_after_covered": 191,
+        "new_covered": 150,
+        "lost_covered": 3,
+        "additional_covered": 150,
+        "before_summary": {
+          "lines": {
+            "covered": 44,
+            "count": 514,
+            "percent": 8.560311284046692
+          },
+          "branches": {
+            "covered": 5,
+            "count": 254,
+            "percent": 1.968503937007874
+          },
+          "functions": {
+            "covered": 3,
+            "count": 21,
+            "percent": 14.285714285714285
+          },
+          "instantiations": {
+            "covered": 3,
+            "count": 21,
+            "percent": 14.285714285714285
+          }
+        },
+        "after_summary": {
+          "lines": {
+            "covered": 205,
+            "count": 514,
+            "percent": 39.88326848249027
+          },
+          "branches": {
+            "covered": 51,
+            "count": 254,
+            "percent": 20.078740157480315
+          },
+          "functions": {
+            "covered": 15,
+            "count": 21,
+            "percent": 71.42857142857143
+          },
+          "instantiations": {
+            "covered": 15,
+            "count": 21,
+            "percent": 71.42857142857143
+          }
+        }
+      },
+      {
+        "file": "lib/rlc/rlc_tx_am_entity.cpp",
+        "before_label": "empty-rlc_am_status_tx_fuzzer",
+        "after_label": "rlc_am_status_tx_fuzzer",
+        "status": "comparable",
+        "common_instrumented": 922,
+        "common_before_covered": 239,
+        "common_after_covered": 263,
+        "new_covered": 24,
+        "lost_covered": 0,
+        "additional_covered": 24,
+        "before_summary": {
+          "lines": {
+            "covered": 248,
+            "count": 952,
+            "percent": 26.05042016806723
+          },
+          "branches": {
+            "covered": 66,
+            "count": 364,
+            "percent": 18.13186813186813
+          },
+          "functions": {
+            "covered": 15,
+            "count": 36,
+            "percent": 41.66666666666667
+          },
+          "instantiations": {
+            "covered": 15,
+            "count": 36,
+            "percent": 41.66666666666667
+          }
+        },
+        "after_summary": {
+          "lines": {
+            "covered": 287,
+            "count": 952,
+            "percent": 30.14705882352941
+          },
+          "branches": {
+            "covered": 71,
+            "count": 364,
+            "percent": 19.505494505494507
+          },
+          "functions": {
+            "covered": 21,
+            "count": 36,
+            "percent": 58.333333333333336
+          },
+          "instantiations": {
+            "covered": 21,
+            "count": 36,
+            "percent": 58.333333333333336
+          }
+        }
+      },
+      {
+        "file": "lib/mac/mac_ul/pdu_rx_handler.cpp",
+        "before_label": "empty-mac_ul_rx_ue_fuzzer",
+        "after_label": "mac_ul_rx_ue_fuzzer",
+        "status": "comparable",
+        "common_instrumented": 365,
+        "common_before_covered": 9,
+        "common_after_covered": 75,
+        "new_covered": 66,
+        "lost_covered": 0,
+        "additional_covered": 66,
+        "before_summary": {
+          "lines": {
+            "covered": 9,
+            "count": 391,
+            "percent": 2.3017902813299234
+          },
+          "branches": {
+            "covered": 0,
+            "count": 178,
+            "percent": 0
+          },
+          "functions": {
+            "covered": 1,
+            "count": 22,
+            "percent": 4.545454545454546
+          },
+          "instantiations": {
+            "covered": 1,
+            "count": 22,
+            "percent": 4.545454545454546
+          }
+        },
+        "after_summary": {
+          "lines": {
+            "covered": 76,
+            "count": 391,
+            "percent": 19.437340153452684
+          },
+          "branches": {
+            "covered": 32,
+            "count": 178,
+            "percent": 17.97752808988764
+          },
+          "functions": {
+            "covered": 8,
+            "count": 22,
+            "percent": 36.36363636363637
+          },
+          "instantiations": {
+            "covered": 8,
+            "count": 22,
+            "percent": 36.36363636363637
+          }
+        }
+      },
+      {
+        "file": "lib/mac/mac_ul/pdu_rx_handler.cpp",
+        "before_label": "empty-mac_ul_rx_msg3_fuzzer",
+        "after_label": "mac_ul_rx_msg3_fuzzer",
+        "status": "comparable",
+        "common_instrumented": 365,
+        "common_before_covered": 9,
+        "common_after_covered": 86,
+        "new_covered": 77,
+        "lost_covered": 0,
+        "additional_covered": 77,
+        "before_summary": {
+          "lines": {
+            "covered": 9,
+            "count": 391,
+            "percent": 2.3017902813299234
+          },
+          "branches": {
+            "covered": 0,
+            "count": 178,
+            "percent": 0
+          },
+          "functions": {
+            "covered": 1,
+            "count": 22,
+            "percent": 4.545454545454546
+          },
+          "instantiations": {
+            "covered": 1,
+            "count": 22,
+            "percent": 4.545454545454546
+          }
+        },
+        "after_summary": {
+          "lines": {
+            "covered": 86,
+            "count": 391,
+            "percent": 21.994884910485936
+          },
+          "branches": {
+            "covered": 40,
+            "count": 178,
+            "percent": 22.47191011235955
+          },
+          "functions": {
+            "covered": 10,
+            "count": 22,
+            "percent": 45.45454545454545
+          },
+          "instantiations": {
+            "covered": 10,
+            "count": 22,
+            "percent": 45.45454545454545
+          }
+        }
+      },
+      {
+        "file": "lib/mac/mac_ul/pdu_rx_handler.cpp",
+        "before_label": "empty-mac_ul_rx_msga_fuzzer",
+        "after_label": "mac_ul_rx_msga_fuzzer",
+        "status": "comparable",
+        "common_instrumented": 365,
+        "common_before_covered": 9,
+        "common_after_covered": 95,
+        "new_covered": 86,
+        "lost_covered": 0,
+        "additional_covered": 86,
+        "before_summary": {
+          "lines": {
+            "covered": 9,
+            "count": 391,
+            "percent": 2.3017902813299234
+          },
+          "branches": {
+            "covered": 0,
+            "count": 178,
+            "percent": 0
+          },
+          "functions": {
+            "covered": 1,
+            "count": 22,
+            "percent": 4.545454545454546
+          },
+          "instantiations": {
+            "covered": 1,
+            "count": 22,
+            "percent": 4.545454545454546
+          }
+        },
+        "after_summary": {
+          "lines": {
+            "covered": 95,
+            "count": 391,
+            "percent": 24.296675191815854
+          },
+          "branches": {
+            "covered": 41,
+            "count": 178,
+            "percent": 23.03370786516854
+          },
+          "functions": {
+            "covered": 10,
+            "count": 22,
+            "percent": 45.45454545454545
+          },
+          "instantiations": {
+            "covered": 10,
+            "count": 22,
+            "percent": 45.45454545454545
+          }
+        }
+      }
+    ]
+  },
+  "input_sha256": {
+    "provenance.json": "6922d47b013b18e9fd4b79103ce6f045ed049a15a5f0e87c19a8523a15d1244d",
+    "manifest.json": "ceeeed12e4e8ee4c2475af680cfe9bc97f42ecf6089a9e19fccc92777fcaa63f",
+    "source-hashes.json": "7695cd841be9bb523b62e4626991c4e64eb768f55172e578733cd2134d9df107",
+    "exports/rlc_am_data_sn12_fuzzer.json": "06302a37f2ab873489d4894cf7dfee6e2abff519b853527692483d01122924fc",
+    "exports/rlc_am_data_sn12_fuzzer.info": "3b1d391695917895fe164aab3adbf9bbdd092048f3d7de4ea8c651261d80b824",
+    "exports/rlc_am_rx_sn12_fuzzer.json": "5472df487ab06c2fd16d75f03d730d9afe7fee4382d4c62eb1b08f142083470f",
+    "exports/rlc_am_rx_sn12_fuzzer.info": "a8f4fc5505ccae11397368f61da2ba179fa47053e911648cba3a30c988b57d9a",
+    "exports/empty-rlc_am_rx_sn12_fuzzer.json": "f0eab8e460fdb89b12be42d2d447951f1214293a20410d717cbc3f4b7cf6bbe6",
+    "exports/empty-rlc_am_rx_sn12_fuzzer.info": "ba2bd9c796b2dcdc1610d79fb369066f955a5d3633cfcb005b1f2d5e50c697bd",
+    "exports/rlc_am_data_sn18_fuzzer.json": "695b5c4418bdd110cdf902f4c48032e6085db48c589e2cf2ea2a3a60f8207b80",
+    "exports/rlc_am_data_sn18_fuzzer.info": "e3e6547bdac4bfdecbc397c40f4412ad0333e8d114e07ae3461b39c5cdf078ec",
+    "exports/rlc_am_rx_sn18_fuzzer.json": "69d23f7569cd42f8e3b6b0eafbde4bf51289ee6ee61b7bff8fa1b4352787b873",
+    "exports/rlc_am_rx_sn18_fuzzer.info": "fd6e93f08f4218fa4207033272e6253b3461057225abd3b78e6175a284f124b5",
+    "exports/empty-rlc_am_rx_sn18_fuzzer.json": "cf33fa8967945580e764a069baf6c2286f75e2cedcde375b326bcdd1fb8a1041",
+    "exports/empty-rlc_am_rx_sn18_fuzzer.info": "282a09eaa7e5477bd6550117fdeb1b8a17014a502581b2a126014c57feca51dd",
+    "exports/rlc_am_status_sn18_fuzzer.json": "4e84b6da791a52773a55608e49952578857d5103803f76c9014fea6ee3a39d20",
+    "exports/rlc_am_status_sn18_fuzzer.info": "a6eccd3577eb6825cd79ee7226c23fa98daa842520bae4be6b8cc1b266fe2ecc",
+    "exports/rlc_am_status_tx_fuzzer.json": "75091fe21013d1059a940503ae8fca554a227eda449a88caccf8d6900783aacc",
+    "exports/rlc_am_status_tx_fuzzer.info": "2c372707816c3d410c986e1b6cb4fc658107a6a122c87548f9bfba06be4b4d6a",
+    "exports/empty-rlc_am_status_tx_fuzzer.json": "47025628320ae342b1716c2d5b54826b924bb54db04eed8d6b36bc0db1fac673",
+    "exports/empty-rlc_am_status_tx_fuzzer.info": "9a58eab1b53aa73d7b88848d0841f2f67fe0a2f27ed324c90de7197802546e86",
+    "exports/mac_ul_sch_pdu_fuzzer.json": "1b5322fbd01a2fdcbacb5d835e949c1479ccc5a57da64d48bf78fccccab8e22a",
+    "exports/mac_ul_sch_pdu_fuzzer.info": "5be8c645e097d792896cdf8b581516a77f6fa49a5b17519c691a88b9adfce566",
+    "exports/mac_ul_rx_ue_fuzzer.json": "059fbc135bedb9a00e5a6bd0a65cfb31d739988b8be4ba9b02f36a56e875f3bb",
+    "exports/mac_ul_rx_ue_fuzzer.info": "543296b467c4c77a2b9298bf49fa40ad3af46d0f90fd075e85c9537737d3d5fa",
+    "exports/empty-mac_ul_rx_ue_fuzzer.json": "93198bd8b554261efc8f2a615230416b815fa2010e5f203b4720c225fead1d75",
+    "exports/empty-mac_ul_rx_ue_fuzzer.info": "56ac3205c65d8ec666ff3892411f9fa3173b83f0b4b9d9a579e330cebb4172d3",
+    "exports/mac_ul_rx_msg3_fuzzer.json": "d80d3beaa78667996af471745307d1c755a2c0358bd6427bd51568da051b8351",
+    "exports/mac_ul_rx_msg3_fuzzer.info": "8535efc1a8627ac122b2073b566d468d3bcab1f193d42d68582b14838a140b70",
+    "exports/empty-mac_ul_rx_msg3_fuzzer.json": "93198bd8b554261efc8f2a615230416b815fa2010e5f203b4720c225fead1d75",
+    "exports/empty-mac_ul_rx_msg3_fuzzer.info": "56ac3205c65d8ec666ff3892411f9fa3173b83f0b4b9d9a579e330cebb4172d3",
+    "exports/mac_ul_rx_msga_fuzzer.json": "51f44e96f96c278996d3863ca9e195e17876aa9d14fef9382b7f009829c2fe0d",
+    "exports/mac_ul_rx_msga_fuzzer.info": "5f8463ed4af2092a16ff22b8ee229487a9ff3d7917018b3d28e5ff4dfe5f3386",
+    "exports/empty-mac_ul_rx_msga_fuzzer.json": "706ddf68e2f6e51d94ea1baa0b7805ffc203324caa0851f32130056fb82fc4e4",
+    "exports/empty-mac_ul_rx_msga_fuzzer.info": "56ac3205c65d8ec666ff3892411f9fa3173b83f0b4b9d9a579e330cebb4172d3",
+    "comparison_plan": "5bea8e5809383ca192e92dcf3e800e2c457bc5cce230b80a184fea8d49226c61",
+    "comparison_tool": "80db6f851bc7c103664cc3f9592ef6a39c1885dbf5b35ccaf131afa146cb2e1f",
+    "analyzer_tool": "18e8e7fcabe9e3c6611969cc2a390421a60bd3e4144d9146e5f5a846e6ca2eeb"
+  }
+}

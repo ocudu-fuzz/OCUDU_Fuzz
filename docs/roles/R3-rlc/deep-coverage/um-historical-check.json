@@ -1,0 +1,518 @@
+{
+  "scope": "UM SN12 historical fixed corpus and zero-byte controls, LLVM per-file counters [covered, total]",
+  "provenance_sha256": "a7c40054ae68714672f88aa8ee0d30a411d853d7379a444dd3c901ca6286b4ff",
+  "replay_plan": {
+    "schema": "r3-deep-replay-plan/v1",
+    "cases": [
+      {
+        "label": "control-parser",
+        "binary": "rlc_um_data_sn12_fuzzer",
+        "scope": "lib/rlc",
+        "corpus_dir": "/tmp/r3-deep-results-20261120/um-history/empty",
+        "description": "one zero-byte control"
+      },
+      {
+        "label": "control-single",
+        "binary": "rlc_um_rx_sn12_fuzzer",
+        "scope": "lib/rlc",
+        "corpus_dir": "/tmp/r3-deep-results-20261120/um-history/empty",
+        "description": "one zero-byte control"
+      },
+      {
+        "label": "control-seq",
+        "binary": "rlc_um_rx_seq_sn12_fuzzer",
+        "scope": "lib/rlc",
+        "corpus_dir": "/tmp/r3-deep-results-20261120/um-history/empty",
+        "description": "one zero-byte control"
+      },
+      {
+        "label": "seed-parser",
+        "binary": "rlc_um_data_sn12_fuzzer",
+        "scope": "lib/rlc",
+        "corpus_dir": "/tmp/r3-deep-source-20261120/corpus/rlc/rlc_um_data_sn12_fuzzer",
+        "description": "11/16 archived inputs; one PDU per input; entity time 50ms"
+      },
+      {
+        "label": "seed-single",
+        "binary": "rlc_um_rx_sn12_fuzzer",
+        "scope": "lib/rlc",
+        "corpus_dir": "/tmp/r3-deep-source-20261120/corpus/rlc/rlc_um_data_sn12_fuzzer",
+        "description": "11/16 archived inputs; one PDU per input; entity time 50ms"
+      },
+      {
+        "label": "seed-seq",
+        "binary": "rlc_um_rx_seq_sn12_fuzzer",
+        "scope": "lib/rlc",
+        "corpus_dir": "/tmp/r3-deep-results-20261120/um-history/seed-wrapped/corpus",
+        "description": "11/16 archived inputs; one PDU per input; entity time 50ms"
+      },
+      {
+        "label": "grown-parser",
+        "binary": "rlc_um_data_sn12_fuzzer",
+        "scope": "lib/rlc",
+        "corpus_dir": "/tmp/r3-map-grown-inputs-20261115/rlc_um_data_sn12_fuzzer",
+        "description": "11/16 archived inputs; one PDU per input; entity time 50ms"
+      },
+      {
+        "label": "grown-single",
+        "binary": "rlc_um_rx_sn12_fuzzer",
+        "scope": "lib/rlc",
+        "corpus_dir": "/tmp/r3-map-grown-inputs-20261115/rlc_um_data_sn12_fuzzer",
+        "description": "11/16 archived inputs; one PDU per input; entity time 50ms"
+      },
+      {
+        "label": "grown-seq",
+        "binary": "rlc_um_rx_seq_sn12_fuzzer",
+        "scope": "lib/rlc",
+        "corpus_dir": "/tmp/r3-deep-results-20261120/um-history/grown-wrapped/corpus",
+        "description": "11/16 archived inputs; one PDU per input; entity time 50ms"
+      }
+    ]
+  },
+  "metrics": {
+    "control-parser": {
+      "rlc_um_pdu.h": {
+        "lines": [
+          13,
+          129
+        ],
+        "branches": [
+          4,
+          38
+        ],
+        "functions": [
+          2,
+          5
+        ]
+      }
+    },
+    "control-single": {
+      "rlc_rx_um_entity.cpp": {
+        "lines": [
+          25,
+          314
+        ],
+        "branches": [
+          2,
+          142
+        ],
+        "functions": [
+          2,
+          10
+        ]
+      },
+      "rlc_um_pdu.h": {
+        "lines": [
+          13,
+          134
+        ],
+        "branches": [
+          4,
+          46
+        ],
+        "functions": [
+          2,
+          7
+        ]
+      }
+    },
+    "control-seq": {
+      "rlc_rx_um_entity.cpp": {
+        "lines": [
+          15,
+          314
+        ],
+        "branches": [
+          1,
+          142
+        ],
+        "functions": [
+          1,
+          10
+        ]
+      },
+      "rlc_um_pdu.h": {
+        "lines": [
+          0,
+          134
+        ],
+        "branches": [
+          0,
+          46
+        ],
+        "functions": [
+          0,
+          7
+        ]
+      }
+    },
+    "seed-parser": {
+      "rlc_um_pdu.h": {
+        "lines": [
+          48,
+          129
+        ],
+        "branches": [
+          25,
+          38
+        ],
+        "functions": [
+          2,
+          5
+        ]
+      }
+    },
+    "seed-single": {
+      "rlc_rx_um_entity.cpp": {
+        "lines": [
+          149,
+          314
+        ],
+        "branches": [
+          45,
+          142
+        ],
+        "functions": [
+          9,
+          10
+        ]
+      },
+      "rlc_um_pdu.h": {
+        "lines": [
+          63,
+          134
+        ],
+        "branches": [
+          30,
+          46
+        ],
+        "functions": [
+          3,
+          7
+        ]
+      }
+    },
+    "seed-seq": {
+      "rlc_rx_um_entity.cpp": {
+        "lines": [
+          149,
+          314
+        ],
+        "branches": [
+          45,
+          142
+        ],
+        "functions": [
+          9,
+          10
+        ]
+      },
+      "rlc_um_pdu.h": {
+        "lines": [
+          63,
+          134
+        ],
+        "branches": [
+          30,
+          46
+        ],
+        "functions": [
+          3,
+          7
+        ]
+      }
+    },
+    "grown-parser": {
+      "rlc_um_pdu.h": {
+        "lines": [
+          54,
+          129
+        ],
+        "branches": [
+          27,
+          38
+        ],
+        "functions": [
+          2,
+          5
+        ]
+      }
+    },
+    "grown-single": {
+      "rlc_rx_um_entity.cpp": {
+        "lines": [
+          149,
+          314
+        ],
+        "branches": [
+          45,
+          142
+        ],
+        "functions": [
+          9,
+          10
+        ]
+      },
+      "rlc_um_pdu.h": {
+        "lines": [
+          69,
+          134
+        ],
+        "branches": [
+          32,
+          46
+        ],
+        "functions": [
+          3,
+          7
+        ]
+      }
+    },
+    "grown-seq": {
+      "rlc_rx_um_entity.cpp": {
+        "lines": [
+          149,
+          314
+        ],
+        "branches": [
+          45,
+          142
+        ],
+        "functions": [
+          9,
+          10
+        ]
+      },
+      "rlc_um_pdu.h": {
+        "lines": [
+          69,
+          134
+        ],
+        "branches": [
+          32,
+          46
+        ],
+        "functions": [
+          3,
+          7
+        ]
+      }
+    }
+  },
+  "inputs_and_exports": [
+    {
+      "label": "control-parser",
+      "input_count": 1,
+      "corpus_manifest_sha256": "735722086a82ba4fb6b8ac5d864cab3c1cbddb0d4cbebe77d8b56be32e79205b",
+      "profdata_sha256": "fcfd67065791b4b72e816c7ce6269d55376eac2215686c8e8fe0689149e86daa",
+      "export_sha256": "3355b60aee3875565818bc1b729ed23473bc32e573a6aa0d3f5bd7e383c80367",
+      "lcov_sha256": "cd4c55862b05c5a70609d5867a322886ad1f9b2028d5b2838d772ee769ebd61f"
+    },
+    {
+      "label": "control-single",
+      "input_count": 1,
+      "corpus_manifest_sha256": "735722086a82ba4fb6b8ac5d864cab3c1cbddb0d4cbebe77d8b56be32e79205b",
+      "profdata_sha256": "1612300c694e89c90016938a88d40104df0f99665da5543aa722f0316109b189",
+      "export_sha256": "45871823738b07af77a4c700670b4ea266e1d9fe16d0903f0d371b536201fe0e",
+      "lcov_sha256": "2710ca681a4639b25b38ad0f3a1729efe81a7307aa4b1734c973e121a7d98158"
+    },
+    {
+      "label": "control-seq",
+      "input_count": 1,
+      "corpus_manifest_sha256": "735722086a82ba4fb6b8ac5d864cab3c1cbddb0d4cbebe77d8b56be32e79205b",
+      "profdata_sha256": "5555745e849f6494e8662fb221b596ab5e469130b5a759a26318b9b7f82e098a",
+      "export_sha256": "fe32126505b8f0f5128964d279c3d04a8cdffd9c8b758de75652724218207e38",
+      "lcov_sha256": "36ccfa8d5654cfc6932457361b8adc27eadc7a593b858cbac6e2fc50d2716ccf"
+    },
+    {
+      "label": "seed-parser",
+      "input_count": 9,
+      "corpus_manifest_sha256": "06e1739b1e9f917d471492a2883160a8ae720b4a3fc44717052ea5b7580599ea",
+      "profdata_sha256": "e33e946bff42ec08c1a8748af9d4f0de421bb003b6e0c189fa8f9f1d52c07eda",
+      "export_sha256": "fef141721ad353f61834a896d547d604729e45a21bd4a94ab3779c0b7ca17853",
+      "lcov_sha256": "8c69bce8be9be4cf572031afd49a35154426ddec18477284dabf1b7001f6e73d"
+    },
+    {
+      "label": "seed-single",
+      "input_count": 9,
+      "corpus_manifest_sha256": "06e1739b1e9f917d471492a2883160a8ae720b4a3fc44717052ea5b7580599ea",
+      "profdata_sha256": "14b630bad0719e1d2509b17506ae210d8495dde38c7a62df5dad637b8d9c5168",
+      "export_sha256": "7211d84596bd38c05a78dcefe7c7c226b4087a26e77574e68f6dca4066e45e30",
+      "lcov_sha256": "818c39cdac4422029ff6085fe2cbc00ec0ea0c8108d05193a5c85802e46e4600"
+    },
+    {
+      "label": "seed-seq",
+      "input_count": 9,
+      "corpus_manifest_sha256": "32a8a51f1603293746d4304f442d926e1a0347e534b9d2b71058b7c5aea50d55",
+      "profdata_sha256": "48636590a4281048a48ac1ad044ea502616caf1b3f525f615e94251092af8040",
+      "export_sha256": "e23fe8af9cce799e01a660d3396a1725ea9a85e083b682da9dbaf230bea629c6",
+      "lcov_sha256": "818c39cdac4422029ff6085fe2cbc00ec0ea0c8108d05193a5c85802e46e4600"
+    },
+    {
+      "label": "grown-parser",
+      "input_count": 15,
+      "corpus_manifest_sha256": "82df42860ff705cb74b71c590f3a4d42037099a06e3177ebf1c3b3d98ad9d9b5",
+      "profdata_sha256": "81ee222974b69157bc4de0dd8438f791cf21f6fa7802b9f4e4a8d4efffe7974c",
+      "export_sha256": "9d3f630b23732330a78c29a358a39e5ba3eeec8ec2b0623aae14c38c71afbd9c",
+      "lcov_sha256": "0a2e846e62e90506701c64de1c251461cfe5e4e52f502d5553daf89914729e51"
+    },
+    {
+      "label": "grown-single",
+      "input_count": 15,
+      "corpus_manifest_sha256": "82df42860ff705cb74b71c590f3a4d42037099a06e3177ebf1c3b3d98ad9d9b5",
+      "profdata_sha256": "d80931444ed59f5c34832f16ce4cfd05009e3fb14125882153b8aa2d44ebfbb1",
+      "export_sha256": "717a95100e5fa4dcd920389356656e0eed9e4b7204489be7d3b242fe7df3ede4",
+      "lcov_sha256": "09d41269917fa627fc337cf22d250efa42dabae4b2dfa155bd0cb824cebd44c4"
+    },
+    {
+      "label": "grown-seq",
+      "input_count": 15,
+      "corpus_manifest_sha256": "458cc9861131c5d51def06f5bb1abda022f0f1072ef227f61790e67ec5347749",
+      "profdata_sha256": "1c0f433817e9e7191df949f4d06ad05433f1d3f45903cb27035fbddd859e04ee",
+      "export_sha256": "27f467c90d28ec98f09b31a0b93ccd776e345c65f9c590639e5a5d1248513657",
+      "lcov_sha256": "09d41269917fa627fc337cf22d250efa42dabae4b2dfa155bd0cb824cebd44c4"
+    }
+  ],
+  "seed_wrapper": {
+    "manifest_sha256": "9d4be3e874f5f3ee0bfe0436240c59bcf30c5bcb7bb7b185a83788a45489f765",
+    "summary": {
+      "source_files": 9,
+      "included_source_files": 9,
+      "excluded_source_files": 0,
+      "unique_output_files": 9,
+      "pdu_occurrences": 9,
+      "source_schedule_time_ms": 450
+    },
+    "relation": "one original PDU with unchanged bytes and a 50 ms time event per input",
+    "matches_pr69_parser_corpus_and_totals": true
+  },
+  "grown_wrapper": {
+    "manifest_sha256": "649ae09e4df3e02ca0d93c6b9ddee14779863fe3486df330666abf6283dc65ad",
+    "summary": {
+      "source_files": 15,
+      "included_source_files": 15,
+      "excluded_source_files": 0,
+      "unique_output_files": 15,
+      "pdu_occurrences": 15,
+      "source_schedule_time_ms": 750
+    },
+    "relation": "one original PDU with unchanged bytes and a 50 ms time event per input",
+    "matches_pr69_parser_corpus_and_totals": true
+  },
+  "common_lines": [
+    {
+      "label": "seed-parser-single",
+      "file": "lib/rlc/rlc_um_pdu.h",
+      "status": "comparable",
+      "common_instrumented": 125,
+      "common_before_covered": 48,
+      "common_after_covered": 63,
+      "new_covered": 15,
+      "lost_covered": 0
+    },
+    {
+      "label": "seed-parser-single",
+      "file": "lib/rlc/rlc_rx_um_entity.cpp",
+      "status": "not_instrumented_in_both",
+      "common_instrumented": null,
+      "common_before_covered": null,
+      "common_after_covered": null,
+      "new_covered": null,
+      "lost_covered": null
+    },
+    {
+      "label": "seed-single-seq",
+      "file": "lib/rlc/rlc_um_pdu.h",
+      "status": "comparable",
+      "common_instrumented": 134,
+      "common_before_covered": 63,
+      "common_after_covered": 63,
+      "new_covered": 0,
+      "lost_covered": 0
+    },
+    {
+      "label": "seed-single-seq",
+      "file": "lib/rlc/rlc_rx_um_entity.cpp",
+      "status": "comparable",
+      "common_instrumented": 313,
+      "common_before_covered": 148,
+      "common_after_covered": 148,
+      "new_covered": 0,
+      "lost_covered": 0
+    },
+    {
+      "label": "grown-parser-single",
+      "file": "lib/rlc/rlc_um_pdu.h",
+      "status": "comparable",
+      "common_instrumented": 125,
+      "common_before_covered": 54,
+      "common_after_covered": 69,
+      "new_covered": 15,
+      "lost_covered": 0
+    },
+    {
+      "label": "grown-parser-single",
+      "file": "lib/rlc/rlc_rx_um_entity.cpp",
+      "status": "not_instrumented_in_both",
+      "common_instrumented": null,
+      "common_before_covered": null,
+      "common_after_covered": null,
+      "new_covered": null,
+      "lost_covered": null
+    },
+    {
+      "label": "grown-single-seq",
+      "file": "lib/rlc/rlc_um_pdu.h",
+      "status": "comparable",
+      "common_instrumented": 134,
+      "common_before_covered": 69,
+      "common_after_covered": 69,
+      "new_covered": 0,
+      "lost_covered": 0
+    },
+    {
+      "label": "grown-single-seq",
+      "file": "lib/rlc/rlc_rx_um_entity.cpp",
+      "status": "comparable",
+      "common_instrumented": 313,
+      "common_before_covered": 148,
+      "common_after_covered": 148,
+      "new_covered": 0,
+      "lost_covered": 0
+    }
+  ],
+  "selected_um_entity_function_counts": {
+    "control-single": {
+      "handle_pdu": 1,
+      "handle_segment_data_sdu": 0,
+      "store_segment": 0,
+      "update_segment_inventory": 0,
+      "reassemble_sdu": 0,
+      "on_expired_reassembly_timer": 0
+    },
+    "seed-single": {
+      "handle_pdu": 9,
+      "handle_segment_data_sdu": 1,
+      "store_segment": 1,
+      "update_segment_inventory": 1,
+      "reassemble_sdu": 0,
+      "on_expired_reassembly_timer": 1
+    },
+    "grown-single": {
+      "handle_pdu": 15,
+      "handle_segment_data_sdu": 1,
+      "store_segment": 1,
+      "update_segment_inventory": 1,
+      "reassemble_sdu": 0,
+      "on_expired_reassembly_timer": 1
+    },
+    "grown-seq": {
+      "handle_pdu": 15,
+      "handle_segment_data_sdu": 1,
+      "store_segment": 1,
+      "update_segment_inventory": 1,
+      "reassemble_sdu": 0,
+      "on_expired_reassembly_timer": 1
+    }
+  }
+}

@@ -1,0 +1,447 @@
+{
+  "schema": "r3-parser-baseline-recheck/v1",
+  "reference": "PR #69 committed seed replay",
+  "project_source": "77914fe0442b97afa191b88c91f1ab96e724739c",
+  "reference_source": "f74d43b5efb6c4321ba9122cace919a0b5c2463d",
+  "ocudu_commit": "ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d",
+  "llvm": {
+    "llvm-cov": "Ubuntu LLVM version 18.1.3\n  Optimized build.",
+    "llvm-profdata": "Ubuntu LLVM version 18.1.3\n  Optimized build."
+  },
+  "per_file_columns_equal": [
+    "label",
+    "file",
+    "lines_covered",
+    "lines_count",
+    "branches_covered",
+    "branches_count",
+    "functions_covered",
+    "functions_count",
+    "instantiations_covered",
+    "instantiations_count",
+    "regions_covered",
+    "regions_count"
+  ],
+  "per_function_columns_equal": [
+    "label",
+    "file",
+    "mangled_name",
+    "start_line",
+    "start_column",
+    "end_line",
+    "end_column",
+    "execution_count"
+  ],
+  "file_summary_rows": 30,
+  "function_rows": 244,
+  "old_provenance_sha256": "dbc5f1cbb70cedd2daf09e48d56b713483ca42f4c93aa2525ab61a01bbaf2e3d",
+  "new_provenance_sha256": "89aa542472031ebdcaf86c6b37b6b5cc1374a3f9231c4af98b31801372f95919",
+  "replays": [
+    {
+      "binary": "mac_ul_sch_pdu_fuzzer",
+      "input_count": 13,
+      "corpus_manifest_sha256": "e45df4ecd42ff2ff94a19d5e5a8fd7535543778a16d565b14503a7a2c9469591",
+      "prior_export_sha256": "2fe926fa5abfcc5172864851df3ddbd2527cca0f78b2ed21f74cd047cd86cf7d",
+      "current_export_sha256": "6bc35b34905d31a4c438d553417d7f4d9e32952415b6b3ea945e8657d6c89bb5",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 177,
+          "count": 274
+        },
+        "branches": {
+          "covered": 74,
+          "count": 152
+        },
+        "functions": {
+          "covered": 25,
+          "count": 40
+        },
+        "instantiations": {
+          "covered": 25,
+          "count": 40
+        },
+        "regions": {
+          "covered": 141,
+          "count": 253
+        }
+      }
+    },
+    {
+      "binary": "mac_ul_sch_pdu_fa_fuzzer",
+      "input_count": 13,
+      "corpus_manifest_sha256": "e45df4ecd42ff2ff94a19d5e5a8fd7535543778a16d565b14503a7a2c9469591",
+      "prior_export_sha256": "ed5ee7eaf9fe45f6ecea64a0293a619a4acc1c03827a0923ff15e52ec4cd44c5",
+      "current_export_sha256": "f8416dec5d4e7f94bee89b1e5f6091c23cfa305500cc426f3168ff35211acdd7",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 177,
+          "count": 274
+        },
+        "branches": {
+          "covered": 74,
+          "count": 152
+        },
+        "functions": {
+          "covered": 25,
+          "count": 40
+        },
+        "instantiations": {
+          "covered": 25,
+          "count": 40
+        },
+        "regions": {
+          "covered": 141,
+          "count": 253
+        }
+      }
+    },
+    {
+      "binary": "rlc_um_data_sn6_fuzzer",
+      "input_count": 8,
+      "corpus_manifest_sha256": "39a8c164f8432f3ab8e97f435a61ac1b191df607cbc9e349cdaf546d4e6e80f5",
+      "prior_export_sha256": "9a1ace721e26e7c17752a701169e2c71fc69969764d59c66942ea690412ba5d8",
+      "current_export_sha256": "4ba73ae1d7fac8409c6bb7f6c627dfd1dbb1cca08ff4dadf8bf87f07c65d0ccd",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 36,
+          "count": 129
+        },
+        "branches": {
+          "covered": 17,
+          "count": 38
+        },
+        "functions": {
+          "covered": 2,
+          "count": 5
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 5
+        },
+        "regions": {
+          "covered": 24,
+          "count": 60
+        }
+      }
+    },
+    {
+      "binary": "rlc_um_data_sn6_fa_fuzzer",
+      "input_count": 8,
+      "corpus_manifest_sha256": "39a8c164f8432f3ab8e97f435a61ac1b191df607cbc9e349cdaf546d4e6e80f5",
+      "prior_export_sha256": "3d8e519b9b39d980f165af25fd8eefa2d3f5947326cbd0b87e6f4506e0eb2b4d",
+      "current_export_sha256": "db84b66126e6f80a7db53da0a80e25794d4c6554dcc237cc639938b35d259454",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 36,
+          "count": 129
+        },
+        "branches": {
+          "covered": 17,
+          "count": 38
+        },
+        "functions": {
+          "covered": 2,
+          "count": 5
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 5
+        },
+        "regions": {
+          "covered": 24,
+          "count": 60
+        }
+      }
+    },
+    {
+      "binary": "rlc_um_data_sn12_fuzzer",
+      "input_count": 9,
+      "corpus_manifest_sha256": "06e1739b1e9f917d471492a2883160a8ae720b4a3fc44717052ea5b7580599ea",
+      "prior_export_sha256": "40296c75c8d6712ce24721a14318b231901eb622c646b2e24711c0cd0341cd1c",
+      "current_export_sha256": "fef141721ad353f61834a896d547d604729e45a21bd4a94ab3779c0b7ca17853",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 48,
+          "count": 129
+        },
+        "branches": {
+          "covered": 25,
+          "count": 38
+        },
+        "functions": {
+          "covered": 2,
+          "count": 5
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 5
+        },
+        "regions": {
+          "covered": 36,
+          "count": 60
+        }
+      }
+    },
+    {
+      "binary": "rlc_um_data_sn12_fa_fuzzer",
+      "input_count": 9,
+      "corpus_manifest_sha256": "06e1739b1e9f917d471492a2883160a8ae720b4a3fc44717052ea5b7580599ea",
+      "prior_export_sha256": "77705fd0769cae774ae90149a54f7923b0efd7ab57b449a486763f8ef5e823b1",
+      "current_export_sha256": "06b89c2397e8c125569ae1212c6e05656b3a87f7edd80064c1dfc6fffaff8aeb",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 48,
+          "count": 129
+        },
+        "branches": {
+          "covered": 25,
+          "count": 38
+        },
+        "functions": {
+          "covered": 2,
+          "count": 5
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 5
+        },
+        "regions": {
+          "covered": 36,
+          "count": 60
+        }
+      }
+    },
+    {
+      "binary": "rlc_am_data_sn12_fuzzer",
+      "input_count": 9,
+      "corpus_manifest_sha256": "adfd923d711be363aafc7d2a40a294ff0f31cf14f93c27ec5e199ea57d1d7bfe",
+      "prior_export_sha256": "bfbc7b2f7f0f4a60a976ffc8ff2e4daad54c385d73400bdebb78472b1d076584",
+      "current_export_sha256": "6fde7f9d10860c8d5b97201fc6de292d906385e47fb4c3daa69cef0d89c8d6b1",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 37,
+          "count": 136
+        },
+        "branches": {
+          "covered": 14,
+          "count": 30
+        },
+        "functions": {
+          "covered": 2,
+          "count": 11
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 11
+        },
+        "regions": {
+          "covered": 21,
+          "count": 57
+        }
+      }
+    },
+    {
+      "binary": "rlc_am_data_sn12_fa_fuzzer",
+      "input_count": 9,
+      "corpus_manifest_sha256": "adfd923d711be363aafc7d2a40a294ff0f31cf14f93c27ec5e199ea57d1d7bfe",
+      "prior_export_sha256": "6f5cfbad4b6ca50e525dced0b59d3d6c024ee3d4c800a977381a6e7d008ffadb",
+      "current_export_sha256": "88eda1996518c75b8077ad6bccf2d53a090c63070dcb4f27cd3dd39995916c51",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 37,
+          "count": 136
+        },
+        "branches": {
+          "covered": 14,
+          "count": 30
+        },
+        "functions": {
+          "covered": 2,
+          "count": 11
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 11
+        },
+        "regions": {
+          "covered": 21,
+          "count": 57
+        }
+      }
+    },
+    {
+      "binary": "rlc_am_data_sn18_fuzzer",
+      "input_count": 10,
+      "corpus_manifest_sha256": "a3951ab8bfa6af8a59ea34a4e4d1709fd99649c518c3407f2760eaf6606169e9",
+      "prior_export_sha256": "044a073916f3350f195e66ba205feee99fd5e7e42ff3b2b0a0b49f07ce9b953e",
+      "current_export_sha256": "0e7c8681479e7e92ee30583903f01ec6bb1a81a8211630ce88b01effd89a58a4",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 45,
+          "count": 136
+        },
+        "branches": {
+          "covered": 18,
+          "count": 30
+        },
+        "functions": {
+          "covered": 2,
+          "count": 11
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 11
+        },
+        "regions": {
+          "covered": 28,
+          "count": 57
+        }
+      }
+    },
+    {
+      "binary": "rlc_am_data_sn18_fa_fuzzer",
+      "input_count": 10,
+      "corpus_manifest_sha256": "a3951ab8bfa6af8a59ea34a4e4d1709fd99649c518c3407f2760eaf6606169e9",
+      "prior_export_sha256": "39e5541acac9e96041b92556fecc39b7cfc12ad9547cbcd929ab497695934f17",
+      "current_export_sha256": "2c6579cb7b99471c318465357ef47af4a563fa0d5423d34512d36aceafdee87c",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 45,
+          "count": 136
+        },
+        "branches": {
+          "covered": 18,
+          "count": 30
+        },
+        "functions": {
+          "covered": 2,
+          "count": 11
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 11
+        },
+        "regions": {
+          "covered": 28,
+          "count": 57
+        }
+      }
+    },
+    {
+      "binary": "rlc_am_status_sn12_fuzzer",
+      "input_count": 14,
+      "corpus_manifest_sha256": "f26af75bf60f9ba36b12dea530bcb20fbab255b23797d2f34c73965031e44205",
+      "prior_export_sha256": "af33075c638a572b9d67f758949048eaa4ed5ba4267329f4ff7ab6e432ade4f8",
+      "current_export_sha256": "a7a4cd5abd226c5ddd570bfc0db3925e78a3f17df315d2ed60994d8c581e6b81",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 150,
+          "count": 527
+        },
+        "branches": {
+          "covered": 42,
+          "count": 138
+        },
+        "functions": {
+          "covered": 10,
+          "count": 25
+        },
+        "instantiations": {
+          "covered": 10,
+          "count": 25
+        },
+        "regions": {
+          "covered": 77,
+          "count": 202
+        }
+      }
+    },
+    {
+      "binary": "rlc_am_status_sn12_fa_fuzzer",
+      "input_count": 14,
+      "corpus_manifest_sha256": "f26af75bf60f9ba36b12dea530bcb20fbab255b23797d2f34c73965031e44205",
+      "prior_export_sha256": "610e7ea8a2ef79990a811d89cbd8bb3f545c0693c71be8957b7a31c12d41f5f4",
+      "current_export_sha256": "e2e8b58c8d8c9866f471bc3487cbab3ca45cb46681779f1b96160546459d347a",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 150,
+          "count": 527
+        },
+        "branches": {
+          "covered": 42,
+          "count": 138
+        },
+        "functions": {
+          "covered": 10,
+          "count": 25
+        },
+        "instantiations": {
+          "covered": 10,
+          "count": 25
+        },
+        "regions": {
+          "covered": 77,
+          "count": 202
+        }
+      }
+    },
+    {
+      "binary": "rlc_am_status_sn18_fuzzer",
+      "input_count": 14,
+      "corpus_manifest_sha256": "6d09545429a34d75f404097fe6f16de187004425adcfacbe7804bd552e2cab93",
+      "prior_export_sha256": "7338eae550105676cbc2390c11d5ec9fec56b8a55615f46dda39fe98e457e261",
+      "current_export_sha256": "4989a09ed7e57cf93eb683a3181cdb1c267979249849d8943bdbf9570a7d5d94",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 153,
+          "count": 527
+        },
+        "branches": {
+          "covered": 42,
+          "count": 138
+        },
+        "functions": {
+          "covered": 10,
+          "count": 25
+        },
+        "instantiations": {
+          "covered": 10,
+          "count": 25
+        },
+        "regions": {
+          "covered": 77,
+          "count": 202
+        }
+      }
+    },
+    {
+      "binary": "rlc_am_status_sn18_fa_fuzzer",
+      "input_count": 14,
+      "corpus_manifest_sha256": "6d09545429a34d75f404097fe6f16de187004425adcfacbe7804bd552e2cab93",
+      "prior_export_sha256": "abffc77ebdaeec1b95b770ddd7f99af170355959f5011986bbccd93b896448e8",
+      "current_export_sha256": "c9f18e7c72cce55260792b7bf76d5a9965bbe4112b7200da8d0ee767086177d2",
+      "llvm_file_sums": {
+        "lines": {
+          "covered": 153,
+          "count": 527
+        },
+        "branches": {
+          "covered": 42,
+          "count": 138
+        },
+        "functions": {
+          "covered": 10,
+          "count": 25
+        },
+        "instantiations": {
+          "covered": 10,
+          "count": 25
+        },
+        "regions": {
+          "covered": 77,
+          "count": 202
+        }
+      }
+    }
+  ]
+}

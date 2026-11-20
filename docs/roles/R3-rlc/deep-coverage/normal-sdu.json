@@ -1,0 +1,119 @@
+{
+  "experiment": "same ordered segments at SN0; AB followed by CD; one fresh entity per raw file or one entity per sequence, fixed 50 ms after last PDU of each input",
+  "pdus_hex": [
+    "40004142",
+    "800000024344"
+  ],
+  "sequence_hex": "0104400041420106800000024344020132",
+  "source_commit": "77914fe0442b97afa191b88c91f1ab96e724739c",
+  "ocudu_pin": "ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d",
+  "stages": {
+    "parser": {
+      "entity_summary": null,
+      "entity_calls": {
+        "handle_pdu": null,
+        "store_segment": null,
+        "reassemble_sdu": null,
+        "on_expired_reassembly_timer": null
+      },
+      "binary": "rlc_um_data_sn12_fuzzer",
+      "input_count": 2,
+      "inputs_hash": "d5559dacf5c2912f6cc5d33249e32d9ee39217bbd4c1531e715ed53d60be4b41",
+      "export_hash": "3c4085418463ab1945b25bc3cac42a5ebc8b36ac2f3a4878912b22f6b2ded0f3"
+    },
+    "single": {
+      "entity_summary": {
+        "branches": {
+          "count": 142,
+          "covered": 35,
+          "notcovered": 107,
+          "percent": 24.647887323943664
+        },
+        "functions": {
+          "count": 10,
+          "covered": 7,
+          "percent": 70
+        },
+        "instantiations": {
+          "count": 10,
+          "covered": 7,
+          "percent": 70
+        },
+        "lines": {
+          "count": 314,
+          "covered": 104,
+          "percent": 33.12101910828025
+        },
+        "mcdc": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "regions": {
+          "count": 196,
+          "covered": 77,
+          "notcovered": 119,
+          "percent": 39.285714285714285
+        }
+      },
+      "entity_calls": {
+        "handle_pdu": 2,
+        "store_segment": 2,
+        "reassemble_sdu": 0,
+        "on_expired_reassembly_timer": 0
+      },
+      "binary": "rlc_um_rx_sn12_fuzzer",
+      "input_count": 2,
+      "inputs_hash": "d5559dacf5c2912f6cc5d33249e32d9ee39217bbd4c1531e715ed53d60be4b41",
+      "export_hash": "c2e9bfdadb4f035137157233a1ca0b9fdf9724fe990c0758c6952ab823b68c2f"
+    },
+    "seq": {
+      "entity_summary": {
+        "branches": {
+          "count": 142,
+          "covered": 52,
+          "notcovered": 90,
+          "percent": 36.61971830985916
+        },
+        "functions": {
+          "count": 10,
+          "covered": 8,
+          "percent": 80
+        },
+        "instantiations": {
+          "count": 10,
+          "covered": 8,
+          "percent": 80
+        },
+        "lines": {
+          "count": 314,
+          "covered": 146,
+          "percent": 46.496815286624205
+        },
+        "mcdc": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "regions": {
+          "count": 196,
+          "covered": 100,
+          "notcovered": 96,
+          "percent": 51.02040816326531
+        }
+      },
+      "entity_calls": {
+        "handle_pdu": 2,
+        "store_segment": 2,
+        "reassemble_sdu": 1,
+        "on_expired_reassembly_timer": 0
+      },
+      "binary": "rlc_um_rx_seq_sn12_fuzzer",
+      "input_count": 1,
+      "inputs_hash": "bd4599d01c292a4ec1dc27fd9eccbecd9fcc7f1d89983a88cd2413c00147fa8d",
+      "export_hash": "be5d6bdcfd834828e48141bd949f9d06519d1f94e92bab22252c42132ac260f6"
+    }
+  }
+}
