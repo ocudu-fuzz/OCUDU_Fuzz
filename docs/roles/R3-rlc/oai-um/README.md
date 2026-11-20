@@ -12,6 +12,8 @@ OAI는 OCUDU와 별개인 오픈소스 5G 기지국 구현이다. 지난주에�
 
 분할 조건에서 OAI는 첫 조각을 보관했다가 두 번째 조각이 왔을 때 완성한 데이터를 전달했다. 194/485줄은 이 조건에서 `nr_rlc_entity_um.c`에 계측된 485줄 중 194줄이 실행됐다는 의미다. 표는 결과 JSON의 조건별 `file_summary`에서 가져왔다. `executed_functions`에는 드라이버 등 함께 연결한 소스의 함수도 포함된다. [하니스 소스](oai-paired.c) · [입력·버전·실측 결과](result.json)
 
+각 조건은 UM SN12 엔티티 하나에 미리 정한 입력을 넣어 실행했다. 프로젝트 ⑥에서 남은 검증 항목은 OAI에서 FA와 baseline으로 입력을 변형했을 때의 효과 비교, 그리고 한 UE의 입력이 다른 UE의 데이터 처리에 영향을 주는지 보는 격리 검사다.
+
 ## Linux에서 재실행
 
 Ubuntu 24.04.5/aarch64, Clang·LLVM 18.1.3에서 실행했다. SN 폭은 12비트, t-Reassembly는 50 ms다. 재조립과 타이머는 OAI 코어가 처리하고, 로그와 시간 통계에는 upstream의 standalone 테스트 구성을 사용한다. OAI 소스는 [고정 커밋](https://github.com/OPENAIRINTERFACE/openairinterface5g/commit/cb98db5b5d2d95c86673821bfc9fa1be9e225b97)을 사용한다.
