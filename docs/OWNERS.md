@@ -21,7 +21,7 @@
 | A-02 | Config 스키마 | R4 | `schemas/config_schema.json` | 🟡 초안, RLC entry TBD |
 | A-03 | RLC 스키마 | R3 | `schemas/rlc_*.json` | ⬜ |
 | A-04 | MAC 하니스 | R2 | `harness/mac/` | ⬜ (P4 대기) |
-| A-05 | RLC 하니스 | R3 | `harness/rlc/` | ⬜ |
+| A-05 | RLC 하니스 | R3 | `harness/rlc/` · [OAI UM 후속 실험](roles/R3-rlc/oai-evaluation/README.md) | ⬜ |
 | A-06 | fuzz 스캐폴딩·sanitizer 빌드 | R1 | `harness/common/` `oracle/` | ⬜ |
 | A-07 | 러너 | R1 | `runner/` | ⬜ (P4 대기) |
 | A-08 | 공통 mutation API | 공용 | `mutation/common/` + `docs/contracts/mutation-api.md` | ⬜ 미합의 |

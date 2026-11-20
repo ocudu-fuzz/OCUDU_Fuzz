@@ -44,3 +44,7 @@ python3 docs/roles/R3-rlc/check_schema.py
 ## 소유권과 변경 경계
 
 기존 파일 변경은 R3의 이 README와 `harness/rlc/README.md`에 한정한다. 신규 파일도 `docs/roles/R3-rlc/`, `harness/rlc/`, OWNERS의 A-03 경로인 `schemas/rlc_*.json`만 사용한다. 공용 mutation 엔진, R1 인프라, R2 MAC, R4 config/eval, 공식 `docs/milestones.md`·`docs/decision-log.md`는 수정하지 않는다. P4/P5 상태는 최신 main의 decision-log를 따른다.
+
+## OAI RLC 후속 실험
+
+[UM SN12에서 FA와 baseline 비교 및 두 UE 수신 격리 시험](oai-evaluation/README.md)에서 질문별 결과와 재실행 방법을 확인할 수 있다.
