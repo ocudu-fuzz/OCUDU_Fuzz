@@ -1,0 +1,628 @@
+{
+  "schema": "r3-coverage-map/v1",
+  "definitions": {
+    "function_row": "One data[].functions[] record, with original mangled name and execution count; no deduplication.",
+    "unexecuted": "A selected instrumentation record with exported execution count == 0; not proof of unreachable code.",
+    "primary_file": "LLVM 18 main-view rule: first filename ID not targeted by an ExpansionRegion (kind 1).",
+    "location": "Bounding source coordinates of CodeRegion (kind 0) entries in the primary file; all regions also retained.",
+    "duplicate_diagnostic": "same_name_location_records counts records sharing mangled name, normalized primary file and bounding coordinates within one export data item; records are never merged or counts summed.",
+    "templates": "Different mangled specializations and repeated emitted records stay separate. LLVM file summary functions may group instantiations; its instantiations metric is also preserved.",
+    "summary_denominator": "Per-file LLVM summaries describe instrumented code linked into this export's binary, not all OCUDU source code. No cross-binary union or count sum is claimed.",
+    "scope": "Paths are lexically normalized under the explicitly supplied recorded OCUDU source root and exact lib/mac or lib/rlc subtree. No suffix-only matching.",
+    "external_macro": "File summaries may include expansions whose defining function is outside scope; they remain file coverage, not in-scope function definitions.",
+    "provenance": "Raw export SHA-256 is recorded. This analyzer cannot verify compiler, binary, profile, corpus, source commit or execution conditions; preserve their separate manifests."
+  },
+  "provenance": {
+    "manifest": "/tmp/r3-map-seed-v2-20261115/manifest.json",
+    "manifest_sha256": "c271288442e5a63fce99948b27a5dfe3bf45d0294c5cf71e49ba3c11319d995e",
+    "demangler": "/usr/lib/llvm-18/bin/llvm-cxxfilt"
+  },
+  "inputs": [
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--mac_ul_sch_pdu_fuzzer.json",
+      "label": "seed--mac_ul_sch_pdu_fuzzer",
+      "scope": "lib/mac",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "2fe926fa5abfcc5172864851df3ddbd2527cca0f78b2ed21f74cd047cd86cf7d"
+    },
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--mac_ul_sch_pdu_fa_fuzzer.json",
+      "label": "seed--mac_ul_sch_pdu_fa_fuzzer",
+      "scope": "lib/mac",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "ed5ee7eaf9fe45f6ecea64a0293a619a4acc1c03827a0923ff15e52ec4cd44c5"
+    },
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--rlc_um_data_sn6_fuzzer.json",
+      "label": "seed--rlc_um_data_sn6_fuzzer",
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "9a1ace721e26e7c17752a701169e2c71fc69969764d59c66942ea690412ba5d8"
+    },
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--rlc_um_data_sn6_fa_fuzzer.json",
+      "label": "seed--rlc_um_data_sn6_fa_fuzzer",
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "3d8e519b9b39d980f165af25fd8eefa2d3f5947326cbd0b87e6f4506e0eb2b4d"
+    },
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--rlc_um_data_sn12_fuzzer.json",
+      "label": "seed--rlc_um_data_sn12_fuzzer",
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "40296c75c8d6712ce24721a14318b231901eb622c646b2e24711c0cd0341cd1c"
+    },
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--rlc_um_data_sn12_fa_fuzzer.json",
+      "label": "seed--rlc_um_data_sn12_fa_fuzzer",
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "77705fd0769cae774ae90149a54f7923b0efd7ab57b449a486763f8ef5e823b1"
+    },
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--rlc_am_data_sn12_fuzzer.json",
+      "label": "seed--rlc_am_data_sn12_fuzzer",
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "bfbc7b2f7f0f4a60a976ffc8ff2e4daad54c385d73400bdebb78472b1d076584"
+    },
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--rlc_am_data_sn12_fa_fuzzer.json",
+      "label": "seed--rlc_am_data_sn12_fa_fuzzer",
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "6f5cfbad4b6ca50e525dced0b59d3d6c024ee3d4c800a977381a6e7d008ffadb"
+    },
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--rlc_am_data_sn18_fuzzer.json",
+      "label": "seed--rlc_am_data_sn18_fuzzer",
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "044a073916f3350f195e66ba205feee99fd5e7e42ff3b2b0a0b49f07ce9b953e"
+    },
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--rlc_am_data_sn18_fa_fuzzer.json",
+      "label": "seed--rlc_am_data_sn18_fa_fuzzer",
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "39e5541acac9e96041b92556fecc39b7cfc12ad9547cbcd929ab497695934f17"
+    },
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--rlc_am_status_sn12_fuzzer.json",
+      "label": "seed--rlc_am_status_sn12_fuzzer",
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "af33075c638a572b9d67f758949048eaa4ed5ba4267329f4ff7ab6e432ade4f8"
+    },
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--rlc_am_status_sn12_fa_fuzzer.json",
+      "label": "seed--rlc_am_status_sn12_fa_fuzzer",
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "610e7ea8a2ef79990a811d89cbd8bb3f545c0693c71be8957b7a31c12d41f5f4"
+    },
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--rlc_am_status_sn18_fuzzer.json",
+      "label": "seed--rlc_am_status_sn18_fuzzer",
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "7338eae550105676cbc2390c11d5ec9fec56b8a55615f46dda39fe98e457e261"
+    },
+    {
+      "path": "/tmp/r3-map-seed-v2-20261115/exports/seed--rlc_am_status_sn18_fa_fuzzer.json",
+      "label": "seed--rlc_am_status_sn18_fa_fuzzer",
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "sha256": "abffc77ebdaeec1b95b770ddd7f99af170355959f5011986bbccd93b896448e8"
+    }
+  ],
+  "datasets": [
+    {
+      "label": "seed--mac_ul_sch_pdu_fuzzer",
+      "data_index": 0,
+      "scope": "lib/mac",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 7,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 177,
+          "count": 274
+        },
+        "branches": {
+          "covered": 74,
+          "count": 152
+        },
+        "functions": {
+          "covered": 25,
+          "count": 40
+        },
+        "instantiations": {
+          "covered": 25,
+          "count": 40
+        },
+        "regions": {
+          "covered": 141,
+          "count": 253
+        }
+      },
+      "function_record_count": 40,
+      "executed_function_record_count": 25,
+      "unexecuted_function_record_count": 15,
+      "same_name_location_group_count": 40,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    },
+    {
+      "label": "seed--mac_ul_sch_pdu_fa_fuzzer",
+      "data_index": 0,
+      "scope": "lib/mac",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 7,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 177,
+          "count": 274
+        },
+        "branches": {
+          "covered": 74,
+          "count": 152
+        },
+        "functions": {
+          "covered": 25,
+          "count": 40
+        },
+        "instantiations": {
+          "covered": 25,
+          "count": 40
+        },
+        "regions": {
+          "covered": 141,
+          "count": 253
+        }
+      },
+      "function_record_count": 40,
+      "executed_function_record_count": 25,
+      "unexecuted_function_record_count": 15,
+      "same_name_location_group_count": 40,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    },
+    {
+      "label": "seed--rlc_um_data_sn6_fuzzer",
+      "data_index": 0,
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 1,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 36,
+          "count": 129
+        },
+        "branches": {
+          "covered": 17,
+          "count": 38
+        },
+        "functions": {
+          "covered": 2,
+          "count": 5
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 5
+        },
+        "regions": {
+          "covered": 24,
+          "count": 60
+        }
+      },
+      "function_record_count": 5,
+      "executed_function_record_count": 2,
+      "unexecuted_function_record_count": 3,
+      "same_name_location_group_count": 5,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    },
+    {
+      "label": "seed--rlc_um_data_sn6_fa_fuzzer",
+      "data_index": 0,
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 1,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 36,
+          "count": 129
+        },
+        "branches": {
+          "covered": 17,
+          "count": 38
+        },
+        "functions": {
+          "covered": 2,
+          "count": 5
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 5
+        },
+        "regions": {
+          "covered": 24,
+          "count": 60
+        }
+      },
+      "function_record_count": 5,
+      "executed_function_record_count": 2,
+      "unexecuted_function_record_count": 3,
+      "same_name_location_group_count": 5,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    },
+    {
+      "label": "seed--rlc_um_data_sn12_fuzzer",
+      "data_index": 0,
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 1,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 48,
+          "count": 129
+        },
+        "branches": {
+          "covered": 25,
+          "count": 38
+        },
+        "functions": {
+          "covered": 2,
+          "count": 5
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 5
+        },
+        "regions": {
+          "covered": 36,
+          "count": 60
+        }
+      },
+      "function_record_count": 5,
+      "executed_function_record_count": 2,
+      "unexecuted_function_record_count": 3,
+      "same_name_location_group_count": 5,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    },
+    {
+      "label": "seed--rlc_um_data_sn12_fa_fuzzer",
+      "data_index": 0,
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 1,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 48,
+          "count": 129
+        },
+        "branches": {
+          "covered": 25,
+          "count": 38
+        },
+        "functions": {
+          "covered": 2,
+          "count": 5
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 5
+        },
+        "regions": {
+          "covered": 36,
+          "count": 60
+        }
+      },
+      "function_record_count": 5,
+      "executed_function_record_count": 2,
+      "unexecuted_function_record_count": 3,
+      "same_name_location_group_count": 5,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    },
+    {
+      "label": "seed--rlc_am_data_sn12_fuzzer",
+      "data_index": 0,
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 1,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 37,
+          "count": 136
+        },
+        "branches": {
+          "covered": 14,
+          "count": 30
+        },
+        "functions": {
+          "covered": 2,
+          "count": 11
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 11
+        },
+        "regions": {
+          "covered": 21,
+          "count": 57
+        }
+      },
+      "function_record_count": 11,
+      "executed_function_record_count": 2,
+      "unexecuted_function_record_count": 9,
+      "same_name_location_group_count": 11,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    },
+    {
+      "label": "seed--rlc_am_data_sn12_fa_fuzzer",
+      "data_index": 0,
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 1,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 37,
+          "count": 136
+        },
+        "branches": {
+          "covered": 14,
+          "count": 30
+        },
+        "functions": {
+          "covered": 2,
+          "count": 11
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 11
+        },
+        "regions": {
+          "covered": 21,
+          "count": 57
+        }
+      },
+      "function_record_count": 11,
+      "executed_function_record_count": 2,
+      "unexecuted_function_record_count": 9,
+      "same_name_location_group_count": 11,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    },
+    {
+      "label": "seed--rlc_am_data_sn18_fuzzer",
+      "data_index": 0,
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 1,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 45,
+          "count": 136
+        },
+        "branches": {
+          "covered": 18,
+          "count": 30
+        },
+        "functions": {
+          "covered": 2,
+          "count": 11
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 11
+        },
+        "regions": {
+          "covered": 28,
+          "count": 57
+        }
+      },
+      "function_record_count": 11,
+      "executed_function_record_count": 2,
+      "unexecuted_function_record_count": 9,
+      "same_name_location_group_count": 11,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    },
+    {
+      "label": "seed--rlc_am_data_sn18_fa_fuzzer",
+      "data_index": 0,
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 1,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 45,
+          "count": 136
+        },
+        "branches": {
+          "covered": 18,
+          "count": 30
+        },
+        "functions": {
+          "covered": 2,
+          "count": 11
+        },
+        "instantiations": {
+          "covered": 2,
+          "count": 11
+        },
+        "regions": {
+          "covered": 28,
+          "count": 57
+        }
+      },
+      "function_record_count": 11,
+      "executed_function_record_count": 2,
+      "unexecuted_function_record_count": 9,
+      "same_name_location_group_count": 11,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    },
+    {
+      "label": "seed--rlc_am_status_sn12_fuzzer",
+      "data_index": 0,
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 2,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 150,
+          "count": 527
+        },
+        "branches": {
+          "covered": 42,
+          "count": 138
+        },
+        "functions": {
+          "covered": 10,
+          "count": 25
+        },
+        "instantiations": {
+          "covered": 10,
+          "count": 25
+        },
+        "regions": {
+          "covered": 77,
+          "count": 202
+        }
+      },
+      "function_record_count": 25,
+      "executed_function_record_count": 10,
+      "unexecuted_function_record_count": 15,
+      "same_name_location_group_count": 25,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    },
+    {
+      "label": "seed--rlc_am_status_sn12_fa_fuzzer",
+      "data_index": 0,
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 2,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 150,
+          "count": 527
+        },
+        "branches": {
+          "covered": 42,
+          "count": 138
+        },
+        "functions": {
+          "covered": 10,
+          "count": 25
+        },
+        "instantiations": {
+          "covered": 10,
+          "count": 25
+        },
+        "regions": {
+          "covered": 77,
+          "count": 202
+        }
+      },
+      "function_record_count": 25,
+      "executed_function_record_count": 10,
+      "unexecuted_function_record_count": 15,
+      "same_name_location_group_count": 25,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    },
+    {
+      "label": "seed--rlc_am_status_sn18_fuzzer",
+      "data_index": 0,
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 2,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 153,
+          "count": 527
+        },
+        "branches": {
+          "covered": 42,
+          "count": 138
+        },
+        "functions": {
+          "covered": 10,
+          "count": 25
+        },
+        "instantiations": {
+          "covered": 10,
+          "count": 25
+        },
+        "regions": {
+          "covered": 77,
+          "count": 202
+        }
+      },
+      "function_record_count": 25,
+      "executed_function_record_count": 10,
+      "unexecuted_function_record_count": 15,
+      "same_name_location_group_count": 25,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    },
+    {
+      "label": "seed--rlc_am_status_sn18_fa_fuzzer",
+      "data_index": 0,
+      "scope": "lib/rlc",
+      "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+      "file_count": 2,
+      "llvm_file_summary_sums": {
+        "lines": {
+          "covered": 153,
+          "count": 527
+        },
+        "branches": {
+          "covered": 42,
+          "count": 138
+        },
+        "functions": {
+          "covered": 10,
+          "count": 25
+        },
+        "instantiations": {
+          "covered": 10,
+          "count": 25
+        },
+        "regions": {
+          "covered": 77,
+          "count": 202
+        }
+      },
+      "function_record_count": 25,
+      "executed_function_record_count": 10,
+      "unexecuted_function_record_count": 15,
+      "same_name_location_group_count": 25,
+      "duplicate_record_groups": 0,
+      "record_count_minus_llvm_function_count": 0,
+      "record_count_minus_llvm_instantiation_count": 0
+    }
+  ],
+  "source_report_sha256": "a6c8bf0073c47fd5deb513b71fdcd03a6acf219793f86c666a5b93b9352730be",
+  "exports_verified": true
+}

@@ -1,0 +1,93 @@
+{
+  "run_id": "baseline60",
+  "started_at": "2026-11-15T10:19:22+00:00",
+  "build_info": {
+    "ocudu_commit": "ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d",
+    "ocudu_fuzz_commit": "f74d43b5efb6c4321ba9122cace919a0b5c2463d",
+    "build_type": "RelWithDebInfo",
+    "assert_level": "NONE",
+    "compiler": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "build_mode": "fuzz",
+    "extra_layers": "",
+    "require_field_aware": "ON",
+    "fa_mutator.mac_ul_sch_pdu_fa_fuzzer": "sources:mac_fa_mutator.cpp libs:ocudu_mutate_mac,ocudu_mutate_common",
+    "fa_mutator.rlc_um_data_sn6_fa_fuzzer": "sources:rlc_field_mutator.cpp libs:r3_rlc_data_mutator",
+    "fa_mutator.rlc_um_data_sn12_fa_fuzzer": "sources:rlc_field_mutator.cpp libs:r3_rlc_data_mutator",
+    "fa_mutator.rlc_am_data_sn12_fa_fuzzer": "sources:rlc_field_mutator.cpp libs:r3_rlc_data_mutator",
+    "fa_mutator.rlc_am_data_sn18_fa_fuzzer": "sources:rlc_field_mutator.cpp libs:r3_rlc_data_mutator",
+    "fa_mutator.rlc_am_status_sn12_fa_fuzzer": "sources:rlc_status_mutator.cpp libs:r3_rlc_status_mutator",
+    "fa_mutator.rlc_am_status_sn18_fa_fuzzer": "sources:rlc_status_mutator.cpp libs:r3_rlc_status_mutator",
+    "skip_known": "ON",
+    "skip_known_env": "1",
+    "mac_schema_default": "/tmp/r3-coverage-source/schemas/mac_ulsch_schema.json",
+    "schema_sha256.config_schema.json": "3b8b27dccace6fc9ed7c86e4911777f99c288067246da1082a382d9073a58800",
+    "schema_sha256.mac_ulsch_schema.json": "38c06fe3e8ca4d3b041c3fc66078787dea3a6c2b45bc67b6e6400db9c44f99e1",
+    "schema_sha256.rlc_pdu_schema.json": "fea3e4040f124af7b716fe335b233da5cead05303a1dbc763a6f59e24940b6d6",
+    "sanitizers": "fuzzer,address,undefined(no-recover)"
+  },
+  "targets": [
+    "mac_ul_sch_pdu_fuzzer",
+    "rlc_um_data_sn6_fuzzer",
+    "rlc_um_data_sn12_fuzzer",
+    "rlc_am_data_sn12_fuzzer",
+    "rlc_am_data_sn18_fuzzer",
+    "rlc_am_status_sn12_fuzzer",
+    "rlc_am_status_sn18_fuzzer"
+  ],
+  "args": {
+    "build_dir": "/tmp/r3-fuzz-20261115",
+    "targets": [
+      "mac_ul_sch_pdu_fuzzer",
+      "rlc_um_data_sn6_fuzzer",
+      "rlc_um_data_sn12_fuzzer",
+      "rlc_am_data_sn12_fuzzer",
+      "rlc_am_data_sn18_fuzzer",
+      "rlc_am_status_sn12_fuzzer",
+      "rlc_am_status_sn18_fuzzer"
+    ],
+    "time": 60,
+    "runs": 0,
+    "parallel": 2,
+    "out": "/tmp/r3-map-runs-20261115",
+    "run_id": "baseline60",
+    "seed_dir": null,
+    "seed_map": null,
+    "seed": 161100,
+    "timeout": 5,
+    "rss_limit_mb": 2048,
+    "max_len": 4096,
+    "grace": 30,
+    "mode": "baseline",
+    "libfuzzer_arg": [
+      "-len_control=100"
+    ]
+  },
+  "parallel": 2,
+  "parallel_requested": 2,
+  "libfuzzer": {
+    "timeout": 5,
+    "rss_limit_mb": 2048,
+    "max_len": 4096,
+    "extra_args": [
+      "-len_control=100"
+    ]
+  },
+  "budget": {
+    "seconds": 60,
+    "cases": null,
+    "time_cap_s": null
+  },
+  "host": {
+    "node": "0ec19cdc5025",
+    "cpus": 4,
+    "aslr": {
+      "randomize_va_space": 2,
+      "addr_no_randomize": false
+    }
+  },
+  "sanitizer_env": {
+    "ASAN_OPTIONS": "exitcode=86:abort_on_error=0:handle_abort=1:detect_leaks=1:symbolize=1:print_summary=1:external_symbolizer_path=/usr/lib/llvm-18/bin/llvm-symbolizer",
+    "UBSAN_OPTIONS": "exitcode=86:halt_on_error=1:print_stacktrace=1:symbolize=1:print_summary=1:external_symbolizer_path=/usr/lib/llvm-18/bin/llvm-symbolizer",
+    "LSAN_OPTIONS": "exitcode=86:print_suppressions=0"
+  }
+}

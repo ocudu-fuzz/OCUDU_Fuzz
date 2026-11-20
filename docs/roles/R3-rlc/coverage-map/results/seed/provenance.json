@@ -1,0 +1,2594 @@
+{
+  "schema": "r3-coverage-collection/v1",
+  "status": "completed",
+  "phase": "seed",
+  "started_utc": "2026-11-15T10:14:43.068999+00:00",
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "-C",
+        "/tmp/r3-coverage-source",
+        "rev-parse",
+        "HEAD"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:43.078749+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0000.stdout",
+      "stderr": "logs/0000.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:43.086707+00:00",
+      "wall_seconds": 0.007710678999956144,
+      "stdout_sha256": "bc626de69642d0272e6f8445d5cf6e3ab744a3213bafe5cbf0b29ff93def1e62",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "git",
+        "-C",
+        "/tmp/r3-coverage-source",
+        "status",
+        "--porcelain",
+        "--untracked-files=normal"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:43.086984+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0001.stdout",
+      "stderr": "logs/0001.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:43.208551+00:00",
+      "wall_seconds": 0.12137654299999667,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "git",
+        "-C",
+        "/tmp/r3-coverage-source",
+        "ls-files",
+        "-z"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:43.209035+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0002.stdout",
+      "stderr": "logs/0002.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:43.212302+00:00",
+      "wall_seconds": 0.003054388000009567,
+      "stdout_sha256": "6dba01d629c67d0d792e79dbef94e81cd02f87144b4f52f40ce3d69773ae3d66",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "git",
+        "-C",
+        "/tmp/r3-coverage-source/third_party/ocudu",
+        "rev-parse",
+        "HEAD"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:43.214353+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0003.stdout",
+      "stderr": "logs/0003.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:43.218287+00:00",
+      "wall_seconds": 0.003532604999918476,
+      "stdout_sha256": "48050b1e5daeea99a94cb26ba524c415344931b90bcd6c471685fe6f698a6e8c",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "git",
+        "-C",
+        "/tmp/r3-coverage-source/third_party/ocudu",
+        "status",
+        "--porcelain",
+        "--untracked-files=normal"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:43.218553+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0004.stdout",
+      "stderr": "logs/0004.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:43.261940+00:00",
+      "wall_seconds": 0.04069739400006256,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "git",
+        "-C",
+        "/tmp/r3-coverage-source/third_party/ocudu",
+        "ls-files",
+        "-z"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:43.262382+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0005.stdout",
+      "stderr": "logs/0005.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:43.268460+00:00",
+      "wall_seconds": 0.005855270999973072,
+      "stdout_sha256": "93296c2dec7edb878f634a02f0e4337373fa008d9f093b953da55c39b098094b",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "--version"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:43.389172+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0006.stdout",
+      "stderr": "logs/0006.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:43.456701+00:00",
+      "wall_seconds": 0.06705132299998695,
+      "stdout_sha256": "cfb9286322cccef53a692448cf4007a998d186dfb8e8313d317390a95eeb10f1",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "--version"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:43.457278+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0007.stdout",
+      "stderr": "logs/0007.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:43.478499+00:00",
+      "wall_seconds": 0.020792412999981025,
+      "stdout_sha256": "cfb9286322cccef53a692448cf4007a998d186dfb8e8313d317390a95eeb10f1",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/mac_ul_sch_pdu_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--mac_ul_sch_pdu_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/ccch48_lcid52.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/ccch64_lcid0.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/crnti_lcid58.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/long_bsr_lcid62_f0_l2.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/long_trunc_bsr_lcid60_f0_l1.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/multi_crnti_sbsr_pad.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/padding_lcid63.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/sdu_lcid1_f0_l3.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/sdu_lcid3_f1_l16.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/se_phr_lcid57.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/short_bsr_lcid61.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/short_trunc_bsr_lcid59.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/ta_report_lcid44.bin"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--mac_ul_sch_pdu_fuzzer",
+      "started_utc": "2026-11-15T10:14:44.366352+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--mac_ul_sch_pdu_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0008.stdout",
+      "stderr": "logs/0008.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:44.584159+00:00",
+      "wall_seconds": 0.21707440000000133,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "cf0c9a55653f5c449186af173be2147428123f7191633d0a5acbe6a5797babdf"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--mac_ul_sch_pdu_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--mac_ul_sch_pdu_fuzzer/profiles/batch-0000/3185-4092143520520541723_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:44.585536+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0009.stdout",
+      "stderr": "logs/0009.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:44.652863+00:00",
+      "wall_seconds": 0.0666345879999426,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--mac_ul_sch_pdu_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/mac_ul_sch_pdu_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/mac"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:44.653778+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--mac_ul_sch_pdu_fuzzer.json",
+      "stderr": "logs/0010.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:44.823146+00:00",
+      "wall_seconds": 0.1686918829999513,
+      "stdout_sha256": "2fe926fa5abfcc5172864851df3ddbd2527cca0f78b2ed21f74cd047cd86cf7d",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/mac_ul_sch_pdu_fa_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--mac_ul_sch_pdu_fa_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/ccch48_lcid52.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/ccch64_lcid0.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/crnti_lcid58.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/long_bsr_lcid62_f0_l2.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/long_trunc_bsr_lcid60_f0_l1.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/multi_crnti_sbsr_pad.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/padding_lcid63.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/sdu_lcid1_f0_l3.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/sdu_lcid3_f1_l16.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/se_phr_lcid57.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/short_bsr_lcid61.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/short_trunc_bsr_lcid59.bin",
+        "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer/ta_report_lcid44.bin"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--mac_ul_sch_pdu_fa_fuzzer",
+      "started_utc": "2026-11-15T10:14:44.925609+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--mac_ul_sch_pdu_fa_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0011.stdout",
+      "stderr": "logs/0011.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:45.094077+00:00",
+      "wall_seconds": 0.16749475199992503,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "5d1a6aeb3f09e51e8c0a1aa4c6aa56636fb5cc5bd6e089237d1ae4e1e6a8bf2d"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--mac_ul_sch_pdu_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--mac_ul_sch_pdu_fa_fuzzer/profiles/batch-0000/3201-4104818887773328923_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:45.095356+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0012.stdout",
+      "stderr": "logs/0012.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:45.163713+00:00",
+      "wall_seconds": 0.06741729099996974,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--mac_ul_sch_pdu_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/mac_ul_sch_pdu_fa_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/mac"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:45.164911+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--mac_ul_sch_pdu_fa_fuzzer.json",
+      "stderr": "logs/0013.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:45.281768+00:00",
+      "wall_seconds": 0.11606434099996932,
+      "stdout_sha256": "ed5ee7eaf9fe45f6ecea64a0293a619a4acc1c03827a0923ff15e52ec4cd44c5",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/rlc_um_data_sn6_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn6_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/empty",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/first_sn_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/full",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/full_header_only",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/last_so_1",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/middle_sn_so_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/reserved_full",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/truncated_so"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn6_fuzzer",
+      "started_utc": "2026-11-15T10:14:45.389370+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn6_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0014.stdout",
+      "stderr": "logs/0014.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:45.504417+00:00",
+      "wall_seconds": 0.11401943100008793,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "026a8a3d9da06133f4e9c3f27d0eef002d703ac9d418de47e8cdd935ed8200a3"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn6_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn6_fuzzer/profiles/batch-0000/3217-4068616808325387803_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:45.505535+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0015.stdout",
+      "stderr": "logs/0015.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:45.540601+00:00",
+      "wall_seconds": 0.03427555099995061,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn6_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/rlc_um_data_sn6_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/rlc"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:45.541726+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--rlc_um_data_sn6_fuzzer.json",
+      "stderr": "logs/0016.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:45.662558+00:00",
+      "wall_seconds": 0.11969586199995774,
+      "stdout_sha256": "9a1ace721e26e7c17752a701169e2c71fc69969764d59c66942ea690412ba5d8",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/rlc_um_data_sn6_fa_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn6_fa_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/empty",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/first_sn_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/full",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/full_header_only",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/last_so_1",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/middle_sn_so_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/reserved_full",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer/truncated_so"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn6_fa_fuzzer",
+      "started_utc": "2026-11-15T10:14:45.755932+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn6_fa_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0017.stdout",
+      "stderr": "logs/0017.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:45.876271+00:00",
+      "wall_seconds": 0.11597650699991391,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "b380a574cbace2616220c577077146c796fd8cfb26b32046b9a2ab32aa0c8997"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn6_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn6_fa_fuzzer/profiles/batch-0000/3225-4069000651714795035_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:45.877696+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0018.stdout",
+      "stderr": "logs/0018.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:45.946711+00:00",
+      "wall_seconds": 0.06798984299996391,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn6_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/rlc_um_data_sn6_fa_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/rlc"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:45.948148+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--rlc_um_data_sn6_fa_fuzzer.json",
+      "stderr": "logs/0019.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:46.067439+00:00",
+      "wall_seconds": 0.11639362100004291,
+      "stdout_sha256": "3d8e519b9b39d980f165af25fd8eefa2d3f5947326cbd0b87e6f4506e0eb2b4d",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/rlc_um_data_sn12_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn12_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/empty",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/first_sn_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/full",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/full_header_only",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/last_so_1",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/middle_sn_so_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/reserved_first",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/truncated_sn",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/truncated_so"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn12_fuzzer",
+      "started_utc": "2026-11-15T10:14:46.153310+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn12_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0020.stdout",
+      "stderr": "logs/0020.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:46.222892+00:00",
+      "wall_seconds": 0.06444351400000414,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "53592b5d7f9ce50f2aa4af074f02628621dfd2a62c2568d80b53475eda32d438"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn12_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn12_fuzzer/profiles/batch-0000/3237-4068616808325387803_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:46.224193+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0021.stdout",
+      "stderr": "logs/0021.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:46.260966+00:00",
+      "wall_seconds": 0.03178912499993203,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn12_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/rlc_um_data_sn12_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/rlc"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:46.262223+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--rlc_um_data_sn12_fuzzer.json",
+      "stderr": "logs/0022.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:46.380714+00:00",
+      "wall_seconds": 0.11753216700003577,
+      "stdout_sha256": "40296c75c8d6712ce24721a14318b231901eb622c646b2e24711c0cd0341cd1c",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/rlc_um_data_sn12_fa_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn12_fa_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/empty",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/first_sn_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/full",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/full_header_only",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/last_so_1",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/middle_sn_so_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/reserved_first",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/truncated_sn",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer/truncated_so"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn12_fa_fuzzer",
+      "started_utc": "2026-11-15T10:14:46.461887+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn12_fa_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0023.stdout",
+      "stderr": "logs/0023.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:46.532648+00:00",
+      "wall_seconds": 0.06972864599993045,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "3125957218d5d7a25d648c3f8ac55f6f0e8e614c7eab6375a8fc8d0dd26cd90f"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn12_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn12_fa_fuzzer/profiles/batch-0000/3245-4069000651714795035_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:46.533976+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0024.stdout",
+      "stderr": "logs/0024.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:46.571542+00:00",
+      "wall_seconds": 0.034315208999942115,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_um_data_sn12_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/rlc_um_data_sn12_fa_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/rlc"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:46.572877+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--rlc_um_data_sn12_fa_fuzzer.json",
+      "stderr": "logs/0025.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:46.691784+00:00",
+      "wall_seconds": 0.11787313199999971,
+      "stdout_sha256": "77705fd0769cae774ae90149a54f7923b0efd7ab57b449a486763f8ef5e823b1",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_data_sn12_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn12_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/dc_control_at_data_entry",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/empty",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/first_sn_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/full",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/header_only",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/last_so_1",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/middle_sn_so_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/poll",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/truncated_so"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn12_fuzzer",
+      "started_utc": "2026-11-15T10:14:46.776316+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn12_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0026.stdout",
+      "stderr": "logs/0026.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:46.843705+00:00",
+      "wall_seconds": 0.06630162900000869,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "ef90347d2bb39de33597cf67c22fe5173779a394175a3e1d1340729ffa9d5cc0"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn12_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn12_fuzzer/profiles/batch-0000/3253-4068697066231764507_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:46.845136+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0027.stdout",
+      "stderr": "logs/0027.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:46.880092+00:00",
+      "wall_seconds": 0.03180458399992858,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn12_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_data_sn12_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/rlc"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:46.881378+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--rlc_am_data_sn12_fuzzer.json",
+      "stderr": "logs/0028.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:46.999756+00:00",
+      "wall_seconds": 0.11727899700008493,
+      "stdout_sha256": "bfbc7b2f7f0f4a60a976ffc8ff2e4daad54c385d73400bdebb78472b1d076584",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_data_sn12_fa_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn12_fa_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/dc_control_at_data_entry",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/empty",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/first_sn_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/full",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/header_only",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/last_so_1",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/middle_sn_so_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/poll",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer/truncated_so"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn12_fa_fuzzer",
+      "started_utc": "2026-11-15T10:14:47.085179+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn12_fa_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0029.stdout",
+      "stderr": "logs/0029.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:47.255002+00:00",
+      "wall_seconds": 0.16559460700000272,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "b7c8c5384f950faa383056d6af236d2f123961be71b91919795131004619e0e0"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn12_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn12_fa_fuzzer/profiles/batch-0000/3263-4069080909621171739_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:47.256688+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0030.stdout",
+      "stderr": "logs/0030.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:47.295685+00:00",
+      "wall_seconds": 0.0377232160000176,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn12_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_data_sn12_fa_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/rlc"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:47.297116+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--rlc_am_data_sn12_fa_fuzzer.json",
+      "stderr": "logs/0031.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:47.415753+00:00",
+      "wall_seconds": 0.11632957300003,
+      "stdout_sha256": "6f5cfbad4b6ca50e525dced0b59d3d6c024ee3d4c800a977381a6e7d008ffadb",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_data_sn18_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn18_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/dc_control_at_data_entry",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/empty",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/first_sn_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/full",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/header_only",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/last_so_1",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/middle_sn_so_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/poll",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/reserved",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/truncated_so"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn18_fuzzer",
+      "started_utc": "2026-11-15T10:14:47.501532+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn18_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0032.stdout",
+      "stderr": "logs/0032.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:47.620728+00:00",
+      "wall_seconds": 0.11478354799999124,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "628bb2b4440c67cb4e176c1ced0d7b2ef43e27e8fafe2a12119ec283a6812583"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn18_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn18_fuzzer/profiles/batch-0000/3269-4068697066231764507_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:47.626405+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0033.stdout",
+      "stderr": "logs/0033.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:47.664000+00:00",
+      "wall_seconds": 0.0318365340000355,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn18_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_data_sn18_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/rlc"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:47.665501+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--rlc_am_data_sn18_fuzzer.json",
+      "stderr": "logs/0034.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:47.784773+00:00",
+      "wall_seconds": 0.11799793500006217,
+      "stdout_sha256": "044a073916f3350f195e66ba205feee99fd5e7e42ff3b2b0a0b49f07ce9b953e",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_data_sn18_fa_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn18_fa_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/dc_control_at_data_entry",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/empty",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/first_sn_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/full",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/header_only",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/last_so_1",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/middle_sn_so_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/poll",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/reserved",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer/truncated_so"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn18_fa_fuzzer",
+      "started_utc": "2026-11-15T10:14:47.871170+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn18_fa_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0035.stdout",
+      "stderr": "logs/0035.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:47.989766+00:00",
+      "wall_seconds": 0.1170945029999757,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "99deb472eaa695c3285175aa42c22f538570461f774ed6e5cb44d5c5446034c4"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn18_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn18_fa_fuzzer/profiles/batch-0000/3275-4069080909621171739_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:47.991377+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0036.stdout",
+      "stderr": "logs/0036.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:48.035381+00:00",
+      "wall_seconds": 0.04065679600000749,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_data_sn18_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_data_sn18_fa_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/rlc"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:48.036905+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--rlc_am_data_sn18_fa_fuzzer.json",
+      "stderr": "logs/0037.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:48.156543+00:00",
+      "wall_seconds": 0.11832340800003749,
+      "stdout_sha256": "39e5541acac9e96041b92556fecc39b7cfc12ad9547cbcd929ab497695934f17",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_status_sn12_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn12_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/ack_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/ack_only",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/dc_data",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/empty",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/nack_range",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/nack_so",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/nack_so_range",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/one_nack",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/reserved",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/truncated_nack",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/truncated_range",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/truncated_so",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/two_contiguous_nacks",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/unsupported_cpt"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn12_fuzzer",
+      "started_utc": "2026-11-15T10:14:48.251576+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn12_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0038.stdout",
+      "stderr": "logs/0038.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:48.368888+00:00",
+      "wall_seconds": 0.11568515699991622,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "b512bccafa0c1924440df3e278665e8db8f69164a71824606b3e5a46f7bbca27"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn12_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn12_fuzzer/profiles/batch-0000/3283-4079739655954306587_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:48.370632+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0039.stdout",
+      "stderr": "logs/0039.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:48.444718+00:00",
+      "wall_seconds": 0.06944481100003941,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn12_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_status_sn12_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/rlc"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:48.446405+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--rlc_am_status_sn12_fuzzer.json",
+      "stderr": "logs/0040.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:48.565926+00:00",
+      "wall_seconds": 0.11813111399999343,
+      "stdout_sha256": "af33075c638a572b9d67f758949048eaa4ed5ba4267329f4ff7ab6e432ade4f8",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_status_sn12_fa_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn12_fa_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/ack_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/ack_only",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/dc_data",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/empty",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/nack_range",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/nack_so",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/nack_so_range",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/one_nack",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/reserved",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/truncated_nack",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/truncated_range",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/truncated_so",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/two_contiguous_nacks",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer/unsupported_cpt"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn12_fa_fuzzer",
+      "started_utc": "2026-11-15T10:14:48.710298+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn12_fa_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0041.stdout",
+      "stderr": "logs/0041.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:48.827959+00:00",
+      "wall_seconds": 0.11565615600000001,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "f5ba56575ceab44bc6726ee6eb7ffd76b93dfcb09deb8a74865bfb87de8c543a"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn12_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn12_fa_fuzzer/profiles/batch-0000/3293-4081821410638108187_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:48.833152+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0042.stdout",
+      "stderr": "logs/0042.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:48.871739+00:00",
+      "wall_seconds": 0.036820024000007834,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn12_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_status_sn12_fa_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/rlc"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:48.873492+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--rlc_am_status_sn12_fa_fuzzer.json",
+      "stderr": "logs/0043.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:48.995874+00:00",
+      "wall_seconds": 0.11932738300004075,
+      "stdout_sha256": "610e7ea8a2ef79990a811d89cbd8bb3f545c0693c71be8957b7a31c12d41f5f4",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_status_sn18_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn18_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/ack_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/ack_only",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/dc_data",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/empty",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/nack_range",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/nack_so",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/nack_so_range",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/one_nack",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/reserved",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/truncated_nack",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/truncated_range",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/truncated_so",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/two_contiguous_nacks",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/unsupported_cpt"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn18_fuzzer",
+      "started_utc": "2026-11-15T10:14:49.091630+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn18_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0044.stdout",
+      "stderr": "logs/0044.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:49.209862+00:00",
+      "wall_seconds": 0.1166716830000496,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "5f10b571b7dae0df621923785fcc5951df3e3f74ce7484aed5228a2301faa6d4"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn18_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn18_fuzzer/profiles/batch-0000/3307-4079739655954306587_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:49.215100+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0045.stdout",
+      "stderr": "logs/0045.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:49.252685+00:00",
+      "wall_seconds": 0.03360679499996877,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn18_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_status_sn18_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/rlc"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:49.259285+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--rlc_am_status_sn18_fuzzer.json",
+      "stderr": "logs/0046.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:49.380805+00:00",
+      "wall_seconds": 0.11983940100003565,
+      "stdout_sha256": "7338eae550105676cbc2390c11d5ec9fec56b8a55615f46dda39fe98e457e261",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_status_sn18_fa_fuzzer",
+        "-runs=1",
+        "-timeout=10",
+        "-artifact_prefix=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn18_fa_fuzzer/artifacts/",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/ack_max",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/ack_only",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/dc_data",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/empty",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/nack_range",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/nack_so",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/nack_so_range",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/one_nack",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/reserved",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/truncated_nack",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/truncated_range",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/truncated_so",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/two_contiguous_nacks",
+        "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer/unsupported_cpt"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn18_fa_fuzzer",
+      "started_utc": "2026-11-15T10:14:49.469948+00:00",
+      "environment_overrides": {
+        "LLVM_PROFILE_FILE": "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn18_fa_fuzzer/profiles/batch-0000/%p-%m.profraw",
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "stdout": "logs/0047.stdout",
+      "stderr": "logs/0047.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:49.540640+00:00",
+      "wall_seconds": 0.0658941929999628,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "501a15b40d5db22e21e20089eb4dc94d309a8693ec828aead25bc705c3fa4aad"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-profdata",
+        "merge",
+        "-sparse",
+        "-o",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn18_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn18_fa_fuzzer/profiles/batch-0000/3319-4081821410638108187_0.profraw"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:49.542625+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0048.stdout",
+      "stderr": "logs/0048.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:49.582665+00:00",
+      "wall_seconds": 0.03317599600006815,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/usr/lib/llvm-18/bin/llvm-cov",
+        "export",
+        "-instr-profile=/tmp/r3-map-seed-v2-20261115/replays/seed--rlc_am_status_sn18_fa_fuzzer/coverage.profdata",
+        "/tmp/r3-coverage-20261115/harnesses/rlc_am_status_sn18_fa_fuzzer",
+        "/tmp/r3-coverage-source/third_party/ocudu/lib/rlc"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:49.584604+00:00",
+      "environment_overrides": {},
+      "stdout": "exports/seed--rlc_am_status_sn18_fa_fuzzer.json",
+      "stderr": "logs/0049.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:49.706824+00:00",
+      "wall_seconds": 0.11632371899997906,
+      "stdout_sha256": "abffc77ebdaeec1b95b770ddd7f99af170355959f5011986bbccd93b896448e8",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "git",
+        "-C",
+        "/tmp/r3-coverage-source",
+        "rev-parse",
+        "HEAD"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:50.423436+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0050.stdout",
+      "stderr": "logs/0050.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:50.444270+00:00",
+      "wall_seconds": 0.018908884999973452,
+      "stdout_sha256": "bc626de69642d0272e6f8445d5cf6e3ab744a3213bafe5cbf0b29ff93def1e62",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "git",
+        "-C",
+        "/tmp/r3-coverage-source",
+        "status",
+        "--porcelain",
+        "--untracked-files=normal"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:50.446414+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0051.stdout",
+      "stderr": "logs/0051.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:50.517746+00:00",
+      "wall_seconds": 0.06767857899990304,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "git",
+        "-C",
+        "/tmp/r3-coverage-source",
+        "ls-files",
+        "-z"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:50.519782+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0052.stdout",
+      "stderr": "logs/0052.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:50.530305+00:00",
+      "wall_seconds": 0.006458603000055518,
+      "stdout_sha256": "6dba01d629c67d0d792e79dbef94e81cd02f87144b4f52f40ce3d69773ae3d66",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "git",
+        "-C",
+        "/tmp/r3-coverage-source/third_party/ocudu",
+        "rev-parse",
+        "HEAD"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:50.537198+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0053.stdout",
+      "stderr": "logs/0053.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:50.545137+00:00",
+      "wall_seconds": 0.006121847000031266,
+      "stdout_sha256": "48050b1e5daeea99a94cb26ba524c415344931b90bcd6c471685fe6f698a6e8c",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "git",
+        "-C",
+        "/tmp/r3-coverage-source/third_party/ocudu",
+        "status",
+        "--porcelain",
+        "--untracked-files=normal"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:50.546978+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0054.stdout",
+      "stderr": "logs/0054.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:50.619615+00:00",
+      "wall_seconds": 0.06769578800003728,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "git",
+        "-C",
+        "/tmp/r3-coverage-source/third_party/ocudu",
+        "ls-files",
+        "-z"
+      ],
+      "cwd": "/tmp/r3-map-seed-v2-20261115",
+      "started_utc": "2026-11-15T10:14:50.621880+00:00",
+      "environment_overrides": {},
+      "stdout": "logs/0055.stdout",
+      "stderr": "logs/0055.stderr",
+      "returncode": 0,
+      "removed_inherited_environment": [],
+      "finished_utc": "2026-11-15T10:14:50.639515+00:00",
+      "wall_seconds": 0.013576800000009825,
+      "stdout_sha256": "93296c2dec7edb878f634a02f0e4337373fa008d9f093b953da55c39b098094b",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "replays": [
+    {
+      "label": "seed--mac_ul_sch_pdu_fuzzer",
+      "logical_target": "mac_ul_sch",
+      "arm": "base",
+      "binary": "mac_ul_sch_pdu_fuzzer",
+      "input_count": 13,
+      "corpus_manifest_sha256": "e45df4ecd42ff2ff94a19d5e5a8fd7535543778a16d565b14503a7a2c9469591",
+      "profraw_sha256": {
+        "replays/seed--mac_ul_sch_pdu_fuzzer/profiles/batch-0000/3185-4092143520520541723_0.profraw": "ffeda13dda3a05da7f758d645c682d9a8a700d30c7c8b4409d28d5375bbd6fa5"
+      },
+      "profdata_sha256": "e9de2254cb95ea3957b5bc60fa6a776164a16b31a55733ed9ee5f4d3471747ee",
+      "export_sha256": "2fe926fa5abfcc5172864851df3ddbd2527cca0f78b2ed21f74cd047cd86cf7d",
+      "analyzed_datasets": [
+        {
+          "label": "seed--mac_ul_sch_pdu_fuzzer",
+          "data_index": 0,
+          "scope": "lib/mac",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 7,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 177,
+              "count": 274
+            },
+            "branches": {
+              "covered": 74,
+              "count": 152
+            },
+            "functions": {
+              "covered": 25,
+              "count": 40
+            },
+            "instantiations": {
+              "covered": 25,
+              "count": 40
+            },
+            "regions": {
+              "covered": 141,
+              "count": 253
+            }
+          },
+          "function_record_count": 40,
+          "executed_function_record_count": 25,
+          "unexecuted_function_record_count": 15,
+          "same_name_location_group_count": 40,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    },
+    {
+      "label": "seed--mac_ul_sch_pdu_fa_fuzzer",
+      "logical_target": "mac_ul_sch",
+      "arm": "field_aware",
+      "binary": "mac_ul_sch_pdu_fa_fuzzer",
+      "input_count": 13,
+      "corpus_manifest_sha256": "e45df4ecd42ff2ff94a19d5e5a8fd7535543778a16d565b14503a7a2c9469591",
+      "profraw_sha256": {
+        "replays/seed--mac_ul_sch_pdu_fa_fuzzer/profiles/batch-0000/3201-4104818887773328923_0.profraw": "f1616a08219e37a1d6e712da0a5fa5666af6d27b3c98374dcfbab420bac5c248"
+      },
+      "profdata_sha256": "88eb6b7022bfd91b31774f2fa79ecb0f76f207c32d349c259574957664a69dde",
+      "export_sha256": "ed5ee7eaf9fe45f6ecea64a0293a619a4acc1c03827a0923ff15e52ec4cd44c5",
+      "analyzed_datasets": [
+        {
+          "label": "seed--mac_ul_sch_pdu_fa_fuzzer",
+          "data_index": 0,
+          "scope": "lib/mac",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 7,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 177,
+              "count": 274
+            },
+            "branches": {
+              "covered": 74,
+              "count": 152
+            },
+            "functions": {
+              "covered": 25,
+              "count": 40
+            },
+            "instantiations": {
+              "covered": 25,
+              "count": 40
+            },
+            "regions": {
+              "covered": 141,
+              "count": 253
+            }
+          },
+          "function_record_count": 40,
+          "executed_function_record_count": 25,
+          "unexecuted_function_record_count": 15,
+          "same_name_location_group_count": 40,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    },
+    {
+      "label": "seed--rlc_um_data_sn6_fuzzer",
+      "logical_target": "rlc_um_data_sn6",
+      "arm": "base",
+      "binary": "rlc_um_data_sn6_fuzzer",
+      "input_count": 8,
+      "corpus_manifest_sha256": "39a8c164f8432f3ab8e97f435a61ac1b191df607cbc9e349cdaf546d4e6e80f5",
+      "profraw_sha256": {
+        "replays/seed--rlc_um_data_sn6_fuzzer/profiles/batch-0000/3217-4068616808325387803_0.profraw": "cdd19eb37e9c87834ede2186a916bb5d0544cad0c2973c1373c38115bc62da19"
+      },
+      "profdata_sha256": "fa22664c1280bab30d31119560e981de85005d48807d2ce5db5d6762bc5974c4",
+      "export_sha256": "9a1ace721e26e7c17752a701169e2c71fc69969764d59c66942ea690412ba5d8",
+      "analyzed_datasets": [
+        {
+          "label": "seed--rlc_um_data_sn6_fuzzer",
+          "data_index": 0,
+          "scope": "lib/rlc",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 1,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 36,
+              "count": 129
+            },
+            "branches": {
+              "covered": 17,
+              "count": 38
+            },
+            "functions": {
+              "covered": 2,
+              "count": 5
+            },
+            "instantiations": {
+              "covered": 2,
+              "count": 5
+            },
+            "regions": {
+              "covered": 24,
+              "count": 60
+            }
+          },
+          "function_record_count": 5,
+          "executed_function_record_count": 2,
+          "unexecuted_function_record_count": 3,
+          "same_name_location_group_count": 5,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    },
+    {
+      "label": "seed--rlc_um_data_sn6_fa_fuzzer",
+      "logical_target": "rlc_um_data_sn6",
+      "arm": "field_aware",
+      "binary": "rlc_um_data_sn6_fa_fuzzer",
+      "input_count": 8,
+      "corpus_manifest_sha256": "39a8c164f8432f3ab8e97f435a61ac1b191df607cbc9e349cdaf546d4e6e80f5",
+      "profraw_sha256": {
+        "replays/seed--rlc_um_data_sn6_fa_fuzzer/profiles/batch-0000/3225-4069000651714795035_0.profraw": "d5d44a544efaf34d14a0c6d1a765420ac6db0e3e9253b52b716d9dffb5ecb150"
+      },
+      "profdata_sha256": "64adc616efe89412eaa214c2d0188d14a6a60c5c38c2562bb77d48d0328f0597",
+      "export_sha256": "3d8e519b9b39d980f165af25fd8eefa2d3f5947326cbd0b87e6f4506e0eb2b4d",
+      "analyzed_datasets": [
+        {
+          "label": "seed--rlc_um_data_sn6_fa_fuzzer",
+          "data_index": 0,
+          "scope": "lib/rlc",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 1,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 36,
+              "count": 129
+            },
+            "branches": {
+              "covered": 17,
+              "count": 38
+            },
+            "functions": {
+              "covered": 2,
+              "count": 5
+            },
+            "instantiations": {
+              "covered": 2,
+              "count": 5
+            },
+            "regions": {
+              "covered": 24,
+              "count": 60
+            }
+          },
+          "function_record_count": 5,
+          "executed_function_record_count": 2,
+          "unexecuted_function_record_count": 3,
+          "same_name_location_group_count": 5,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    },
+    {
+      "label": "seed--rlc_um_data_sn12_fuzzer",
+      "logical_target": "rlc_um_data_sn12",
+      "arm": "base",
+      "binary": "rlc_um_data_sn12_fuzzer",
+      "input_count": 9,
+      "corpus_manifest_sha256": "06e1739b1e9f917d471492a2883160a8ae720b4a3fc44717052ea5b7580599ea",
+      "profraw_sha256": {
+        "replays/seed--rlc_um_data_sn12_fuzzer/profiles/batch-0000/3237-4068616808325387803_0.profraw": "b22fdbb9b6a78d1bc49fb7a64e81839025ba89ff0e9af8f2013b15ae2433af65"
+      },
+      "profdata_sha256": "d830a08ed93db6230265a5314ca648e74d2d12b7e6bd1ee17f4996f7a28ea261",
+      "export_sha256": "40296c75c8d6712ce24721a14318b231901eb622c646b2e24711c0cd0341cd1c",
+      "analyzed_datasets": [
+        {
+          "label": "seed--rlc_um_data_sn12_fuzzer",
+          "data_index": 0,
+          "scope": "lib/rlc",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 1,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 48,
+              "count": 129
+            },
+            "branches": {
+              "covered": 25,
+              "count": 38
+            },
+            "functions": {
+              "covered": 2,
+              "count": 5
+            },
+            "instantiations": {
+              "covered": 2,
+              "count": 5
+            },
+            "regions": {
+              "covered": 36,
+              "count": 60
+            }
+          },
+          "function_record_count": 5,
+          "executed_function_record_count": 2,
+          "unexecuted_function_record_count": 3,
+          "same_name_location_group_count": 5,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    },
+    {
+      "label": "seed--rlc_um_data_sn12_fa_fuzzer",
+      "logical_target": "rlc_um_data_sn12",
+      "arm": "field_aware",
+      "binary": "rlc_um_data_sn12_fa_fuzzer",
+      "input_count": 9,
+      "corpus_manifest_sha256": "06e1739b1e9f917d471492a2883160a8ae720b4a3fc44717052ea5b7580599ea",
+      "profraw_sha256": {
+        "replays/seed--rlc_um_data_sn12_fa_fuzzer/profiles/batch-0000/3245-4069000651714795035_0.profraw": "0e2e29be69eb08bc1c23b6d3d6be8a43d653009534a5ed7aafdd1cc456f69eb3"
+      },
+      "profdata_sha256": "d6ff9498c70e28c3a3af7b9c8bf68c7e93293767e459ca8c6f3cae6a2ecc28c0",
+      "export_sha256": "77705fd0769cae774ae90149a54f7923b0efd7ab57b449a486763f8ef5e823b1",
+      "analyzed_datasets": [
+        {
+          "label": "seed--rlc_um_data_sn12_fa_fuzzer",
+          "data_index": 0,
+          "scope": "lib/rlc",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 1,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 48,
+              "count": 129
+            },
+            "branches": {
+              "covered": 25,
+              "count": 38
+            },
+            "functions": {
+              "covered": 2,
+              "count": 5
+            },
+            "instantiations": {
+              "covered": 2,
+              "count": 5
+            },
+            "regions": {
+              "covered": 36,
+              "count": 60
+            }
+          },
+          "function_record_count": 5,
+          "executed_function_record_count": 2,
+          "unexecuted_function_record_count": 3,
+          "same_name_location_group_count": 5,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    },
+    {
+      "label": "seed--rlc_am_data_sn12_fuzzer",
+      "logical_target": "rlc_am_data_sn12",
+      "arm": "base",
+      "binary": "rlc_am_data_sn12_fuzzer",
+      "input_count": 9,
+      "corpus_manifest_sha256": "adfd923d711be363aafc7d2a40a294ff0f31cf14f93c27ec5e199ea57d1d7bfe",
+      "profraw_sha256": {
+        "replays/seed--rlc_am_data_sn12_fuzzer/profiles/batch-0000/3253-4068697066231764507_0.profraw": "5e9b639e8a377b3bea57664fc964995e1700098949a297742556bff68fb3668d"
+      },
+      "profdata_sha256": "3c251b132502d5467a9a81fcb5233a9c1ea7f4ca60d72f1aa110473f8bc99b92",
+      "export_sha256": "bfbc7b2f7f0f4a60a976ffc8ff2e4daad54c385d73400bdebb78472b1d076584",
+      "analyzed_datasets": [
+        {
+          "label": "seed--rlc_am_data_sn12_fuzzer",
+          "data_index": 0,
+          "scope": "lib/rlc",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 1,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 37,
+              "count": 136
+            },
+            "branches": {
+              "covered": 14,
+              "count": 30
+            },
+            "functions": {
+              "covered": 2,
+              "count": 11
+            },
+            "instantiations": {
+              "covered": 2,
+              "count": 11
+            },
+            "regions": {
+              "covered": 21,
+              "count": 57
+            }
+          },
+          "function_record_count": 11,
+          "executed_function_record_count": 2,
+          "unexecuted_function_record_count": 9,
+          "same_name_location_group_count": 11,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    },
+    {
+      "label": "seed--rlc_am_data_sn12_fa_fuzzer",
+      "logical_target": "rlc_am_data_sn12",
+      "arm": "field_aware",
+      "binary": "rlc_am_data_sn12_fa_fuzzer",
+      "input_count": 9,
+      "corpus_manifest_sha256": "adfd923d711be363aafc7d2a40a294ff0f31cf14f93c27ec5e199ea57d1d7bfe",
+      "profraw_sha256": {
+        "replays/seed--rlc_am_data_sn12_fa_fuzzer/profiles/batch-0000/3263-4069080909621171739_0.profraw": "a4794e7d75a93b20842dd1c8f0cb70682f003dee00a80e034cefdd1c314e80ab"
+      },
+      "profdata_sha256": "a316a68d0bb3ea577981e9e95ff3d8174e07279c43f594032f9fb6d4f910edad",
+      "export_sha256": "6f5cfbad4b6ca50e525dced0b59d3d6c024ee3d4c800a977381a6e7d008ffadb",
+      "analyzed_datasets": [
+        {
+          "label": "seed--rlc_am_data_sn12_fa_fuzzer",
+          "data_index": 0,
+          "scope": "lib/rlc",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 1,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 37,
+              "count": 136
+            },
+            "branches": {
+              "covered": 14,
+              "count": 30
+            },
+            "functions": {
+              "covered": 2,
+              "count": 11
+            },
+            "instantiations": {
+              "covered": 2,
+              "count": 11
+            },
+            "regions": {
+              "covered": 21,
+              "count": 57
+            }
+          },
+          "function_record_count": 11,
+          "executed_function_record_count": 2,
+          "unexecuted_function_record_count": 9,
+          "same_name_location_group_count": 11,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    },
+    {
+      "label": "seed--rlc_am_data_sn18_fuzzer",
+      "logical_target": "rlc_am_data_sn18",
+      "arm": "base",
+      "binary": "rlc_am_data_sn18_fuzzer",
+      "input_count": 10,
+      "corpus_manifest_sha256": "a3951ab8bfa6af8a59ea34a4e4d1709fd99649c518c3407f2760eaf6606169e9",
+      "profraw_sha256": {
+        "replays/seed--rlc_am_data_sn18_fuzzer/profiles/batch-0000/3269-4068697066231764507_0.profraw": "7953b59fcbfdbde375c7cf6b4e4cf65320310463cd934f9c82323dd1c1f70848"
+      },
+      "profdata_sha256": "c25f90fa125ad7cfaa3520a869f15473bb5d2ac64af328995141ef254f0c59ea",
+      "export_sha256": "044a073916f3350f195e66ba205feee99fd5e7e42ff3b2b0a0b49f07ce9b953e",
+      "analyzed_datasets": [
+        {
+          "label": "seed--rlc_am_data_sn18_fuzzer",
+          "data_index": 0,
+          "scope": "lib/rlc",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 1,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 45,
+              "count": 136
+            },
+            "branches": {
+              "covered": 18,
+              "count": 30
+            },
+            "functions": {
+              "covered": 2,
+              "count": 11
+            },
+            "instantiations": {
+              "covered": 2,
+              "count": 11
+            },
+            "regions": {
+              "covered": 28,
+              "count": 57
+            }
+          },
+          "function_record_count": 11,
+          "executed_function_record_count": 2,
+          "unexecuted_function_record_count": 9,
+          "same_name_location_group_count": 11,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    },
+    {
+      "label": "seed--rlc_am_data_sn18_fa_fuzzer",
+      "logical_target": "rlc_am_data_sn18",
+      "arm": "field_aware",
+      "binary": "rlc_am_data_sn18_fa_fuzzer",
+      "input_count": 10,
+      "corpus_manifest_sha256": "a3951ab8bfa6af8a59ea34a4e4d1709fd99649c518c3407f2760eaf6606169e9",
+      "profraw_sha256": {
+        "replays/seed--rlc_am_data_sn18_fa_fuzzer/profiles/batch-0000/3275-4069080909621171739_0.profraw": "01bc8acf2adc461453b1016d5650a6001d5049fec1d0fc5852f8180989cf455c"
+      },
+      "profdata_sha256": "57ea87ec312ebff7fcf922a721c717dbb23835b0fadad633827ccc5857d0588c",
+      "export_sha256": "39e5541acac9e96041b92556fecc39b7cfc12ad9547cbcd929ab497695934f17",
+      "analyzed_datasets": [
+        {
+          "label": "seed--rlc_am_data_sn18_fa_fuzzer",
+          "data_index": 0,
+          "scope": "lib/rlc",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 1,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 45,
+              "count": 136
+            },
+            "branches": {
+              "covered": 18,
+              "count": 30
+            },
+            "functions": {
+              "covered": 2,
+              "count": 11
+            },
+            "instantiations": {
+              "covered": 2,
+              "count": 11
+            },
+            "regions": {
+              "covered": 28,
+              "count": 57
+            }
+          },
+          "function_record_count": 11,
+          "executed_function_record_count": 2,
+          "unexecuted_function_record_count": 9,
+          "same_name_location_group_count": 11,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    },
+    {
+      "label": "seed--rlc_am_status_sn12_fuzzer",
+      "logical_target": "rlc_am_status_sn12",
+      "arm": "base",
+      "binary": "rlc_am_status_sn12_fuzzer",
+      "input_count": 14,
+      "corpus_manifest_sha256": "f26af75bf60f9ba36b12dea530bcb20fbab255b23797d2f34c73965031e44205",
+      "profraw_sha256": {
+        "replays/seed--rlc_am_status_sn12_fuzzer/profiles/batch-0000/3283-4079739655954306587_0.profraw": "2020ebdf96eabd53dfa00bd886eb97f9eca113426ca082b57ff53b252374a00b"
+      },
+      "profdata_sha256": "8de88f1d4a7f4325cc1592550f103f9d37e4ae92b03ec77c783bca4e96e63a0f",
+      "export_sha256": "af33075c638a572b9d67f758949048eaa4ed5ba4267329f4ff7ab6e432ade4f8",
+      "analyzed_datasets": [
+        {
+          "label": "seed--rlc_am_status_sn12_fuzzer",
+          "data_index": 0,
+          "scope": "lib/rlc",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 2,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 150,
+              "count": 527
+            },
+            "branches": {
+              "covered": 42,
+              "count": 138
+            },
+            "functions": {
+              "covered": 10,
+              "count": 25
+            },
+            "instantiations": {
+              "covered": 10,
+              "count": 25
+            },
+            "regions": {
+              "covered": 77,
+              "count": 202
+            }
+          },
+          "function_record_count": 25,
+          "executed_function_record_count": 10,
+          "unexecuted_function_record_count": 15,
+          "same_name_location_group_count": 25,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    },
+    {
+      "label": "seed--rlc_am_status_sn12_fa_fuzzer",
+      "logical_target": "rlc_am_status_sn12",
+      "arm": "field_aware",
+      "binary": "rlc_am_status_sn12_fa_fuzzer",
+      "input_count": 14,
+      "corpus_manifest_sha256": "f26af75bf60f9ba36b12dea530bcb20fbab255b23797d2f34c73965031e44205",
+      "profraw_sha256": {
+        "replays/seed--rlc_am_status_sn12_fa_fuzzer/profiles/batch-0000/3293-4081821410638108187_0.profraw": "a25527123c3e86203a4ef0ccd9ef785231f91d70aa7ecf243533db123beeeadf"
+      },
+      "profdata_sha256": "bb8c3dfcc40a1cc1d9b4aaae88852fb55ecf10c1c36d5c0d5d746f0db7ad17ae",
+      "export_sha256": "610e7ea8a2ef79990a811d89cbd8bb3f545c0693c71be8957b7a31c12d41f5f4",
+      "analyzed_datasets": [
+        {
+          "label": "seed--rlc_am_status_sn12_fa_fuzzer",
+          "data_index": 0,
+          "scope": "lib/rlc",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 2,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 150,
+              "count": 527
+            },
+            "branches": {
+              "covered": 42,
+              "count": 138
+            },
+            "functions": {
+              "covered": 10,
+              "count": 25
+            },
+            "instantiations": {
+              "covered": 10,
+              "count": 25
+            },
+            "regions": {
+              "covered": 77,
+              "count": 202
+            }
+          },
+          "function_record_count": 25,
+          "executed_function_record_count": 10,
+          "unexecuted_function_record_count": 15,
+          "same_name_location_group_count": 25,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    },
+    {
+      "label": "seed--rlc_am_status_sn18_fuzzer",
+      "logical_target": "rlc_am_status_sn18",
+      "arm": "base",
+      "binary": "rlc_am_status_sn18_fuzzer",
+      "input_count": 14,
+      "corpus_manifest_sha256": "6d09545429a34d75f404097fe6f16de187004425adcfacbe7804bd552e2cab93",
+      "profraw_sha256": {
+        "replays/seed--rlc_am_status_sn18_fuzzer/profiles/batch-0000/3307-4079739655954306587_0.profraw": "4f0ba4aa1bcfc051918690a5399f99e9494bc74df1efe63b108ed738053c44a9"
+      },
+      "profdata_sha256": "4e6d27a3a0d59543fd60d88f2948b2851eb7f0e26ef9b98c44aafcd3f0ee251b",
+      "export_sha256": "7338eae550105676cbc2390c11d5ec9fec56b8a55615f46dda39fe98e457e261",
+      "analyzed_datasets": [
+        {
+          "label": "seed--rlc_am_status_sn18_fuzzer",
+          "data_index": 0,
+          "scope": "lib/rlc",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 2,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 153,
+              "count": 527
+            },
+            "branches": {
+              "covered": 42,
+              "count": 138
+            },
+            "functions": {
+              "covered": 10,
+              "count": 25
+            },
+            "instantiations": {
+              "covered": 10,
+              "count": 25
+            },
+            "regions": {
+              "covered": 77,
+              "count": 202
+            }
+          },
+          "function_record_count": 25,
+          "executed_function_record_count": 10,
+          "unexecuted_function_record_count": 15,
+          "same_name_location_group_count": 25,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    },
+    {
+      "label": "seed--rlc_am_status_sn18_fa_fuzzer",
+      "logical_target": "rlc_am_status_sn18",
+      "arm": "field_aware",
+      "binary": "rlc_am_status_sn18_fa_fuzzer",
+      "input_count": 14,
+      "corpus_manifest_sha256": "6d09545429a34d75f404097fe6f16de187004425adcfacbe7804bd552e2cab93",
+      "profraw_sha256": {
+        "replays/seed--rlc_am_status_sn18_fa_fuzzer/profiles/batch-0000/3319-4081821410638108187_0.profraw": "f471b1660527be74e37ace7ac4359fdee8a5e6d52a757be0b7ba2c5b55ac9e94"
+      },
+      "profdata_sha256": "a846837289b3b72b631889d2a60d3e2cba45803c43bf75224eb8af31abe804e3",
+      "export_sha256": "abffc77ebdaeec1b95b770ddd7f99af170355959f5011986bbccd93b896448e8",
+      "analyzed_datasets": [
+        {
+          "label": "seed--rlc_am_status_sn18_fa_fuzzer",
+          "data_index": 0,
+          "scope": "lib/rlc",
+          "source_root": "/tmp/r3-coverage-source/third_party/ocudu",
+          "file_count": 2,
+          "llvm_file_summary_sums": {
+            "lines": {
+              "covered": 153,
+              "count": 527
+            },
+            "branches": {
+              "covered": 42,
+              "count": 138
+            },
+            "functions": {
+              "covered": 10,
+              "count": 25
+            },
+            "instantiations": {
+              "covered": 10,
+              "count": 25
+            },
+            "regions": {
+              "covered": 77,
+              "count": 202
+            }
+          },
+          "function_record_count": 25,
+          "executed_function_record_count": 10,
+          "unexecuted_function_record_count": 15,
+          "same_name_location_group_count": 25,
+          "duplicate_record_groups": 0,
+          "record_count_minus_llvm_function_count": 0,
+          "record_count_minus_llvm_instantiation_count": 0
+        }
+      ]
+    }
+  ],
+  "collector_sha256": "debe6398b8b9a48f212da3e2f3a6d25a565b5c9fff51910bc0d96b3961666b2d",
+  "analyzer_sha256": "18e8e7fcabe9e3c6611969cc2a390421a60bd3e4144d9146e5f5a846e6ca2eeb",
+  "environment": {
+    "platform": "Linux-6.8.0-47-generic-aarch64-with-glibc2.39",
+    "python": "3.12.3",
+    "machine": "aarch64",
+    "cpu_count": 4
+  },
+  "interpretation": "Fixed-file replay of identical per-target inputs on baseline/FA coverage binaries; no mutation, fuzzing throughput or FA efficacy measurement.",
+  "limitations": [
+    "Source hashes and build metadata are recorded; a build is not reconstructed by this collector.",
+    "Coverage uses the instrumented linked-source denominator, not all repository functions."
+  ],
+  "tool_versions": {
+    "llvm-cov": "Ubuntu LLVM version 18.1.3\n  Optimized build.",
+    "llvm-profdata": "Ubuntu LLVM version 18.1.3\n  Optimized build."
+  },
+  "repo": "/tmp/r3-coverage-source",
+  "coverage_build": "/tmp/r3-coverage-20261115",
+  "project_commit": "f74d43b5efb6c4321ba9122cace919a0b5c2463d",
+  "ocudu_commit": "ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d",
+  "build_info": {
+    "ocudu_commit": "ef6f83ce1c0eeb2833f14efbf5f290d7c23ae94d",
+    "ocudu_fuzz_commit": "f74d43b5efb6c4321ba9122cace919a0b5c2463d",
+    "build_type": "RelWithDebInfo",
+    "assert_level": "NONE",
+    "compiler": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "build_mode": "coverage",
+    "extra_layers": "",
+    "require_field_aware": "ON",
+    "fa_mutator.mac_ul_sch_pdu_fa_fuzzer": "sources:mac_fa_mutator.cpp libs:ocudu_mutate_mac,ocudu_mutate_common",
+    "fa_mutator.rlc_um_data_sn6_fa_fuzzer": "sources:rlc_field_mutator.cpp libs:r3_rlc_data_mutator",
+    "fa_mutator.rlc_um_data_sn12_fa_fuzzer": "sources:rlc_field_mutator.cpp libs:r3_rlc_data_mutator",
+    "fa_mutator.rlc_am_data_sn12_fa_fuzzer": "sources:rlc_field_mutator.cpp libs:r3_rlc_data_mutator",
+    "fa_mutator.rlc_am_data_sn18_fa_fuzzer": "sources:rlc_field_mutator.cpp libs:r3_rlc_data_mutator",
+    "fa_mutator.rlc_am_status_sn12_fa_fuzzer": "sources:rlc_status_mutator.cpp libs:r3_rlc_status_mutator",
+    "fa_mutator.rlc_am_status_sn18_fa_fuzzer": "sources:rlc_status_mutator.cpp libs:r3_rlc_status_mutator",
+    "skip_known": "ON",
+    "skip_known_env": "1",
+    "mac_schema_default": "/tmp/r3-coverage-source/schemas/mac_ulsch_schema.json",
+    "schema_sha256.config_schema.json": "3b8b27dccace6fc9ed7c86e4911777f99c288067246da1082a382d9073a58800",
+    "schema_sha256.mac_ulsch_schema.json": "38c06fe3e8ca4d3b041c3fc66078787dea3a6c2b45bc67b6e6400db9c44f99e1",
+    "schema_sha256.rlc_pdu_schema.json": "fea3e4040f124af7b716fe335b233da5cead05303a1dbc763a6f59e24940b6d6",
+    "sanitizers": "none(coverage: profile-instr-generate,coverage-mapping)"
+  },
+  "targets_json_sha256": "503c281708374f1ec2975958f88de21c3edbd4360c27368c07c3bedf3a39eeba",
+  "build_metadata_sha256": {
+    "/tmp/r3-coverage-20261115/harnesses/manifest.tsv": "a835da8af6cf295cc0db144a22264b6726c21a003588991f973fa2991af965a5",
+    "/tmp/r3-coverage-20261115/harnesses/build_info.txt": "ac5c733977f54ef7c8fd86d34ba860b2b530b533ae01f1fbfe47b2dc88ff38f4",
+    "/tmp/r3-coverage-20261115/CMakeCache.txt": "2cac28f8478f46cc9078fafc3a6f6c41dc90dededa2c04385062c6cbfc6f21ee",
+    "/tmp/r3-coverage-20261115/build.ninja": "0b93b9aa9b4678b6b59ac5762dd760002ef407510e8b65d8eee7daf96def859f"
+  },
+  "binaries": {
+    "mac_ul_sch_pdu_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/mac_ul_sch_pdu_fuzzer",
+      "sha256": "d3337e67189f7d4087743760a59745d20b4f186a3c02699af25af9bfe68ae348"
+    },
+    "mac_ul_sch_pdu_fa_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/mac_ul_sch_pdu_fa_fuzzer",
+      "sha256": "23a2bc0c3340d2faae7640123431697c69bba4770137839fae0a13229454f4db"
+    },
+    "rlc_um_data_sn6_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/rlc_um_data_sn6_fuzzer",
+      "sha256": "32265300d1977b0ee13af7c24936cdfbca258c7bbd581d4397b72881e96ec5eb"
+    },
+    "rlc_um_data_sn6_fa_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/rlc_um_data_sn6_fa_fuzzer",
+      "sha256": "690468a9d7a65f40442387338a7f47e7d31519d89e230886a5e0f34e9e0f2b12"
+    },
+    "rlc_um_data_sn12_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/rlc_um_data_sn12_fuzzer",
+      "sha256": "52e680d0815b270a5776d2b3ec1a58f5ef5f6cb03806bc78b69304bcfc6b0baf"
+    },
+    "rlc_um_data_sn12_fa_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/rlc_um_data_sn12_fa_fuzzer",
+      "sha256": "91f6a8b234cb0837fdbe54b1716954dd9f4a1878a2e96bb13c666e1a4c1a3407"
+    },
+    "rlc_am_data_sn12_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/rlc_am_data_sn12_fuzzer",
+      "sha256": "fbb737220372e6c4bbf663ed822f516e72c43a91c10b7869e4906ccdc347b128"
+    },
+    "rlc_am_data_sn12_fa_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/rlc_am_data_sn12_fa_fuzzer",
+      "sha256": "892acff08e35514c1b99dffba57611dbfc5e36c5d75420d57d5553058091750b"
+    },
+    "rlc_am_data_sn18_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/rlc_am_data_sn18_fuzzer",
+      "sha256": "c3af2569109d3722fa8c87ae32d46649f71918f957a48a57870c5c0f43b41e72"
+    },
+    "rlc_am_data_sn18_fa_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/rlc_am_data_sn18_fa_fuzzer",
+      "sha256": "9f6bec1d56e2ab67fd5ebafb79d16db1d106c3b402ac62e321a90f1dfc036581"
+    },
+    "rlc_am_status_sn12_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/rlc_am_status_sn12_fuzzer",
+      "sha256": "f170d961a8196b48e1728a8d63b5a5c3368e0c198814e8b6e684d4510aefa90e"
+    },
+    "rlc_am_status_sn12_fa_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/rlc_am_status_sn12_fa_fuzzer",
+      "sha256": "92299e4f429f7014b5a54aa9c6533f1f1130ee41ed7a9635cc78050267a06ba4"
+    },
+    "rlc_am_status_sn18_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/rlc_am_status_sn18_fuzzer",
+      "sha256": "3d8546a64f5167b9a0b1f5084d6d9700c34843db7767c183305eae077a6bdae4"
+    },
+    "rlc_am_status_sn18_fa_fuzzer": {
+      "path": "/tmp/r3-coverage-20261115/harnesses/rlc_am_status_sn18_fa_fuzzer",
+      "sha256": "a88ae6cd988a8e547fb8de773cd3d99b90c6e0a07b66b6a1e142d74d958c22ce"
+    }
+  },
+  "corpora": {
+    "mac_ul_sch": {
+      "baseline_binary": "mac_ul_sch_pdu_fuzzer",
+      "directory": "/tmp/r3-coverage-source/corpus/mac/mac_ul_sch_pdu_fuzzer",
+      "inputs": [
+        {
+          "name": "ccch48_lcid52.bin",
+          "size": 7,
+          "sha256": "9085481a01897d5012c9760876fd7fdb37592cfaeefe9f891ef60e6913682f07"
+        },
+        {
+          "name": "ccch64_lcid0.bin",
+          "size": 9,
+          "sha256": "eee1b4b9c07feafd2e0c2679d065e28fbebeaea3aba258d12eeb260acc04dab5"
+        },
+        {
+          "name": "crnti_lcid58.bin",
+          "size": 3,
+          "sha256": "d92560cc1cf321b68fbc2a3fee1d4c1ad26aa1928445efe6471fed6fef02bf1a"
+        },
+        {
+          "name": "long_bsr_lcid62_f0_l2.bin",
+          "size": 4,
+          "sha256": "e7569523fdbb9c9a9584aa7c8126b9f17a15cf162d169f58f245383f9ac594c8"
+        },
+        {
+          "name": "long_trunc_bsr_lcid60_f0_l1.bin",
+          "size": 3,
+          "sha256": "cfd96d63eaaf85ba3a102a6e37b9a57bcfe7d5f5512208c447c25ee7642f4512"
+        },
+        {
+          "name": "multi_crnti_sbsr_pad.bin",
+          "size": 8,
+          "sha256": "90178f46ec2cf3dfafa43938edf4b15beed2a7666c6511cc4c09c8bd652ea06d"
+        },
+        {
+          "name": "padding_lcid63.bin",
+          "size": 5,
+          "sha256": "708f0585f4b9bf3a2bf06b9b49c9654573dd4c5e8df4bb40603d0d57a9168fde"
+        },
+        {
+          "name": "sdu_lcid1_f0_l3.bin",
+          "size": 5,
+          "sha256": "8bcd45cfddee13fae6d1ba8de6771b5aba6e31e69bc6751edb7a1163d9731d24"
+        },
+        {
+          "name": "sdu_lcid3_f1_l16.bin",
+          "size": 19,
+          "sha256": "ad80b7a7d852fcb575132820e13f00337fd4872be48205f25ab5e12deced628d"
+        },
+        {
+          "name": "se_phr_lcid57.bin",
+          "size": 3,
+          "sha256": "062f9a3becf369532c2ef9b7f500530b9f192c0d38318b8c9856735ca992598f"
+        },
+        {
+          "name": "short_bsr_lcid61.bin",
+          "size": 2,
+          "sha256": "d3dbb66b3819715e232ef430009860791b482d527381ef14b8edfbb5b1bd7701"
+        },
+        {
+          "name": "short_trunc_bsr_lcid59.bin",
+          "size": 2,
+          "sha256": "61e8522eff3a5e137aedfe2299df91d6cf750d7fed113b0d70204c88ba9db4aa"
+        },
+        {
+          "name": "ta_report_lcid44.bin",
+          "size": 3,
+          "sha256": "08d7ad253fa0f314139e66f33bbdee48c783c39d1784be6f59338da8fe9b2deb"
+        }
+      ],
+      "manifest_sha256": "e45df4ecd42ff2ff94a19d5e5a8fd7535543778a16d565b14503a7a2c9469591"
+    },
+    "rlc_um_data_sn6": {
+      "baseline_binary": "rlc_um_data_sn6_fuzzer",
+      "directory": "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn6_fuzzer",
+      "inputs": [
+        {
+          "name": "empty",
+          "size": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "first_sn_max",
+          "size": 2,
+          "sha256": "068fe317d662afbf282583041868f01b4089660ffe77969bc80b4b892fbf6c9f"
+        },
+        {
+          "name": "full",
+          "size": 2,
+          "sha256": "d2c79d9973bfdaa70e406338d4f4b77e4941dbf90fa84bbbe6769808587528ad"
+        },
+        {
+          "name": "full_header_only",
+          "size": 1,
+          "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+        },
+        {
+          "name": "last_so_1",
+          "size": 4,
+          "sha256": "2369bf065038c964449d49ca58553ac82b406628048a79bd5ae00e4656c9e02b"
+        },
+        {
+          "name": "middle_sn_so_max",
+          "size": 4,
+          "sha256": "cbcd746e1014c20303767c9ebaeeb5c4a62e204e789f96714c053bd47c72b0d9"
+        },
+        {
+          "name": "reserved_full",
+          "size": 2,
+          "sha256": "b4bc136e1fb4ea0b3340d06b158277c4a8537a13202f518e5b8c423273b9d7a0"
+        },
+        {
+          "name": "truncated_so",
+          "size": 2,
+          "sha256": "8509b81230019d2ad970d970f791dfbdc8caf54f5c594fcd327cef9feed206c1"
+        }
+      ],
+      "manifest_sha256": "39a8c164f8432f3ab8e97f435a61ac1b191df607cbc9e349cdaf546d4e6e80f5"
+    },
+    "rlc_um_data_sn12": {
+      "baseline_binary": "rlc_um_data_sn12_fuzzer",
+      "directory": "/tmp/r3-coverage-source/corpus/rlc/rlc_um_data_sn12_fuzzer",
+      "inputs": [
+        {
+          "name": "empty",
+          "size": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "first_sn_max",
+          "size": 3,
+          "sha256": "ab3a6b5acf55d14a267710f6da79629819f099ff5a5d56dab27406f74ec07f17"
+        },
+        {
+          "name": "full",
+          "size": 2,
+          "sha256": "d2c79d9973bfdaa70e406338d4f4b77e4941dbf90fa84bbbe6769808587528ad"
+        },
+        {
+          "name": "full_header_only",
+          "size": 1,
+          "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+        },
+        {
+          "name": "last_so_1",
+          "size": 5,
+          "sha256": "6e9d102616603df391b46f0ff362dbfe8726c11836a790099794abd2b5772eb6"
+        },
+        {
+          "name": "middle_sn_so_max",
+          "size": 5,
+          "sha256": "79ef1f8e4c3ebb7542b13bad3d2f094b9f2c0c3bb4f7af720f0326ac1c50e466"
+        },
+        {
+          "name": "reserved_first",
+          "size": 3,
+          "sha256": "6036094c387eee98e9da2239a3225f7608ff858d60cd18ebfa1241087114b13d"
+        },
+        {
+          "name": "truncated_sn",
+          "size": 1,
+          "sha256": "c3641f8544d7c02f3580b07c0f9887f0c6a27ff5ab1d4a3e29caf197cfc299ae"
+        },
+        {
+          "name": "truncated_so",
+          "size": 3,
+          "sha256": "25ff297dd78c82468376d6e2c93b672b49c01fb125a2812b94f8f9693a51b67e"
+        }
+      ],
+      "manifest_sha256": "06e1739b1e9f917d471492a2883160a8ae720b4a3fc44717052ea5b7580599ea"
+    },
+    "rlc_am_data_sn12": {
+      "baseline_binary": "rlc_am_data_sn12_fuzzer",
+      "directory": "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn12_fuzzer",
+      "inputs": [
+        {
+          "name": "dc_control_at_data_entry",
+          "size": 3,
+          "sha256": "f4359814588e94c3a344097ef2ca124b6de44eed90ac3556fce3cd9f4601277b"
+        },
+        {
+          "name": "empty",
+          "size": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "first_sn_max",
+          "size": 3,
+          "sha256": "537e94f8af4f195782932ed1508d1b1a047d63fccdb9ea1d52888b9f69842631"
+        },
+        {
+          "name": "full",
+          "size": 3,
+          "sha256": "b445d01d9b42313675bfc66e9faceb325f9ea6c0fc81533e1521bcae04c97cdb"
+        },
+        {
+          "name": "header_only",
+          "size": 2,
+          "sha256": "8509b81230019d2ad970d970f791dfbdc8caf54f5c594fcd327cef9feed206c1"
+        },
+        {
+          "name": "last_so_1",
+          "size": 5,
+          "sha256": "1ff0b273eccff465f9f4149272471bfc26abbbf7681fcabe7968efae7eb4c5df"
+        },
+        {
+          "name": "middle_sn_so_max",
+          "size": 5,
+          "sha256": "d3ec1c6448bf060113e5375177c2d0fee1338fb2d64300d63838e03856d53f23"
+        },
+        {
+          "name": "poll",
+          "size": 3,
+          "sha256": "c1a4b641cec87e31fcaedba3092c99036fc7c7c72f44123d3f41a9a5acdf05fb"
+        },
+        {
+          "name": "truncated_so",
+          "size": 3,
+          "sha256": "dfd6418bec2b05943664bff8a32dd7f25bba4ffe2e00eee75778799bcf81cb0f"
+        }
+      ],
+      "manifest_sha256": "adfd923d711be363aafc7d2a40a294ff0f31cf14f93c27ec5e199ea57d1d7bfe"
+    },
+    "rlc_am_data_sn18": {
+      "baseline_binary": "rlc_am_data_sn18_fuzzer",
+      "directory": "/tmp/r3-coverage-source/corpus/rlc/rlc_am_data_sn18_fuzzer",
+      "inputs": [
+        {
+          "name": "dc_control_at_data_entry",
+          "size": 4,
+          "sha256": "e996c9da8d93dc67668c05fed4390f4e85c7db05fcfbc2a763df70277a2f63bf"
+        },
+        {
+          "name": "empty",
+          "size": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "first_sn_max",
+          "size": 4,
+          "sha256": "8ac4a47c95a784033e428744ec81cd03071169ef5440bbde73cee0617df0d985"
+        },
+        {
+          "name": "full",
+          "size": 4,
+          "sha256": "f89b6e0f9f7f6d6ea41ce9217da2d7cb18b7e70234be008cee12549602ba557d"
+        },
+        {
+          "name": "header_only",
+          "size": 3,
+          "sha256": "25ff297dd78c82468376d6e2c93b672b49c01fb125a2812b94f8f9693a51b67e"
+        },
+        {
+          "name": "last_so_1",
+          "size": 6,
+          "sha256": "da2c30dc1ccbd346806b6eca2f0f8780eb06401ee1a3c6391d3ae4f7ee1f75e3"
+        },
+        {
+          "name": "middle_sn_so_max",
+          "size": 6,
+          "sha256": "c01d00cc6197b6c5921b2e649c389a2b28b7ab10d09c4f059cd6877c6481b67d"
+        },
+        {
+          "name": "poll",
+          "size": 4,
+          "sha256": "b44f0916e7c4c2c92155437a23205a2d6878c5df30318e5e2cbbeef0b1dbc4c8"
+        },
+        {
+          "name": "reserved",
+          "size": 4,
+          "sha256": "eac61205b0744534c93bbd27837ed2837270814efa4d0c8f0445addf241b8824"
+        },
+        {
+          "name": "truncated_so",
+          "size": 4,
+          "sha256": "709eddfc631541f3ecea46e733bbf3043279bddfb51fdfd7be60efbc2714537e"
+        }
+      ],
+      "manifest_sha256": "a3951ab8bfa6af8a59ea34a4e4d1709fd99649c518c3407f2760eaf6606169e9"
+    },
+    "rlc_am_status_sn12": {
+      "baseline_binary": "rlc_am_status_sn12_fuzzer",
+      "directory": "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn12_fuzzer",
+      "inputs": [
+        {
+          "name": "ack_max",
+          "size": 3,
+          "sha256": "048d32e2e420fabcdbb3f404b72ca9a546236bbe01ac56c56fd88319452ddbac"
+        },
+        {
+          "name": "ack_only",
+          "size": 3,
+          "sha256": "709e80c88487a2411e1ee4dfb9f22a861492d20c4765150c0c794abd70f8147c"
+        },
+        {
+          "name": "dc_data",
+          "size": 3,
+          "sha256": "25ff297dd78c82468376d6e2c93b672b49c01fb125a2812b94f8f9693a51b67e"
+        },
+        {
+          "name": "empty",
+          "size": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "nack_range",
+          "size": 6,
+          "sha256": "5542612fb72d1aed7e9d90e74231e2d9d28e617c32220b2a25b3f648d84666fe"
+        },
+        {
+          "name": "nack_so",
+          "size": 9,
+          "sha256": "0cdf8cc89c4d18d66dd1b04b18e4704e2960927293c178e8724924d064e8e71c"
+        },
+        {
+          "name": "nack_so_range",
+          "size": 10,
+          "sha256": "476425a187217bdbda8c73766c78d9672e45aefe75c1a46b640fada64adfa532"
+        },
+        {
+          "name": "one_nack",
+          "size": 5,
+          "sha256": "00ff0b6ecf87941e15539085f9a07063375e2da9846feb1d61712e5191f3fb7a"
+        },
+        {
+          "name": "reserved",
+          "size": 3,
+          "sha256": "cf7605ed1bc735f6c825554154627467e1cac9df54cee8699218ed434603c568"
+        },
+        {
+          "name": "truncated_nack",
+          "size": 3,
+          "sha256": "d3a064592dc6bda7ad009a53d77dc197fd15e0fd3b291f30eb8ab37862e2fc95"
+        },
+        {
+          "name": "truncated_range",
+          "size": 5,
+          "sha256": "9f296366e95fd57a203600f3067d46a2988624ba803e45f8773f5f51cca91369"
+        },
+        {
+          "name": "truncated_so",
+          "size": 5,
+          "sha256": "46f75a2a941c8644c7e40198eea1ab530809c1ecaabc55b6267e9904fae1e8e5"
+        },
+        {
+          "name": "two_contiguous_nacks",
+          "size": 7,
+          "sha256": "efe17c0fe35644fc7fa69b63d22715ab271b87f8d0dfe85445a1ee8847dd0366"
+        },
+        {
+          "name": "unsupported_cpt",
+          "size": 3,
+          "sha256": "b3e5e46cae04efa2320a4a5febe7ab238c01d08d2a5127685ed9d92e359a5517"
+        }
+      ],
+      "manifest_sha256": "f26af75bf60f9ba36b12dea530bcb20fbab255b23797d2f34c73965031e44205"
+    },
+    "rlc_am_status_sn18": {
+      "baseline_binary": "rlc_am_status_sn18_fuzzer",
+      "directory": "/tmp/r3-coverage-source/corpus/rlc/rlc_am_status_sn18_fuzzer",
+      "inputs": [
+        {
+          "name": "ack_max",
+          "size": 3,
+          "sha256": "1068c81aa673ebbddf4c55e5dff0f61d6f6402cb53724f48e8e6b7cf13398efe"
+        },
+        {
+          "name": "ack_only",
+          "size": 3,
+          "sha256": "709e80c88487a2411e1ee4dfb9f22a861492d20c4765150c0c794abd70f8147c"
+        },
+        {
+          "name": "dc_data",
+          "size": 3,
+          "sha256": "25ff297dd78c82468376d6e2c93b672b49c01fb125a2812b94f8f9693a51b67e"
+        },
+        {
+          "name": "empty",
+          "size": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "nack_range",
+          "size": 7,
+          "sha256": "670376eda665137a24181e042593839468f75ef1e9090fc3b232fb4d8037b1d6"
+        },
+        {
+          "name": "nack_so",
+          "size": 10,
+          "sha256": "77d44aec49249a2f09dc2777abec70e2a2358931b1e2295f2924b19f86c71af9"
+        },
+        {
+          "name": "nack_so_range",
+          "size": 11,
+          "sha256": "849166c8c433cb2523ddecbfeef249b137bdce5197d2b7a0c3f3743d2b7ce390"
+        },
+        {
+          "name": "one_nack",
+          "size": 6,
+          "sha256": "ed8c6c4cd690ecb732d108f6541b1cbb2be69f773ef6e71858632a3b5402de21"
+        },
+        {
+          "name": "reserved",
+          "size": 3,
+          "sha256": "cf7605ed1bc735f6c825554154627467e1cac9df54cee8699218ed434603c568"
+        },
+        {
+          "name": "truncated_nack",
+          "size": 3,
+          "sha256": "65d27a48dfef406db8f5f437423bfa5f9c83d77bfc12f8a14b8ce3ede5892fb5"
+        },
+        {
+          "name": "truncated_range",
+          "size": 6,
+          "sha256": "b5ace0b06c4a6a37bf9ddbd2a124c9003fd408260e6f961ef73a21abc8951f9e"
+        },
+        {
+          "name": "truncated_so",
+          "size": 6,
+          "sha256": "3986be1f1d478cea83985c6fb14f171856b7646b8f657ba0c055deef89826537"
+        },
+        {
+          "name": "two_contiguous_nacks",
+          "size": 9,
+          "sha256": "619f553d4b330f0e2f6c45e2abe79aa36aeb0c0b9a8a7b3a663ebb77e532bd60"
+        },
+        {
+          "name": "unsupported_cpt",
+          "size": 3,
+          "sha256": "b3e5e46cae04efa2320a4a5febe7ab238c01d08d2a5127685ed9d92e359a5517"
+        }
+      ],
+      "manifest_sha256": "6d09545429a34d75f404097fe6f16de187004425adcfacbe7804bd552e2cab93"
+    }
+  },
+  "source_hashes_sha256": "959a9e83c2da63ffc7b0fd0bbbc9566d5a008e8e5b5837c0d38c11b90ef22ddb",
+  "tracked_source_file_count": 6481,
+  "frozen_input_checks": {
+    "sources_unchanged": true,
+    "build_metadata_unchanged": true,
+    "binaries_unchanged": true,
+    "corpora_unchanged": true
+  },
+  "manifest_sha256": "c271288442e5a63fce99948b27a5dfe3bf45d0294c5cf71e49ba3c11319d995e",
+  "finished_utc": "2026-11-15T10:14:50.771608+00:00"
+}

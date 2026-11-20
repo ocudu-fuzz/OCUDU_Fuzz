@@ -14,6 +14,8 @@ W1(10/05)·W2(10/12) R3 범위에 해당하는 문서·필드 스키마·파서 
 
 ## 먼저 읽을 자료
 
+- **중간발표 이후 ① 담당(11/16·11/23):** [커버리지 맵·벤치마크](coverage-map/README.md), [OAI 부착점 검토](coverage-map/OAI-entrypoint-review.md). 기존 주간보고의 RLC 구현 역할과 구분한다.
+
 1. [W1 보고](W1-report.md), [W2 보고](W2-report.md): 노션에 옮길 수 있는 R3 요약과 완료/대기 구분.
 2. [진입점](entrypoints.md): 고정 소스의 정확한 함수 위치, 실제 호출자, 파서와 엔티티 상태의 차이.
 3. [config 인계안](config-entry-handoff.md): R4에게 필요한 6 profile/entry 매핑. R4 파일은 직접 수정하지 않았다.
