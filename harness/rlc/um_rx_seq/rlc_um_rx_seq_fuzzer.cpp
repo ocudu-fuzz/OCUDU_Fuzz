@@ -128,7 +128,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
   size_t   pos            = 0;
   size_t   n_events       = 0;
   int32_t  time_spent     = 0;
-  bool     any_pdu_parsed = false; // for the count_input valid-ratio verdict
   uint64_t fed_bytes      = 0;     // design [6] coarse oracle bound
 
   while (pos + tlv_header_len <= size && n_events < max_events) {
@@ -152,7 +151,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         continue; // allocation failure = ordinary rejection; does not count as a parsed PDU
       }
       rlc_um_pdu_header header{};
-      any_pdu_parsed |= rlc_um_read_data_pdu_header(pdu.value(), sn_size, &header);
+      // H10 (D35): count each PDU event as one input (PDU-unit), not once per sequence.
+      const bool parsed = rlc_um_read_data_pdu_header(pdu.value(), sn_size, &header);
+      ocudu_fuzz::count_input(parsed);
       fed_bytes += len;
       entity->handle_pdu(byte_buffer_slice{std::move(pdu.value())});
       s.ue_worker.run_pending_tasks();
@@ -170,9 +171,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     }
   }
 
-  // (C) Valid-ratio verdict (H10). PROPOSAL: a sequence counts as "accepted" if >=1 PDU event's header parsed.
-  //     The single-PDU harnesses count one header; the natural multi-PDU analogue needs team sign-off (open Q).
-  ocudu_fuzz::count_input(any_pdu_parsed);
+  // (C) Valid-ratio verdict (H10). D35: count_input is now called per PDU event in the loop above (PDU-unit,
+  //     matching the single-PDU harness semantics) instead of once per sequence. TIME events are not inputs.
 
   // (D) Oracle, design [6]. ASan/UBSan already watch memory. Coarse invariant: a reassembled SDU cannot deliver
   //     more bytes than were fed in. fed_bytes counts PDU *content* (header included), so this is conservative —
