@@ -1,6 +1,7 @@
 # 지표 정의서 (R4)
 
-> 갱신: 2026-10-28 (D18·D21·D24 반영, FA arm 유효성·blend 해석 추가). 컬럼명은 runner/metrics.py 기준. 값·정책 중 decision-log 기록 전인 것은 "(제안)"으로 표시.
+> 갱신: 2026-11-12 (11/09 이후 재정리 반영: 재현축·커버리지 시간축·연산자별 기여도·유의성 추가, 기존 "재현율"은 이름 정리). 이전 갱신 2026-10-28 (D18·D21·D24 반영, FA arm 유효성·blend 해석 추가). 컬럼명은 runner/metrics.py 기준. 값·정책 중 decision-log 기록 전인 것은 "(제안)"으로 표시.
+> 용어: 이 문서의 "재현축 지표"(알려진 crash에 arm별로 얼마나 빨리 닿는가)와 "기존 인프라 재현율"(우리 crash를 OCUDU 기존 테스트가 재현하는 비율)은 다른 지표다. 설계는 `eval/repro-axis-design.md`, 집계는 `eval/repro_analysis.py`.
 
 | 지표 | 정의 | 측정 시점 |
 |---|---|---|
@@ -12,7 +13,11 @@
 | 첫 crash 시각 (D18⑦) | 실험 시작부터 첫 신규 crash(known 제외)까지의 wall-clock. metrics.csv의 `first_new_crash_s`를 쓴다(known 포함 `first_crash_s`는 참고용으로만 기록). 미발견 run은 0초나 예산값으로 대체하지 않고 값을 비워 둔다. 보고는 "발견 k/n(run 수)"와 발견된 run의 중앙값으로 하며, 평균·표준편차·유의성 검정은 하지 않는다 | M4 이후 |
 | Fallback 비율 p (D21) | field-aware `mutate()`가 필드 변형을 적용하지 못해 libFuzzer 기본 변형으로 되돌린(fallback) 호출 수 / 전체 `mutate()` 호출 수. field-aware arm에만 해당하고 default arm은 해당 없음. 하니스가 H10 valid 카운터처럼 공유 메모리 카운터로 기록하고 metrics.csv의 `fallback_ratio` 컬럼에 남김(정의는 R4, 카운터·컬럼은 R1). 현재 구현(#51)은 blend의 의도적 generic 호출도 fallback으로 세므로 blend 비율을 포함한 값이다 | field-aware 연결 후 |
 | FA arm 유효성 (제안) | FA run이 실제로 field-aware로 돌았는지 확인하는 조건. (1) 러너 로그에 `[ocudu_mutate] MAC schema: <경로> sha256=<앞12>`가 1회 있고 run.json에 스키마 경로·해시가 기록됨 (2) `fallback_ratio`가 기록됨 (3) fallback_ratio가 사전에 정한 상한 이하(상한 값은 blend와 fallback이 분리된 뒤 정함). 하나라도 어긋나면 그 run은 FA 비교에서 제외하고 사유를 적는다. 단 (2)(3)은 H11 카운터 이관(#27 4번) 전에는 적용하지 않고 (1)만 적용한다(해당 run은 "fallback 미집계"로 표기) | field-aware 연결 후 |
-| 재현율 | 우리 crash 중 OCUDU 기존 테스트/OSS-Fuzz로 재현되는 비율(%) | M6 |
+| Known crash 도달 시간·exec 수 (재현축, D28·D31) | 알려진 crash(MAC-LBSR-A/B, skip-known OFF)에 arm별로 닿는 속도. 서명별로 (1) 발견률 k/n (2) 첫 적중 시각(`elapsed_s`) (3) 첫 적중까지 누적 실행 수(`cases_total`). 미적중 run은 예산값으로 바꾸지 않고 관측 중단으로 처리. 주 검정은 log-rank(중단 반영), Mann-Whitney는 발견 run만의 참고값. FA는 exec/s가 낮아 시간과 실행 수를 둘 다 본다. 시드 조건 A(기본)·B(Long BSR 시드 제외 ablation)는 따로 보고 | 6단계 (파일럿 먼저) |
+| 커버리지 시간축 추이 | arm별 coverage-over-time 곡선과 포화 시점(execs/time-to-saturation). 최종 coverage가 포화로 같아도 도달 속도를 본다(D28 축1). 시간축은 로그에서 복원한 추정치라 오차를 함께 적는다(중간발표 A8 참고). 집계는 `eval/cov_curve.py`(실행 수는 로그 `#N` 이어 붙임으로 정확, 시각만 추정) | 6단계 |
+| 통계적 유의성 | arm 차이가 우연이 아닌지. 반복 N회, 중앙값·분산(평균±표준편차 병기), Mann-Whitney U 정확검정. 5 vs 5 최소 p ≈ 0.008, 3 vs 3은 0.1이라 주장하지 않음. 재현축은 중단 관측이 있어 log-rank를 주로 쓴다. 주장은 반복에서 일관될 때만 | 6단계 |
+| FA 연산자별 기여도 (제안) | 어느 field-aware 연산자가 coverage·crash를 끌어올렸나. 연산자별 적용 횟수와, 그 연산자가 만든 입력이 새 coverage를 만든 횟수의 집계. 현재 `count_mutation`은 호출·fallback만 세므로 **연산자 식별을 카운터에 추가해야 측정 가능**(R2·R3 mutation 코드 변경, D21·D33 이관 이후). 정의만 두고 구현 여부는 이관 상태 확인 후 정한다 | 이관 이후 |
+| 기존 인프라 재현율 | 우리 crash 중 OCUDU 기존 테스트/OSS-Fuzz로 재현되는 비율(%). 위 재현축 지표와 다름. OCUDU 기존 fuzz 하니스가 MAC·RLC에 없다는 조사는 아직 확정 전(R1·R2) | 6단계 (여력 시) |
 | Baseline delta | field-aware 지표 − default 바이트 변형 지표(libFuzzer 기본 mutation), coverage·crash·valid ratio 각각. 5회 반복의 평균±표준편차·범위로 표기, 타깃별로 따로 보고(타깃 간 합산 평균은 내지 않음) | M6 |
 
 ## 설계 근거
