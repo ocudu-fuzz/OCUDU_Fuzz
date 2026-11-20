@@ -1,0 +1,449 @@
+{
+  "oai_commit": "cb98db5b5d2d95c86673821bfc9fa1be9e225b97",
+  "compiler": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "platform": "Linux-6.8.0-47-generic-aarch64-with-glibc2.39",
+  "clock": "fixed virtual milliseconds",
+  "sn_bits": 12,
+  "lcid": 4,
+  "drb": 1,
+  "timer_ms": 50,
+  "rx_tx_limit_bytes": 65536,
+  "files_sha256": {
+    "replay.c": "51b07a6253c841fa0c87bbaffaffc32c29d3c5ffb5a5e2777595bde4091c351e",
+    "run.sh": "123a9c10963e5a29a2586ebbe26b29887399097093c00500c8555e04299b427b",
+    "check.py": "ec993c1738de1caaba408cbb151e324ff4f9a70f942d1c724cae837b534b458d"
+  },
+  "dispatch_inc_sha256": "258b66255f08c8b680a3259a1ad6c92756af1ba252fbf7e8811b7d80eb7fe999",
+  "binary_sha256": "232b77fd7e97d2fb8692adf70e7649252201d9a9b71b6d22c852d8afc1a682fb",
+  "trace_fields": [
+    "destination_ue_id",
+    "virtual_ms",
+    "ascii_payload"
+  ],
+  "cases": [
+    {
+      "mode": "solo",
+      "layout": "ordinary",
+      "a_trace": [],
+      "b_trace": [
+        [
+          102,
+          1,
+          "b"
+        ],
+        [
+          102,
+          6,
+          "B1B2"
+        ],
+        [
+          102,
+          61,
+          "z"
+        ]
+      ],
+      "b_rx_pdus_bytes": [
+        4,
+        14
+      ],
+      "a_reject_before_after_callback_count": null,
+      "matches_solo": true,
+      "log_sha256": "9b5ff97f083883e2198561813658b154f21fe0c4192247e9dbd6710077deef19"
+    },
+    {
+      "mode": "idle",
+      "layout": "ordinary",
+      "a_trace": [],
+      "b_trace": [
+        [
+          102,
+          1,
+          "b"
+        ],
+        [
+          102,
+          6,
+          "B1B2"
+        ],
+        [
+          102,
+          61,
+          "z"
+        ]
+      ],
+      "b_rx_pdus_bytes": [
+        4,
+        14
+      ],
+      "a_reject_before_after_callback_count": null,
+      "matches_solo": true,
+      "log_sha256": "52a3915358d7ec474822199c65343b38ab2f6a240e9f684ff5bc90af6a823f15"
+    },
+    {
+      "mode": "complete",
+      "layout": "ordinary",
+      "a_trace": [
+        [
+          101,
+          5,
+          "A1A2"
+        ],
+        [
+          101,
+          60,
+          "a"
+        ]
+      ],
+      "b_trace": [
+        [
+          102,
+          1,
+          "b"
+        ],
+        [
+          102,
+          6,
+          "B1B2"
+        ],
+        [
+          102,
+          61,
+          "z"
+        ]
+      ],
+      "b_rx_pdus_bytes": [
+        4,
+        14
+      ],
+      "a_reject_before_after_callback_count": null,
+      "matches_solo": true,
+      "log_sha256": "582aa7f12323f14791b466731e428500ac5671cf2ec888bec2b1500d0ecc16f0"
+    },
+    {
+      "mode": "missing",
+      "layout": "ordinary",
+      "a_trace": [
+        [
+          101,
+          60,
+          "a"
+        ]
+      ],
+      "b_trace": [
+        [
+          102,
+          1,
+          "b"
+        ],
+        [
+          102,
+          6,
+          "B1B2"
+        ],
+        [
+          102,
+          61,
+          "z"
+        ]
+      ],
+      "b_rx_pdus_bytes": [
+        4,
+        14
+      ],
+      "a_reject_before_after_callback_count": null,
+      "matches_solo": true,
+      "log_sha256": "08fb1fe2f407fead4e115213e625744eb6a6616948cc8549798b0dfdf381d603"
+    },
+    {
+      "mode": "duplicate",
+      "layout": "ordinary",
+      "a_trace": [
+        [
+          101,
+          5,
+          "A1A2"
+        ],
+        [
+          101,
+          60,
+          "a"
+        ]
+      ],
+      "b_trace": [
+        [
+          102,
+          1,
+          "b"
+        ],
+        [
+          102,
+          6,
+          "B1B2"
+        ],
+        [
+          102,
+          61,
+          "z"
+        ]
+      ],
+      "b_rx_pdus_bytes": [
+        4,
+        14
+      ],
+      "a_reject_before_after_callback_count": null,
+      "matches_solo": true,
+      "log_sha256": "8603bc53bc67d2beb0795f3e7fcaac99756ae31bd31e31c5c5800a259f823305"
+    },
+    {
+      "mode": "rejected",
+      "layout": "ordinary",
+      "a_trace": [
+        [
+          101,
+          60,
+          "a"
+        ]
+      ],
+      "b_trace": [
+        [
+          102,
+          1,
+          "b"
+        ],
+        [
+          102,
+          6,
+          "B1B2"
+        ],
+        [
+          102,
+          61,
+          "z"
+        ]
+      ],
+      "b_rx_pdus_bytes": [
+        4,
+        14
+      ],
+      "a_reject_before_after_callback_count": [
+        0,
+        1,
+        0
+      ],
+      "matches_solo": true,
+      "log_sha256": "e2cb9b38c1dc114c45c4f24b6dc0a14f8282f0b1638b363e278f47386af86fef"
+    },
+    {
+      "mode": "solo",
+      "layout": "swapped",
+      "a_trace": [],
+      "b_trace": [
+        [
+          101,
+          1,
+          "b"
+        ],
+        [
+          101,
+          6,
+          "B1B2"
+        ],
+        [
+          101,
+          61,
+          "z"
+        ]
+      ],
+      "b_rx_pdus_bytes": [
+        4,
+        14
+      ],
+      "a_reject_before_after_callback_count": null,
+      "matches_solo": true,
+      "log_sha256": "a905867fd63cc6c62a2ac91f0c68f2f7f21427f1178ba385164638800db6652b"
+    },
+    {
+      "mode": "idle",
+      "layout": "swapped",
+      "a_trace": [],
+      "b_trace": [
+        [
+          101,
+          1,
+          "b"
+        ],
+        [
+          101,
+          6,
+          "B1B2"
+        ],
+        [
+          101,
+          61,
+          "z"
+        ]
+      ],
+      "b_rx_pdus_bytes": [
+        4,
+        14
+      ],
+      "a_reject_before_after_callback_count": null,
+      "matches_solo": true,
+      "log_sha256": "0a5e377a267d564e9b89150574f7178998bcb440d71c33cdcaa6ae7bd6a5465d"
+    },
+    {
+      "mode": "complete",
+      "layout": "swapped",
+      "a_trace": [
+        [
+          102,
+          5,
+          "A1A2"
+        ],
+        [
+          102,
+          60,
+          "a"
+        ]
+      ],
+      "b_trace": [
+        [
+          101,
+          1,
+          "b"
+        ],
+        [
+          101,
+          6,
+          "B1B2"
+        ],
+        [
+          101,
+          61,
+          "z"
+        ]
+      ],
+      "b_rx_pdus_bytes": [
+        4,
+        14
+      ],
+      "a_reject_before_after_callback_count": null,
+      "matches_solo": true,
+      "log_sha256": "20f55a7a265e2a24d9246b5b58cd6309e57c8aed1691d2d143b6fa822590ff9f"
+    },
+    {
+      "mode": "missing",
+      "layout": "swapped",
+      "a_trace": [
+        [
+          102,
+          60,
+          "a"
+        ]
+      ],
+      "b_trace": [
+        [
+          101,
+          1,
+          "b"
+        ],
+        [
+          101,
+          6,
+          "B1B2"
+        ],
+        [
+          101,
+          61,
+          "z"
+        ]
+      ],
+      "b_rx_pdus_bytes": [
+        4,
+        14
+      ],
+      "a_reject_before_after_callback_count": null,
+      "matches_solo": true,
+      "log_sha256": "52c5ba1abb45fa1303319bf4c7667b0219d02b796517c7941d527ee52c3da2ae"
+    },
+    {
+      "mode": "duplicate",
+      "layout": "swapped",
+      "a_trace": [
+        [
+          102,
+          5,
+          "A1A2"
+        ],
+        [
+          102,
+          60,
+          "a"
+        ]
+      ],
+      "b_trace": [
+        [
+          101,
+          1,
+          "b"
+        ],
+        [
+          101,
+          6,
+          "B1B2"
+        ],
+        [
+          101,
+          61,
+          "z"
+        ]
+      ],
+      "b_rx_pdus_bytes": [
+        4,
+        14
+      ],
+      "a_reject_before_after_callback_count": null,
+      "matches_solo": true,
+      "log_sha256": "6d2915665b33ef39b97b319af14e7e5ff323d8eadd2b089c796495b1b9344e11"
+    },
+    {
+      "mode": "rejected",
+      "layout": "swapped",
+      "a_trace": [
+        [
+          102,
+          60,
+          "a"
+        ]
+      ],
+      "b_trace": [
+        [
+          101,
+          1,
+          "b"
+        ],
+        [
+          101,
+          6,
+          "B1B2"
+        ],
+        [
+          101,
+          61,
+          "z"
+        ]
+      ],
+      "b_rx_pdus_bytes": [
+        4,
+        14
+      ],
+      "a_reject_before_after_callback_count": [
+        0,
+        1,
+        0
+      ],
+      "matches_solo": true,
+      "log_sha256": "f6e637ad6d85702b07e7bf12b463cb5bff85c48ecc23a8fa52633ea4b5f9a7c6"
+    }
+  ]
+}

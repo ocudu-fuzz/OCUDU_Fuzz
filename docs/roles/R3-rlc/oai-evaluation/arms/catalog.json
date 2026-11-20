@@ -1,0 +1,22 @@
+{
+  "arm": "baseline",
+  "seed": 1,
+  "phase": "complete-fixed-domain",
+  "trials": 2304,
+  "rejected": 0,
+  "full": 256,
+  "first": 1024,
+  "last": 1024,
+  "delivered": 1280,
+  "first_reassembly": 1281,
+  "mismatches": 0,
+  "wall_seconds": 0.124782,
+  "lines_hit": 214,
+  "lines_total": 485,
+  "branches_hit": 80,
+  "branches_total": 208,
+  "functions_hit": 12,
+  "functions_total": 23,
+  "log_sha256": "0022c18cbaf98beb5b30dcac213e0c63d154fb7ef68f4484b58aaef69e915125",
+  "export_sha256": "609c7de534b0ec3043e5997cdbbdc0add72cefaa88143d3ac623ca371d5bd19b"
+}

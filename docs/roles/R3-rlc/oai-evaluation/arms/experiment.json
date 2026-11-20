@@ -1,0 +1,50 @@
+{
+  "oai_um_sha256": "37a3038c2947ce73febe4695cac961ca91440e249556b679190e637ceb88b177",
+  "budgets": 20000,
+  "seeds": [
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110
+  ],
+  "flags": [
+    "-max_len=5",
+    "-len_control=0",
+    "-cross_over=0",
+    "-reduce_inputs=0",
+    "-reload=0",
+    "-print_final_stats=1"
+  ],
+  "initial_corpus_hex": {
+    "full.bin": "0051",
+    "first.bin": "400041"
+  },
+  "binaries": {
+    "fa": "1d4d01ca0d074c1e6118ce86120c0e323731c59a9bd5b782b0ccf8a2276bf97b",
+    "baseline": "241d22ceb9e0fed1a045e9744fd62656069450ad6b5b9a8c224477aafb00d211"
+  },
+  "compiler": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "oai_commit": "cb98db5b5d2d95c86673821bfc9fa1be9e225b97",
+  "project_main_commit": "f74d43b5efb6c4321ba9122cace919a0b5c2463d",
+  "profile": "UM/SN12; R3_RLC_PROFILE=1; OCUDU_MUTATE_FA_RATIO=50",
+  "project_fa_sources_sha256": {
+    "mutation/rlc/field_mutator.cpp": "4a7037d405cdc5d49bc25710e7180112670d21f6eb3960dd1175ce642e439b9b",
+    "mutation/rlc/field_mutator.h": "74df66ef475570224c5323664d0074cff948567d89a69daed865ee9b4677e59e",
+    "mutation/rlc/generate_layout.py": "139e0aba4a42d5202ff1772d7fc495ba8a22f188d6188e3d7418ffcd48125c08",
+    "mutation/rlc/schema_adapter.py": "f690eeb964436fff76566342c24b232049ce930f862f4498101cfa10251fbec9",
+    "schemas/rlc_pdu_schema.json": "fea3e4040f124af7b716fe335b233da5cead05303a1dbc763a6f59e24940b6d6",
+    "mutation/common/include/ocudu_mutate/mutate.h": "7121461758470ce528d18f7cd780fef78d3eeda7649ed08b1f2b3405bacfdcb8",
+    "harness/rlc/rlc_field_mutator.cpp": "e1e5cec7dd8e6e5e05a202631872c33057dc2d6e1ae1d1779daef00dae7048e9"
+  },
+  "driver_sha256": "c6cf79f50679a555cf54b7af563abc319e2cbb7cb17853748ec17207d9cbf8f6",
+  "build_script_sha256": "87792989c5f3896d24ae55a9868b51ac9ea58cbf6560db23849240b8bec7f813",
+  "domain_fixture_count": 2304,
+  "gate": "2-byte FULL, 3-byte FIRST and 5-byte LAST with SN 0..3, offset 1 and one payload byte",
+  "oai_feedback_counters_both_arms": 1055
+}
