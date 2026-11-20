@@ -38,14 +38,3 @@ OCUDU_FUZZ_SKIP_KNOWN=1 REQUIRE_FIELD_AWARE=ON ASSERT_LEVEL=NONE JOBS=4 \
 ```
 
 실측 소스의 로컬 커밋은 `77914fe0442b97afa191b88c91f1ab96e724739c`였다. 위 명령으로 새로 만든 커밋의 ID는 작성 시각·작성자에 따라 달라진다. `collect_deep.py`는 각 실행에서 소스 HEAD가 그 실행의 build_info와 일치하는지 검증한다. 측정에는 원본 OCUDU와 프로젝트의 기존 공통 러너를 사용했다. 커버리지 빌드에서 생성한 22개 하니스 중 14개는 기존 파서, 8개는 추가 경로다.
-
-## OAI 실행
-
-지난주 확인한 고정 OAI 체크아웃과 LLVM 18이 있는 Linux 셸에서 실행한다. `OAI`는 프로젝트 최상위 디렉터리다. [고정 소스](https://github.com/OPENAIRINTERFACE/openairinterface5g/commit/cb98db5b5d2d95c86673821bfc9fa1be9e225b97)
-
-```sh
-test "$(git -C "$OAI" rev-parse HEAD)" = cb98db5b5d2d95c86673821bfc9fa1be9e225b97
-bash "$TOOLS/oai-paired/oai-paired.sh" "$OAI" "$TOOLS/oai-paired/oai-paired.c" /tmp/oai-paired-new
-```
-
-세 조건마다 새 프로세스·새 프로파일을 사용한다. 전달 횟수 또는 payload가 예상값과 다르면 프로그램이 실패한다. 원본 로그와 JSON export·프로파일은 지정한 출력 디렉터리에 남는다.

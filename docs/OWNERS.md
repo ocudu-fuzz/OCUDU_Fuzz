@@ -27,6 +27,6 @@
 | A-08 | 공통 mutation API | 공용 | `mutation/common/` + `docs/contracts/mutation-api.md` | ⬜ 미합의 |
 | A-09 | 지표 정의서 | R4 | `docs/roles/R4-state-eval/` | 🟡 |
 | A-10 | baseline 설계 | R4 | `docs/roles/R4-state-eval/` | 🟡 |
-| A-11 | 중간발표 후 커버리지 벤치마크 및 OAI UM 부착 실험 | R3 (① 담당) | [11/16 기준선](roles/R3-rlc/coverage-map/README.md) · [11/23 전후 비교 및 OAI 실험](roles/R3-rlc/deep-coverage/README.md) | 11/16 기준선·미도달 목록에 이어 동일 환경 재측정 및 OAI 수신 결과 보고 |
+| A-11 | 중간발표 후 커버리지 벤치마크 및 OAI 부착점 검토 | R3 (① 담당) | [11/16 기준선](roles/R3-rlc/coverage-map/README.md) · [11/23 OCUDU 전후 비교](roles/R3-rlc/deep-coverage/README.md) | 11/16 기준선·미도달 목록·OAI 부착점 검토, 11/23 OCUDU 동일 환경 재측정 |
 
 ⚠️ 스키마 주인 일원화(P2)는 9/28 기준 미결 — 확정되면 위 표 갱신.
