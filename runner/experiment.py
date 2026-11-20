@@ -18,10 +18,31 @@ An experiment is a JSON file (examples in runner/experiments/):
     "seed_stride": 1000000,                     # optional: rep k uses libFuzzer seed base_seed + stride * k
     "arms": {
       "baseline":    {"mac_ul_sch": "mac_ul_sch_pdu_fuzzer"},
-      "field-aware": {"mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"}
+      "field-aware": {"mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"},
+      "passthrough": {"mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"}     # FA binary with the FA mutation switched off
+    },
+    "arm_env": {                                # optional: per-arm environment, {arm: {KEY: "string value"}}
+      "passthrough": {"OCUDU_MUTATE_FA_RATIO": "0"}
     }
   }
 Logical target names ("mac_ul_sch") pair the arms; the values are harness names from manifest.tsv.
+Per-arm env ("arm_env"): the variables are passed to run.py as --env KEY=VALUE for that arm's runs only, on top of the
+inherited environment (an --env value overrides an inherited one; the sanitizer env is applied last and cannot collide).
+Allowed keys are exactly OCUDU_MUTATE_FA_RATIO (integer 0..100, no sign/space/leading zeros) and
+OCUDU_MUTATE_MAC_SCHEMA (absolute path of an existing file), the only variables the binaries read: the sanitizer env is
+fixed by the contract, OCUDU_FUZZ_* are runner-managed or build-time and any other key (a typo) would silently leave the
+binary default. Values must be non-empty strings (run.check_env_value); arm names must exist in "arms" (also arms left
+out by --arms: they are validated, not applied). Anything else is refused in preflight, before any run starts.
+Arm-name semantics (checked for every config arm): a "passthrough" arm must set OCUDU_MUTATE_FA_RATIO to "0" explicitly
+(otherwise it would run at the binary default 50 and be analysed as passthrough); a "field-aware" arm must not end up
+with ratio 0 (its arm_env value, checked for every config arm, else the inherited one, only when the arm is selected) -
+that would be a passthrough run labelled field-aware. An
+inherited FA_RATIO/MAC_SCHEMA that is invalid and not overridden by a selected arm's arm_env is refused too.
+Each run's run.json records "runtime_env" ({KEY: {value, source arm|inherited|unset}} and the schema file's sha256, see
+run.py), experiment.json records "arm_env", each run's "runtime_env" and "inherited_runtime_env" (OCUDU_MUTATE_* of the
+shell that started the experiment, warned about on stderr: arms without an arm_env entry for that key inherit it).
+arm_env is not part of the same-settings check: arms differ on purpose. The "passthrough" arm name is checked like
+"field-aware": its binary must define LLVMFuzzerCustomMutator.
 
 Reproducibility (all of it is written to experiment.json and run.json):
   - Optional "parallel" and "libfuzzer" keys are passed to run.py only when present, and then as the same flags for
@@ -51,7 +72,7 @@ Usage
 
 Output: <out>/<name>-<stamp>/{experiment.json, <arm>/rep<k>/ (runner output), metrics.*}
 Preflight also checks the arm/binary pairing: every "baseline" binary must NOT define LLVMFuzzerCustomMutator
-and every "field-aware" binary must (nm --defined-only); otherwise the experiment is refused.
+and every "field-aware" and "passthrough" binary must (nm --defined-only); otherwise the experiment is refused.
 Arms run one after another (never concurrently) so exec/s is not polluted (R4 "동일 머신 단독 실행").
 A run with a finding classified from a report cut off by a kill (warning report_despite_kill, contract §3.1, seen on
 WSL2) fails the experiment: the process stalled at the crash and was killed at deadline+grace, so that target's
@@ -63,6 +84,7 @@ be used in comparison statistics.
 import argparse
 import datetime as dt
 import json
+import os
 import shutil
 import signal
 import subprocess
@@ -77,7 +99,7 @@ REP_SEED_STRIDE = 1000000      # rep k seed = base_seed + stride * k; segment n 
 LIBFUZZER_OPTIONS = {          # experiment key -> (run.py flag, minimum)
     "timeout": ("--timeout", 1), "rss_limit_mb": ("--rss-limit-mb", 0), "max_len": ("--max-len", 1)}
 # Arm name -> must the binary define LLVMFuzzerCustomMutator? Other arm names are not checked.
-ARM_CUSTOM_MUTATOR = {"baseline": False, "field-aware": True}
+ARM_CUSTOM_MUTATOR = {"baseline": False, "field-aware": True, "passthrough": True}
 
 
 def usable_seed_files(directory):
@@ -123,6 +145,51 @@ def parse_run_options(cfg, reps=1):
     return parallel, libfuzzer, stride
 
 
+def parse_arm_env(cfg):
+    """Validated optional key arm_env {arm: {KEY: "string"}} -> the same dict ({} when absent).
+
+    Every arm name must exist in cfg["arms"] (all config arms, not only the --arms selection); keys must be
+    one of run.ALLOWED_ENV (run.check_env_key); values must pass run.check_env_value (str, FA ratio, schema path)."""
+    arm_env = cfg.get("arm_env", {})
+    if not isinstance(arm_env, dict):
+        raise ValueError("arm_env must be an object {arm: {KEY: \"value\"}}, got %r" % (arm_env,))
+    for arm, env in arm_env.items():
+        if arm not in cfg["arms"]:
+            raise ValueError("arm_env names unknown arm %r; arms in this config: %s" % (arm, sorted(cfg["arms"])))
+        if not isinstance(env, dict):
+            raise ValueError("arm_env[%s] must be an object {KEY: \"value\"}, got %r" % (arm, env))
+        for key, value in env.items():
+            try:
+                runner.check_env_key(key)
+            except ValueError as exc:
+                raise ValueError("arm_env[%s]: %s" % (arm, exc))
+            try:
+                runner.check_env_value(key, value)
+            except ValueError as exc:
+                raise ValueError("arm_env[%s]: %s" % (arm, exc))
+    return arm_env
+
+
+def check_arm_env_semantics(cfg, arm_env, selected):
+    """Arm-name semantics of the FA ratio and inherited-env validity (see the module docstring).
+
+    passthrough (any config arm of that name) needs an explicit "0"; field-aware must not be effectively 0, where the
+    effective value is its arm_env (checked for every config arm), else the inherited one (only when field-aware is
+    selected). Inherited values must be valid for every selected arm that does not override them."""
+    ratio = runner.ENV_FA_RATIO
+    if "passthrough" in cfg["arms"] and arm_env.get("passthrough", {}).get(ratio) != "0":
+        raise ValueError("arm 'passthrough' must set arm_env.passthrough.%s to \"0\" explicitly: without it the arm "
+                         "runs with the binary default 50 and would be analysed as passthrough" % ratio)
+    if "field-aware" in cfg["arms"]:
+        inherited = os.environ.get(ratio) if "field-aware" in selected else None
+        effective = arm_env.get("field-aware", {}).get(ratio, inherited)
+        if effective == "0":
+            raise ValueError("arm 'field-aware' would run with %s=0 (%s): that is a passthrough run labelled "
+                             "field-aware" % (ratio, "arm_env" if ratio in arm_env.get("field-aware", {}) else "inherited"))
+    for arm in selected:
+        runner.check_inherited_env(arm_env.get(arm, {}))
+
+
 def libfuzzer_flags(libfuzzer):
     """run.py arguments for the configured libFuzzer options (empty when none: run.py defaults stay in force)."""
     flags = []
@@ -157,7 +224,7 @@ def custom_mutator_state(path):
 
 
 def check_custom_mutators(arms, manifest):
-    """Refuse a baseline binary with a custom mutator or a field-aware binary without one."""
+    """Refuse a baseline binary with a custom mutator or a field-aware / passthrough binary without one."""
     checks = {}
     for arm, mapping in arms.items():
         want = ARM_CUSTOM_MUTATOR.get(arm)
@@ -289,12 +356,19 @@ def main():
         index["status"] = "failed"
         index["error"] = message
         index["failed_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-        (exp_dir / "experiment.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
+        text = json.dumps(index, indent=2, ensure_ascii=False)
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError:      # e.g. a lone surrogate in a refused config value: escape instead of crashing
+            text = json.dumps(index, indent=2)
+        (exp_dir / "experiment.json").write_text(text)
         print("ERROR: " + message, file=sys.stderr)
         raise SystemExit(2)
 
     try:
         cfg_parallel, libfuzzer, seed_stride = parse_run_options(cfg, reps)
+        arm_env = parse_arm_env(cfg)
+        check_arm_env_semantics(cfg, arm_env, arms)
         parallel = args.parallel or cfg_parallel
         base_seed = cfg.get("base_seed", 1000)
         index["parallel_requested"] = parallel          # 0 = run.py default; the effective value is in each run
@@ -306,6 +380,13 @@ def main():
                                         args.cov_build_dir if args.coverage else None, args.allow_empty_seeds)
     except (OSError, ValueError, TypeError, SystemExit) as exc:
         fail("experiment preflight failed: %s" % exc)
+    index["arm_env"] = arm_env
+    index["inherited_runtime_env"] = {runner.recordable(k): runner.recordable(v) for k, v in os.environ.items()
+                                      if k.startswith("OCUDU_MUTATE_")}
+    if index["inherited_runtime_env"]:
+        print("WARNING: the environment has %s: arms without an arm_env entry for the same key run with the inherited "
+              "value (recorded as inherited_runtime_env in experiment.json and as source \"inherited\" in each run.json)"
+              % ", ".join("%s=%s" % kv for kv in sorted(index["inherited_runtime_env"].items())), file=sys.stderr)
     index["seed_corpora"] = seeds
     index["coverage_targets"] = cov_maps
     index["custom_mutator_checks"] = mutator_checks
@@ -349,6 +430,7 @@ def main():
                 if parallel:
                     cmd += ["--parallel", str(parallel)]
                 cmd += libfuzzer_flags(libfuzzer)           # identical for every arm and rep
+                cmd += ["--env=%s=%s" % kv for kv in sorted(arm_env.get(arm, {}).items())]   # this arm only
                 print("== rep %d/%d  arm %s" % (k + 1, reps, arm), flush=True)
                 rc = subprocess.run(cmd).returncode
                 entry = {"rep": k, "arm": arm, "seed": seed, "run_dir": str(run_dir / run_id), "runner_exit": rc,
@@ -362,6 +444,7 @@ def main():
                 effective = json.loads((run_dir / run_id / "run.json").read_text())
                 entry["parallel"] = effective.get("parallel")
                 entry["libfuzzer"] = effective.get("libfuzzer")
+                entry["runtime_env"] = effective.get("runtime_env")
                 entry["max_segments"] = {t: 1 + max(r["segment"] for r in records if r["target"] == t)
                                          for t in sorted({r["target"] for r in records})}
                 this_run = {"parallel": entry["parallel"], "libfuzzer": entry["libfuzzer"]}

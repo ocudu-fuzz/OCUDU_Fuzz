@@ -8,14 +8,29 @@ Examples
   python3 runner/run.py --targets all --time 600
   python3 runner/run.py --targets rlc_um_data_sn6_fuzzer rlc_am_status_sn18_fuzzer --time 60 --parallel 2
   python3 runner/run.py --targets all --time 30 --seed-dir /tmp/seeds   # seeds: <dir>/<target>/
+  python3 runner/run.py --targets mac_ul_sch_pdu_fa_fuzzer --time 60 --env OCUDU_MUTATE_FA_RATIO=0   # per-run env
 
 Output (default out/runs/<run_id>/, never committed)
   run.json            run metadata (build_info incl. skip_known and FA schema path/hash, arguments, effective parallel,
-                      libFuzzer settings, budget, host incl. ASLR state)
+                      libFuzzer settings, budget, host incl. ASLR state, runtime_env: the OCUDU_MUTATE_* values the
+                      targets ran with and where each came from)
   results.jsonl       one record per harness segment (contract "run record")
   summary.json        per-target aggregate: execs, exec/s, coverage, unique findings
   <target>/corpus/    working corpus      <target>/artifacts/  crash-*/leak-*/timeout-*/oom-*
   <target>/logs/      raw libFuzzer + sanitizer output per segment
+
+--env KEY=VALUE (repeatable) sets an environment variable for the targets, overriding an inherited one. Only the keys
+the binaries read are accepted: OCUDU_MUTATE_FA_RATIO (a canonical integer 0..100, i.e. no sign,
+space or leading zeros: stricter than both binaries, which read this form the same way - MAC atoi+clamp, RLC strtol that
+aborts outside [0,100] or on trailing text) and OCUDU_MUTATE_MAC_SCHEMA (an absolute path of an
+existing file). Values must be non-empty text without NUL. The sanitizer env is fixed by the contract and OCUDU_FUZZ_*
+are runner-managed or build-time; any other key (e.g. a typo) would silently leave the binary default, so it is refused.
+An inherited value of the two keys is validated the same way (exit 2). run.json "runtime_env" maps
+KEY -> {"value": str|null, "source": "arm"|"inherited"|"unset"} for the two keys (always) and any other inherited
+OCUDU_MUTATE_* present in the final env; the MAC_SCHEMA entry also has "sha256" of that file (null if unreadable).
+"arm" means given by --env (the name comes from experiment.py's per-arm env; it is used even when run.py runs
+standalone), "inherited" = from the parent environment, "unset" = absent, i.e. the binary default (value null: FA ratio
+50, MAC schema = build_info.mac_schema_default).
 
 Exit status: 0 = no new finding, 1 = at least one finding not in oracle/known_signatures.json,
              2 = infrastructure error (missing binary, contract violation, ...).
@@ -27,6 +42,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import struct
 import subprocess
@@ -43,12 +59,108 @@ RECORD_SCHEMA = "ocudu-fuzz/run-record/v1"
 FINDING_CLASSES = {"sanitizer", "abort", "leak", "timeout", "oom", "deadly_signal", "target_exited", "libfuzzer"}
 EXIT_INFRA = 2
 MAX_STARTUP_CRASHES = 5     # same finding before libFuzzer INITED, N times in a row -> stop (no progress)
+# The only environment variables the binaries read (harness/mac/mac_fa_mutator.cpp, harness/rlc/rlc_*_mutator.cpp);
+# also the ones always listed in run.json runtime_env.
+ENV_FA_RATIO, ENV_MAC_SCHEMA = "OCUDU_MUTATE_FA_RATIO", "OCUDU_MUTATE_MAC_SCHEMA"
+ALLOWED_ENV = WATCHED_ENV = (ENV_FA_RATIO, ENV_MAC_SCHEMA)
+FA_RATIO_RE = re.compile(r"0|[1-9][0-9]?|100")        # canonical form: stricter than MAC (atoi + clamp) and RLC (strtol)
 
 
 def die(msg):
     """Infrastructure / usage error: exit 2 so it is never mistaken for 'new finding' (exit 1)."""
     sys.stderr.write("ERROR: %s\n" % msg)
     sys.exit(EXIT_INFRA)
+
+
+def check_env_key(key):
+    """Accept only ALLOWED_ENV; raise ValueError naming the key and the reason otherwise."""
+    if key in ALLOWED_ENV:
+        return
+    if isinstance(key, str) and key.startswith("OCUDU_FUZZ_"):
+        why = "OCUDU_FUZZ_* is runner-managed (stats files) or build-time (SKIP_KNOWN), not a runtime setting"
+    elif isinstance(key, str) and key.endswith("SAN_OPTIONS"):
+        why = "the sanitizer environment is fixed by the contract (oracle/sanitizer.env)"
+    else:
+        why = ("unknown key: allowed keys are %s; a typo (e.g. OCUDU_MUTATE_FA_RATI0) would otherwise be ignored "
+               "silently and the binary would run with its default" % ", ".join(ALLOWED_ENV))
+    raise ValueError("env key %r is not allowed: %s" % (key, why))
+
+
+def check_env_value(key, value):
+    """Validate the value of an allowed key; raise ValueError otherwise. A string that is non-empty, has no NUL and
+    encodes as UTF-8 (no lone surrogates); FA_RATIO must be 0|[1-9][0-9]?|100; MAC_SCHEMA an absolute existing file."""
+    if not isinstance(value, str):
+        raise ValueError("%s must be a string, got %r" % (key, value))
+    if not value:
+        raise ValueError("%s must not be empty (MAC would read an empty ratio as 0)" % key)
+    if "\x00" in value:
+        raise ValueError("%s=%r contains a NUL character" % (key, value))
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("%s=%r is not valid UTF-8 text (lone surrogate)" % (key, value))
+    if key == ENV_FA_RATIO and not FA_RATIO_RE.fullmatch(value):
+        raise ValueError("%s=%r must be a canonical integer 0..100 (no sign, space or leading zeros): the form "
+                         "MAC (atoi+clamp) and RLC (strtol, aborts outside [0,100] or on trailing text) read the same "
+                         "way" % (key, value))
+    if key == ENV_MAC_SCHEMA and not (os.path.isabs(value) and os.path.isfile(value)):
+        raise ValueError("%s=%r must be an absolute path of an existing file" % (key, value))
+
+
+def check_inherited_env(arm_env):
+    """Validate inherited values of the allowed keys that arm_env (--env) does not override."""
+    for key in ALLOWED_ENV:
+        if key in os.environ and key not in arm_env:
+            try:
+                check_env_value(key, os.environ[key])
+            except ValueError as exc:
+                raise ValueError("inherited environment: %s" % exc)
+
+
+def parse_env_assignments(items):
+    """['KEY=VALUE', ...] -> {KEY: VALUE}. ValueError on a missing '=', a disallowed key, an invalid value (see
+    check_env_value) or the same key given twice with different values (an identical repeat is accepted)."""
+    result = {}
+    for item in items:
+        if "=" not in item:
+            raise ValueError("--env expects KEY=VALUE, got %r" % item)
+        key, value = item.split("=", 1)
+        if not key:
+            raise ValueError("--env has an empty key: %r" % item)
+        check_env_key(key)
+        check_env_value(key, value)
+        if key in result and result[key] != value:
+            raise ValueError("--env %s is given twice with different values (%r vs %r)" % (key, result[key], value))
+        result[key] = value
+    return result
+
+
+def recordable(value):
+    """Text for JSON/stderr: a value or name with undecodable bytes (surrogateescape from os.environ) becomes its
+    backslash-escaped form instead of failing the write; everything else is returned unchanged."""
+    try:
+        value.encode("utf-8")
+        return value
+    except UnicodeEncodeError:
+        return value.encode("utf-8", "surrogateescape").decode("utf-8", "backslashreplace")
+
+
+def runtime_env(env, arm_env):
+    """run.json record of the OCUDU_MUTATE_* settings: {KEY: {"value", "source"}}, sorted. The value is what the
+    targets get (env). Watched keys are always listed (value null / source "unset" = binary default), other
+    OCUDU_MUTATE_* keys only when present in env (inherited). MAC_SCHEMA also records the schema file's sha256."""
+    keys = sorted(set(WATCHED_ENV) | {k for k in env if k.startswith("OCUDU_MUTATE_")})
+    out = {}
+    for key in keys:
+        source = "arm" if key in arm_env else ("inherited" if key in os.environ else "unset")
+        entry = out[recordable(key)] = {"value": None if env.get(key) is None else recordable(env[key]),
+                                        "source": source}
+        if key == ENV_MAC_SCHEMA and env.get(key) is not None:
+            try:
+                entry["sha256"] = hashlib.sha256(Path(env[key]).read_bytes()).hexdigest()
+            except OSError:
+                entry["sha256"] = None
+    return out
 
 
 def load_manifest(build_dir):
@@ -334,6 +446,8 @@ def main():
     ap.add_argument("--mode", default="coverage",
                     help="arm label stored in records: baseline (libFuzzer default mutation), field-aware, coverage, ...")
     ap.add_argument("--libfuzzer-arg", action="append", default=[], help="extra libFuzzer flag, repeatable")
+    ap.add_argument("--env", action="append", default=[], metavar="KEY=VALUE",
+                    help="environment variable for the targets, repeatable; only OCUDU_MUTATE_FA_RATIO and OCUDU_MUTATE_MAC_SCHEMA")
     args = ap.parse_args()
     time_given = args.time is not None
     if args.time is None:
@@ -359,10 +473,19 @@ def main():
         except (OSError, ValueError, TypeError) as exc:
             die("invalid seed map: %s" % exc)
 
+    try:
+        arm_env = parse_env_assignments(args.env)
+        check_inherited_env(arm_env)
+    except ValueError as exc:
+        die(str(exc))
+
     run_id = args.run_id or dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir = Path(args.out).resolve() / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
-    env = dict(os.environ, **triage.load_sanitizer_env())
+    # Precedence: inherited env < --env < sanitizer env (the last two cannot collide: --env keys are OCUDU_MUTATE_*).
+    env = dict(os.environ)
+    env.update(arm_env)
+    env.update(triage.load_sanitizer_env())
     # Effective concurrency: --parallel N is capped by the number of targets; 0 (default) = min(targets, CPUs/2).
     parallel = min(args.parallel, len(names)) if args.parallel else max(1, min(len(names), (os.cpu_count() or 2) // 2))
     run_meta = {"run_id": run_id, "started_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
@@ -374,7 +497,7 @@ def main():
                 "budget": {"seconds": args.time if (time_given or not args.runs) else None, "cases": args.runs or None,
                            "time_cap_s": args.time if (args.runs and not time_given) else None},
                 "host": {"node": platform.node(), "cpus": os.cpu_count(), "aslr": aslr_state()},
-                "sanitizer_env": triage.load_sanitizer_env()}
+                "sanitizer_env": triage.load_sanitizer_env(), "runtime_env": runtime_env(env, arm_env)}
     (run_dir / "run.json").write_text(json.dumps(run_meta, indent=2, ensure_ascii=False))
 
     print("run %s: %d target(s) x %ds, parallel=%d -> %s" % (run_id, len(names), args.time, parallel, run_dir))
