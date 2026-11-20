@@ -34,6 +34,20 @@ python3 runner/run.py --help
 **종료코드 124 로 구제된 run 은 크래시 시점에서 멈춘 절단 캠페인**(deadline+grace 에 kill, 재시작 없음)이므로 시간 지표뿐 아니라
 cases·coverage·valid ratio·unique crash 도 **비교 통계에 쓰지 말 것**(`--allow-salvaged` 로 끝까지 돌렸어도 같다; `metrics` 가 ⚠절단 표시).
 -9/137 로 구제된 run 은 재시작하므로 절단은 아니고 "시간 지표 무효"로만 표시한다.
+
+케이스 수(`--runs` 예산, record `cases_total`, summary `cases`, metrics 의 exec/s 분자)는 libFuzzer 가 로그 끝에 찍는
+`stat::number_of_executed_units` 로 센다. 하니스 카운터 `valid.inputs` 는 valid ratio 의 분모일 뿐 실행 수가 아니다:
+입력 하나에 PDU 를 여러 개 넣는 하니스는 PDU 마다 `count_input()` 을 부를 수 있다. final stats 는 `r1_contract_probe`
+10종(정상 종료와 finding 종류별)에서 모두 찍혔다. 아래 두 경우는 이전 방식 그대로 `parse_stats()` 가 읽은 실행 수
+(final stats 가 있으면 그 마지막 값, 없으면 마지막 상태줄)와 `valid.inputs` 중 큰 값으로 추정하고, PDU 마다 세는
+하니스라면 실제보다 크게 나온다.
+- 로그에 final stats 가 없을 때: kill 된 segment, `-exit_on_item`, `--libfuzzer-arg` 로 준 `-print_final_stats=0` 등.
+- `--libfuzzer-arg` 로 `-jobs`·`-workers`·`-fork`(0 이 아닌 값)를 줬을 때: segment 하나에 libFuzzer 프로세스가 여럿이라
+  로그와 카운터 파일이 한 프로세스의 것이 아니다. 러너는 원래 segment 당 프로세스 하나를 전제로 한다.
+
+이 추정값에는 따로 표시가 붙지 않는다: `wall_timeout` 은 러너가 종료 2 로 끝나고 `experiment.py` 가 실험을 실패 처리하지만,
+그 run 폴더에 `metrics.py` 를 직접 돌리면 cases·exec/s 가 그대로 나온다. PDU 마다 세는 하니스의 그런 run 에서는
+cases·exec/s 를 쓰지 말 것.
 WSL2 처럼 리포트 도중 멈추는 환경에서는 `oracle/noise_baseline.py` 결과도 무의미하다 (known 크래시 비율·exec/s 를 `-` 로 표시).
 
 시드 탐색 순서: `--seed-dir/<target>/` → `corpus/<layer>/<target>/` → `corpus/<layer>/`.

@@ -18,7 +18,7 @@ python3 runner/metrics.py out/runs/<run_id>                # 러너 실행 1회
 |---|---|---|---|
 | Valid ratio | 하니스가 보고한 accepted / inputs | 계약 H10 `count_input()` | 하니스가 호출하지 않으면 `–` (현재 R3 하니스는 미호출) |
 | Fallback ratio (H11, D21) | field-aware mutator 의 fallback `mutate()` 호출 / 전체 호출 (Σ segment) | 계약 v1.2 H11 `count_mutation(bool fallback)` (D21), record `mutation` | **field-aware arm 만**. baseline·미보고 바이너리는 빈칸(0 아님), delta 열 아님. 호출 위치는 공통 `mutate()` 안으로 결정됨 (D21). main 의 `mutation/common` `mutate()` 는 아직 자체 임시 카운터(`ocudu_mutate::count_mutation`)만 부르고 `ocudu_fuzz::count_mutation` 으로 이관되기 전이라, 이관 전에는 이 열이 비어 있음 |
-| Exec/s | 케이스 수 / 재시작 포함 wall-clock | `cases_total`, `elapsed_s` | "mutation·실행·판정 전체 포함" 정의대로 크래시 재시작 비용까지 포함 |
+| Exec/s | 케이스 수 / 재시작 포함 wall-clock | `cases_total`, `elapsed_s` | "mutation·실행·판정 전체 포함" 정의대로 크래시 재시작 비용까지 포함. 케이스 수는 libFuzzer 실행 수(final stats)이고 `valid.inputs` 가 아니다. final stats 가 없는 segment 와 `-jobs`·`-workers`·`-fork`(0 이 아닌 값) 실행은 추정값이다 (`runner/README.md` 의 케이스 수 문단) |
 | Coverage | llvm-cov line/branch/function %, MAC/RLC 파일 한정 | `coverage.json` (`--coverage`) | `runner/coverage-baseline.md` |
 | Unique crash | finding 의 고유 `stack_hash` 수 (전체 / 신규 / known) | `results.jsonl` | **minimization 전** (D18 ⑤). tmin 은 M3 "크래시 최소화 + dedup" |
 | 첫 crash까지 걸린 시간 | 첫 finding 이 나온 segment 끝의 누적 시간 (전체 / 신규) | `elapsed_s` | 초 단위, 재시작 포함 |
