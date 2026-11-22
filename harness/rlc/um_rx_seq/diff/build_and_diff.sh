@@ -14,7 +14,7 @@ set -euo pipefail
 REPO="$(pwd)"
 BUILD="${BUILD:-build/fuzz}"
 ENT="${ENT:-third_party/ocudu/lib/rlc/rlc_rx_um_entity.cpp}"
-PATCH="${PATCH:-harness/rlc/um_rx_timer_fix/um-rx-timer.patch}"
+PATCH="${PATCH:-harness/rlc/um_rx_seq/diff/um-rx-timer.patch}"
 DRIVER="${DRIVER:-harness/rlc/um_rx_seq/diff/seq_trace.cpp}"
 CORPUS="${CORPUS:-corpus/rlc/rlc_um_rx_seq_sn12_fuzzer}"
 WORK="$(mktemp -d)"
