@@ -41,3 +41,10 @@ ocudu_fuzz_add_harness(rlc_am_tx_seq_deep_sn12_fuzzer
   LIBS ocudu_rlc
   DEFINITIONS R3_RLC_SN_BITS=12 RLC_AM_TX_FUZZ_CONFIG RLC_AM_TX_FUZZ_MUTATOR RLC_AM_TX_FUZZ_STATE)
 target_include_directories(rlc_am_tx_seq_deep_sn12_fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}/..")
+
+# deep 캠페인 sn18
+ocudu_fuzz_add_harness(rlc_am_tx_seq_deep_sn18_fuzzer
+  SOURCES rlc_am_tx_seq_fuzzer.cpp
+  LIBS ocudu_rlc
+  DEFINITIONS R3_RLC_SN_BITS=18 RLC_AM_TX_FUZZ_CONFIG RLC_AM_TX_FUZZ_MUTATOR RLC_AM_TX_FUZZ_STATE)
+target_include_directories(rlc_am_tx_seq_deep_sn18_fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}/..")
