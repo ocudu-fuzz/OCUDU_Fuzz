@@ -4,8 +4,8 @@
 |---|---|
 | 사이 | R1(러너·오라클) ↔ R2(MAC 하니스) · R3(RLC 하니스) |
 | 버전 | v1.1 — 2026-10-12, R1 제안 (v1 + H10 valid ratio 보고, 케이스 예산) |
-| 개정 | **v1.2 일부 확정** — §3.1 wall_timeout 리포트 구제 = D20 (2026-10-26, #40 머지), H11 `count_mutation(bool fallback)` = D21 (2026-10-26, #42 머지로 발효); H10 문구 명확화는 제안(아래 절). D11 개정 |
-| 상태 | v1.1 확정 (D11, 2026-10-12, #14·#17 머지로 발효). v1.2 는 위 개정 행 참조 |
+| 개정 | **v1.2 일부 확정** — §3.1 wall_timeout 리포트 구제 = D20 (2026-10-26, #40 머지), H11 `count_mutation(bool fallback)` = D21 (2026-10-26, #42 머지로 발효); H10 문구 명확화는 제안(아래 절). D11 개정. **v1.3** — 국면 2 하니스 규칙 = D35·D36 (2026-11-21, #74 머지로 발효, 문서 끝 절) |
+| 상태 | v1.1 확정 (D11, 2026-10-12, #14·#17 머지로 발효). v1.2·v1.3 은 위 개정 행 참조 |
 | 구현 | `harness/common/` (빌드), `runner/run.py` (실행·기록), `oracle/` (분류), `runner/selftest.sh` (검증) |
 
 이 문서의 모든 종료코드·분류는 `harness/common/contract_probe` 로 **실측한 값**이고, `./runner/selftest.sh` 로 언제든 다시 확인할 수 있다.
@@ -149,7 +149,7 @@ MAC 은 R2 findings 의 Sig A/B 가 재시작을 반복하며 각각 하나의 `
 
 - MAC `-max_len`: UL-SCH TB 는 4096B 보다 클 수 있음. 기본 4096 유지 여부 (R2)
 - random baseline 모드(R4 설계)의 libFuzzer 플래그 — `--mode random` 라벨과 함께 별도 정의 예정 (R1·R4)
-- 상태를 유지하는 하니스(H4 예외)를 허용할지 — state/config 계약(R4) 확정 후. 제안은 문서 끝 "국면 2 하니스" 절 (v1.3 제안, 결정 대기)
+- 상태를 유지하는 하니스(H4 예외)를 허용할지 — state/config 계약(R4) 확정 후. 국면 2 하니스에 한해서는 문서 끝 "국면 2 하니스" 절로 확정 (v1.3, D36)
 - §3.1 은 D20 으로 확정. 후속 선택지(미결): 리포트 헤더가 찍힌 뒤 N초 안에 끝나지 않으면 러너가 바로 죽이고 재시작하는 감시(watchdog) — WSL2 에서도 캠페인이 첫 finding 에서 끝나지 않게 함 (R1, 미구현)
 
 변경은 양쪽 동의 + decision-log 기록 후 이 문서 버전을 올린다.
@@ -218,11 +218,12 @@ R4 "fallback ratio" (field-aware `mutate()` 호출 중 필드 변형을 적용�
 - H10 파일(`OCUDU_FUZZ_STATS_FILE`, 16바이트 `{inputs, accepted}`)의 형식·환경 변수는 **변경하지 않았다** (바꾸면 `read_valid` 의 길이 검사로 valid ratio 가 사라진다).
 - 발효: #42 머지 (D21, decision-log).
 
-### 국면 2 하니스 (다중 PDU 시퀀스 입력) — v1.3 제안 (R4·R2·R3 검토와 결정 기록 대기, 확정 전까지 위 v1.1·v1.2 문구가 기준)
+### 국면 2 하니스 (다중 PDU 시퀀스 입력) — v1.3 확정 (D35·D36, #74 머지로 발효)
 
 `state-config-injection.md` 국면 2 는 입력 단위를 "PDU 여러 개 + 시간 진행 이벤트의 시퀀스"로 둔다. 그 입력을 받는
 하니스가 §1 규칙 중 무엇을 그대로 지키고 무엇을 예외로 하는지 정한다. 근거는 R4 제안(2026-11-16, Notion `팀원 간 요청 사항`),
-R1 답변(11-17), 첫 구현인 #71 `rlc_um_rx_seq_sn12_fuzzer`(head `8bd313f`)이다.
+R1 답변(11-17), R2 확정(#74 코멘트 11-21), D35·D36(11-21), R4 문구 동의(#74 코멘트 11-23)이다.
+첫 구현은 #71 `rlc_um_rx_seq_sn12_fuzzer`(main `22e681a`)와 #81(main `2b940c2`, `count_input` PDU 이벤트 단위)이다.
 대상은 README 에 "국면 2"라고 적은 하니스뿐이다. 공식 7쌍(`targets.json`)과 PDU 1개를 받는 하니스는 지금 규칙 그대로다.
 
 | 규칙 | 국면 2 하니스에서 | 비고 |
@@ -233,10 +234,13 @@ R1 답변(11-17), 첫 구현인 #71 `rlc_um_rx_seq_sn12_fuzzer`(head `8bd313f`)�
 | H6 | `abort()` 금지에 **예외 하나**: README 에 적은 불변식(오라클)이 깨졌을 때 하니스가 `std::abort()` 를 직접 불러도 된다. 종료코드 86 · class `abort` · kind `asan:abrt` 로 분류되고(§3) `stack_hash` 로 묶인다. `exit()` 등 나머지 금지는 그대로다 | #71 의 "전달 바이트 ≤ 투입 바이트" 검사 |
 | H7 | 그대로. 국면 2 하니스가 따로 둔 skip 정의(#71 `RLC_SEQ_SKIP_KNOWN`)는 `build_info.skip_known` 에 남지 않는다. `OCUDU_FUZZ_SKIP_KNOWN` 에 묶거나 README 와 결과에 표기한다 | #57 |
 | H9 | 그대로. `OCUDU_FUZZ_EXTRA_LAYERS` 로 빌드한 하니스는 manifest layer 가 `extra:<폴더명>` 이라 러너가 `corpus/<폴더명>/<target>` 을 찾는다. 정식 편입 전에는 `--seed-dir` 로 준다 | `harness/common/CMakeLists.txt`, `run.py` `seed_dirs` |
-| H10 | **PDU 이벤트마다** `count_input(accepted)` 를 한 번 부른다. `accepted` 는 그 PDU 의 헤더 파싱 성공으로, PDU 1개를 받는 하니스와 뜻이 같다. PDU 준비(`make_byte_buffer`)가 실패하면 `count_input(false)`. 시간 이벤트는 세지 않는다 | R4 제안, R1 동의. #71 은 지금 시퀀스당 한 번이라 바꿔야 한다 (R2) |
+| H10 | **PDU 이벤트마다** `count_input(accepted)` 를 한 번 부른다. `accepted` 는 그 PDU 의 헤더 파싱 성공으로, PDU 1개를 받는 하니스와 뜻이 같다. PDU 준비(`make_byte_buffer`)가 실패한 이벤트와 시간 이벤트는 세지 않는다 | R4 제안, R1 동의. #81 로 반영됨 (D35). 준비 실패 이벤트를 세지 않는 것은 main 코드 기준이다: 위 "H10 문구 명확화"(v1.2 제안)의 실패 시 `count_input(false)` 와 다르고, R4 가 11-23 에 본 문구에서 이 부분만 고쳤다 |
 
 H10 을 이렇게 세면 `valid.inputs` 는 PDU 수이고 실행 수가 아니다. 러너가 케이스 수를 `valid.inputs` 로 세지 않게 하는 변경은
-별도 PR(`run.py` `segment_cases`)로 올린다.
+#75 로 반영됨 (D35): libFuzzer 프로세스 하나로 돈 segment 의 로그에 final stats `stat::number_of_executed_units` 가
+정확히 한 줄 있으면 `runner/run.py` `segment_cases` 가 그 값(`oracle/triage.py` `final_execs`)을 쓴다. final stats 가 없는
+segment(kill 등)와 `-jobs`·`-workers`·`-fork`(0 이 아닌 값) 실행은 이전처럼 `max(stats.execs, valid.inputs)` 로 추정하므로,
+국면 2 하니스에서는 그 경우 케이스 수(`cases_total`)와 `metrics.py` 의 exec/s 가 부풀 수 있다.
 
 **레코드 형식 (TLV, #71 구현 기준)**
 
@@ -263,14 +267,14 @@ H10 을 이렇게 세면 `valid.inputs` 는 PDU 수이고 실행 수가 아니�
 3. 누수 검사 결과를 README 에 적는다: 같은 입력 집합을 순서를 바꾸거나 반복해 돌려도 도달한 코드(PC 집합 또는 줄 coverage)와
    실행 횟수가 같다.
 
-**결정이 필요한 것**
+**결정 기록**
 
-| # | 항목 | 지금 상태 |
+| # | 항목 | 결정 |
 |---|---|---|
-| 1 | 레코드 형식을 #71 의 TLV 로 통일 | R4 가 R2 에 결정 요청 (기한 11-18, 기록 없음). R1 은 서베이 문서의 op 체인(F1) 제안을 거뒀다: TLV 가 이미 구현돼 있고 어떤 바이트열도 유효 시퀀스라서다 |
-| 2 | H10 을 PDU 단위로 | R4 제안, R1 동의. R2 답 없음 |
-| 3 | H4 공유 객체 조건 3개 | R1 제안 |
-| 4 | H6 의 불변식 `abort()` 예외 | R1 제안 |
-| 5 | 공식 수치의 assert 수준 | R1 의견: `ASSERT_LEVEL=NONE` 유지 (#69 기준선·M4 와 같은 조건). assert 를 켠 빌드는 `BUILD_DIR` 를 따로 둔 탐색용 (#71 열린 질문 2) |
+| 1 | 레코드 형식을 #71 의 TLV 로 통일 | D35 (F1 철회) |
+| 2 | H10 을 PDU 단위로 | D35 (구현: 하니스 #81, 러너 #75). D36 에도 같은 방향 |
+| 3 | H4 공유 객체 조건 3개 | D36 에 적힌 범위: 공유 객체 재사용(R-b)만 예외 + 누수 검사(순서·반복을 바꿔도 실행 횟수 같음) README 기재. 조건 1·2 와 조건 3 의 "도달한 코드 같음"은 D36 에 글자로 없고, 이 절 문구에 R4 가 동의함 (#74 코멘트 11-23, 이 부분은 D번호 없음) |
+| 4 | H6 의 불변식 `abort()` 예외 | D36 (종료코드 86) |
+| 5 | 공식 수치의 assert 수준 | 공식 수치는 `ASSERT_LEVEL=NONE` 기준: R4 동의 (#74 코멘트 11-23, D번호 없음). R1 의견: #69 기준선·M4 와 같은 조건이고, assert 를 켠 빌드는 `BUILD_DIR` 를 따로 둔 탐색용 (#71 열린 질문 2) |
 
-합의되면 총괄이 decision-log 에 기록하고 이 절을 §1 에 합쳐 버전을 v1.3 으로 올린다.
+- 발효: #74 머지 (D35·D36, decision-log).
