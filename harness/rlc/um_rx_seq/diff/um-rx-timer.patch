@@ -1,0 +1,38 @@
+--- a/lib/rlc/rlc_rx_um_entity.cpp
++++ b/lib/rlc/rlc_rx_um_entity.cpp
+@@ -221,14 +221,14 @@
+      *   - stop and reset t-Reassembly.
+      */
+     bool stop_reassembly_timer = false;
+-    if (st.rx_timer_trigger <= st.rx_next_reassembly) {
++    if (rx_mod_base(st.rx_timer_trigger) <= rx_mod_base(st.rx_next_reassembly)) {
+       stop_reassembly_timer = true;
+     }
+     if (not sn_in_reassembly_window(st.rx_timer_trigger) && st.rx_timer_trigger != st.rx_next_highest) {
+       stop_reassembly_timer = true;
+     }
+-    if (st.rx_next_highest == st.rx_next_reassembly + 1) {
+-      if (rx_window.has_sn(st.rx_next_highest) && not rx_window[st.rx_next_highest].has_gap) {
++    if (rx_mod_base(st.rx_next_highest) == rx_mod_base(st.rx_next_reassembly + 1)) {
++      if (rx_window.has_sn(st.rx_next_reassembly) && not rx_window[st.rx_next_reassembly].has_gap) {
+         stop_reassembly_timer = true;
+       }
+     }
+@@ -254,7 +254,7 @@
+       restart_reassembly_timer = true;
+     }
+     if (rx_mod_base(st.rx_next_highest) == rx_mod_base(st.rx_next_reassembly + 1)) {
+-      if (rx_window.has_sn(st.rx_next_highest) && rx_window[st.rx_next_highest].has_gap) {
++      if (rx_window.has_sn(st.rx_next_reassembly) && rx_window[st.rx_next_reassembly].has_gap) {
+         restart_reassembly_timer = true;
+       }
+     }
+@@ -493,7 +493,7 @@
+     restart_reassembly_timer = true;
+   }
+   if (rx_mod_base(st.rx_next_highest) == rx_mod_base(st.rx_next_reassembly + 1)) {
+-    if (rx_window.has_sn(st.rx_next_highest) && rx_window[st.rx_next_highest].has_gap) {
++    if (rx_window.has_sn(st.rx_next_reassembly) && rx_window[st.rx_next_reassembly].has_gap) {
+       restart_reassembly_timer = true;
+     }
+   }
