@@ -52,10 +52,26 @@ Remaining uncovered is mostly low-value: the status-provider piggyback branch (t
 anywhere in OCUDU**. They are not reachable by any harness and are not a coverage target. The retx queue's
 *used* operations (`try_push`, `pop`, `front`, `replace_front`, `subtract`, `add`) are ~100% line-covered.
 
+## Deepening variants (compile-flag targets)
+
+Beyond the base ASan/UBSan harness, three deepening levers are compiled in via flags (each its own target),
+plus a `deep` target with all three on for the real campaign:
+
+| target | flag | what it adds |
+|---|---|---|
+| `rlc_am_tx_seq_cfg_sn12_fuzzer` | `RLC_AM_TX_FUZZ_CONFIG` | first 5 input bytes derive the config (max_retx/poll/t-poll-retx/max_window) → opens config-dependent branches (on_max_retx timing, is_tx_window_full) |
+| `rlc_am_tx_seq_mut_sn12_fuzzer` | `RLC_AM_TX_FUZZ_MUTATOR` | `LLVMFuzzerCustomMutator`: structure-aware event-level mutation (duplicate/delete/swap/retype/insert events, flip field bits) instead of byte mutation |
+| `rlc_am_tx_seq_state_sn12_fuzzer` | `RLC_AM_TX_FUZZ_STATE` | coarse state-coverage feedback — observable retx-state bucket (max-retx/proto-failure/pull/STATUS counts) exposed as an extra 8-bit counter region so new states count as new coverage |
+| `rlc_am_tx_seq_deep_sn12_fuzzer` | all three | campaign target |
+
+The oracle is orthogonal: rebuild any target with `ASSERT_LEVEL=NORMAL` to turn OCUDU's own 9 TX-path
+`ocudu_assert` into live oracles (zero false-positive risk). Replaying an existing corpus through an
+assert-enabled binary (`-runs=0`) needs no new campaign.
+
 ## Config
 
 - `R3_RLC_SN_BITS=12` → `rlc_am_tx_seq_sn12_fuzzer`; `=18` → `rlc_am_tx_seq_sn18_fuzzer`
-- AM TX: `pdcp_sn_len=12`, `t_poll_retx=80`, `max_retx_thresh=8`, `poll_pdu=4`, `poll_byte=100`, `queue_size=256`
+- AM TX (base): `pdcp_sn_len=12`, `t_poll_retx=80`, `max_retx_thresh=8`, `poll_pdu=4`, `poll_byte=100`, `queue_size=256`
 
 ## Build & run
 

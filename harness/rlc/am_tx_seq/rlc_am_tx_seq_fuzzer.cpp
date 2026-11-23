@@ -33,8 +33,47 @@
 #include "ocudu/support/timers.h"
 #include <array>
 #include <memory>
+#include <random>
+#include <vector>
 
 using namespace ocudu;
+
+#ifdef RLC_AM_TX_FUZZ_STATE
+// Lightweight observable state feedback (coarse SGFuzz-style). Exposes a per-input "state bucket" derived
+// from observable retx-state signals as an extra 8-bit coverage-counter region, so libFuzzer rewards inputs
+// that reach new retx states (max-retx hit, protocol-failure, deeper retx/STATUS sequences). The harness
+// cannot read the entity's private state, so the signal is built from observable callbacks + event counts.
+namespace {
+uint8_t   tx_state_counters[256];
+uintptr_t tx_state_pctable[256 * 2]; // libFuzzer needs a PC table matching the counters region
+unsigned  tx_obs_max_retx   = 0;
+unsigned  tx_obs_proto_fail = 0;
+unsigned  tx_obs_pulls      = 0;
+unsigned  tx_obs_status     = 0;
+} // namespace
+extern "C" void __sanitizer_cov_8bit_counters_init(uint8_t* start, uint8_t* stop);
+extern "C" void __sanitizer_cov_pcs_init(const uintptr_t* beg, const uintptr_t* end);
+__attribute__((constructor)) static void tx_state_register()
+{
+  for (size_t i = 0; i < 256; ++i) {
+    tx_state_pctable[2 * i]     = reinterpret_cast<uintptr_t>(&tx_state_counters[i]); // non-null fake PC
+    tx_state_pctable[2 * i + 1] = 0;                                                  // flags
+  }
+  __sanitizer_cov_8bit_counters_init(tx_state_counters, tx_state_counters + sizeof(tx_state_counters));
+  __sanitizer_cov_pcs_init(tx_state_pctable, tx_state_pctable + 256 * 2);
+}
+static inline void tx_state_reset()
+{
+  tx_obs_max_retx = tx_obs_proto_fail = tx_obs_pulls = tx_obs_status = 0;
+}
+static inline void tx_state_commit()
+{
+  auto b = [](unsigned v) -> unsigned { return v == 0 ? 0 : v == 1 ? 1 : v < 4 ? 2 : v < 16 ? 3 : 4; };
+  unsigned sig = (tx_obs_max_retx ? 1u : 0u) | ((tx_obs_proto_fail ? 1u : 0u) << 1) | (b(tx_obs_pulls) << 2) |
+                 (b(tx_obs_status) << 5);
+  tx_state_counters[sig & 0xff]++;
+}
+#endif
 
 #if R3_RLC_SN_BITS == 12
 static constexpr auto     sn_size = rlc_am_sn_size::size12bits;
@@ -54,6 +93,7 @@ constexpr int32_t max_time_total   = 500;
 constexpr size_t  tlv_header_len   = 2;
 constexpr size_t  pull_buf_size    = 256;
 constexpr size_t  min_pull         = 8;
+constexpr size_t  cfg_prefix_len   = 5; // RLC_AM_TX_FUZZ_CONFIG: first bytes derive the config
 enum evt_kind { EVT_SDU, EVT_PULL, EVT_STATUS, EVT_TIME, EVT_DISCARD, EVT_COUNT };
 
 // Stateless fake peers. The TX entity forwards/queries through these; none hold protocol state.
@@ -64,8 +104,18 @@ struct up_data final : rlc_tx_upper_layer_data_notifier {
   void on_delivered_retransmitted_sdu(uint32_t) override {}
 };
 struct up_ctrl final : rlc_tx_upper_layer_control_notifier {
-  void on_protocol_failure(rb_id_t) override {}
-  void on_max_retx(rb_id_t) override {}
+  void on_protocol_failure(rb_id_t) override
+  {
+#ifdef RLC_AM_TX_FUZZ_STATE
+    ++tx_obs_proto_fail;
+#endif
+  }
+  void on_max_retx(rb_id_t) override
+  {
+#ifdef RLC_AM_TX_FUZZ_STATE
+    ++tx_obs_max_retx;
+#endif
+  }
 };
 struct low_notif final : rlc_tx_lower_layer_notifier {
   void on_buffer_state_update(const rlc_buffer_state&) override {}
@@ -92,7 +142,7 @@ shared_state& get_shared_state()
   return state;
 }
 
-rlc_tx_am_config make_tx_config()
+rlc_tx_am_config make_tx_config(const uint8_t* c, size_t n)
 {
   rlc_tx_am_config cfg{};
   cfg.sn_field_length  = sn_size;
@@ -104,6 +154,20 @@ rlc_tx_am_config make_tx_config()
   cfg.queue_size       = 256;
   cfg.queue_size_bytes = 8192;
   cfg.max_window       = 0;
+#ifdef RLC_AM_TX_FUZZ_CONFIG
+  // Release the fixed config degree of freedom: let the fuzzer pick thresholds/timers/window so
+  // config-dependent branches (on_max_retx timing, is_tx_window_full, polling) open up.
+  if (n >= cfg_prefix_len) {
+    cfg.max_retx_thresh = 1u + (c[0] % 16);                 // 1..16
+    cfg.poll_pdu        = 1 + (c[1] % 32);                  // 1..32
+    cfg.poll_byte       = 1 + static_cast<int32_t>(c[2]) * 4; // up to ~1021
+    cfg.t_poll_retx     = 5 + (c[3] % 150);                 // 5..154 ms
+    cfg.max_window      = (c[4] % 4 == 0) ? 0u : (1u + c[4] % 64); // sometimes limit the window
+  }
+#else
+  (void)c;
+  (void)n;
+#endif
   return cfg;
 }
 
@@ -154,7 +218,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
   auto tx = std::make_unique<rlc_tx_am_entity>(gnb_du_id_t::min,
                                                du_ue_index_t::MIN_DU_UE_INDEX,
                                                drb_id_t::drb1,
-                                               make_tx_config(),
+                                               make_tx_config(data, size),
                                                updn,
                                                upcn,
                                                lowdn,
@@ -167,9 +231,17 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
   tx->set_status_provider(&sprov);
 
   std::array<uint8_t, pull_buf_size> pull_buf{};
-  size_t   pos = 0, n_events = 0;
+#ifdef RLC_AM_TX_FUZZ_CONFIG
+  size_t   pos = (size >= cfg_prefix_len) ? cfg_prefix_len : size; // skip the config prefix
+#else
+  size_t   pos = 0;
+#endif
+  size_t   n_events = 0;
   int32_t  time_spent = 0;
   bool     any_status = false;
+#ifdef RLC_AM_TX_FUZZ_STATE
+  tx_state_reset();
+#endif
   while (pos + tlv_header_len <= size && n_events < max_events) {
     const uint8_t type = data[pos];
     size_t        len  = data[pos + 1];
@@ -195,11 +267,17 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
       case EVT_PULL: {
         size_t bufsz = (len >= 1) ? (min_pull + (content[0] % (pull_buf_size - min_pull))) : 64;
         (void)tx->pull_pdu(span<uint8_t>(pull_buf.data(), bufsz)); // small buffer -> segmentation
+#ifdef RLC_AM_TX_FUZZ_STATE
+        ++tx_obs_pulls;
+#endif
         break;
       }
       case EVT_STATUS: {
         rlc_am_status_pdu st = build_status(content, len); // the attack: structured ACK/NACK
         any_status           = true;
+#ifdef RLC_AM_TX_FUZZ_STATE
+        ++tx_obs_status;
+#endif
         tx->on_status_pdu(std::move(st));
         break;
       }
@@ -236,5 +314,88 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
   s.timers.tick();
   s.ue.run_pending_tasks();
   s.pcell.run_pending_tasks();
+#ifdef RLC_AM_TX_FUZZ_STATE
+  tx_state_commit();
+#endif
   return 0;
 }
+
+#ifdef RLC_AM_TX_FUZZ_MUTATOR
+// Structure-aware custom mutator: parse the TLV event stream, apply one event-level mutation, re-serialize.
+// Generic byte mutations mostly break the framing; event-level ops explore sequences the default mutator can't.
+extern "C" size_t LLVMFuzzerMutate(uint8_t* data, size_t size, size_t max_size);
+extern "C" size_t LLVMFuzzerCustomMutator(uint8_t* data, size_t size, size_t max_size, unsigned seed)
+{
+  std::mt19937 rng(seed);
+  struct ev {
+    uint8_t              type;
+    std::vector<uint8_t> content;
+  };
+  std::vector<ev> evs;
+  size_t          p = 0;
+  while (p + 2 <= size) {
+    uint8_t t = data[p];
+    size_t  l = data[p + 1];
+    p += 2;
+    if (l > size - p) {
+      l = size - p;
+    }
+    evs.push_back({t, std::vector<uint8_t>(data + p, data + p + l)});
+    p += l;
+  }
+  if (evs.empty() || (rng() % 5 == 0)) {
+    return LLVMFuzzerMutate(data, size, max_size); // fall back to byte mutation sometimes
+  }
+  switch (rng() % 6) {
+    case 0: { // duplicate an event
+      ev e = evs[rng() % evs.size()];
+      evs.insert(evs.begin() + (rng() % (evs.size() + 1)), e);
+      break;
+    }
+    case 1: // delete an event
+      evs.erase(evs.begin() + (rng() % evs.size()));
+      break;
+    case 2: // swap two events (reorder)
+      if (evs.size() >= 2) {
+        std::swap(evs[rng() % evs.size()], evs[rng() % evs.size()]);
+      }
+      break;
+    case 3: // change an event's kind
+      evs[rng() % evs.size()].type = static_cast<uint8_t>(rng());
+      break;
+    case 4: { // flip a content bit
+      auto& e = evs[rng() % evs.size()];
+      if (!e.content.empty()) {
+        e.content[rng() % e.content.size()] ^= static_cast<uint8_t>(1u << (rng() % 8));
+      }
+      break;
+    }
+    case 5: { // insert a small new event
+      ev     ne;
+      ne.type  = static_cast<uint8_t>(rng());
+      size_t cl = rng() % 8;
+      for (size_t i = 0; i < cl; ++i) {
+        ne.content.push_back(static_cast<uint8_t>(rng()));
+      }
+      evs.insert(evs.begin() + (rng() % (evs.size() + 1)), ne);
+      break;
+    }
+  }
+  size_t out = 0;
+  for (auto& e : evs) {
+    if (out + 2 > max_size) {
+      break;
+    }
+    size_t l = e.content.size() > 255 ? 255 : e.content.size();
+    if (out + 2 + l > max_size) {
+      l = max_size - out - 2;
+    }
+    data[out++] = e.type;
+    data[out++] = static_cast<uint8_t>(l);
+    for (size_t i = 0; i < l; ++i) {
+      data[out++] = e.content[i];
+    }
+  }
+  return out == 0 ? LLVMFuzzerMutate(data, size, max_size) : out;
+}
+#endif
