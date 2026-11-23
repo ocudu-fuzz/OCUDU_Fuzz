@@ -34,10 +34,13 @@
 
 using namespace ocudu;
 
-#if R3_RLC_SN_BITS != 12
-#error "UM RX seq target is registered for R3_RLC_SN_BITS=12 only (sn6 is a sibling binary)"
-#endif
+#if R3_RLC_SN_BITS == 12
 static constexpr auto sn_size = rlc_um_sn_size::size12bits;
+#elif R3_RLC_SN_BITS == 6
+static constexpr auto sn_size = rlc_um_sn_size::size6bits; // exercises the 6-bit SN window/arithmetic path
+#else
+#error "UM RX seq target needs R3_RLC_SN_BITS=12 or 6"
+#endif
 
 namespace {
 

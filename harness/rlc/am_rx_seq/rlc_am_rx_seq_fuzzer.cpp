@@ -94,7 +94,13 @@ void advance_time(shared_state& s, int32_t ms)
 {
   for (int32_t i = 0; i < ms; ++i) {
     s.timers.tick();
+#ifndef RLC_AM_RX_FUZZ_RACE
     s.ue_worker.run_pending_tasks();
+#endif
+    // RLC_AM_RX_FUZZ_RACE: tick WITHOUT draining, so a t-Reassembly expiry stays deferred on ue_worker.
+    // A subsequent PDU event then runs (restarting the timer or moving the window) before the deferred
+    // handler executes on the next drain, opening the "already restarted" / "trigger out of window"
+    // branches of on_expired_reassembly_timer (rlc_rx_am_entity.cpp:702-709 — design item A7).
   }
 }
 
