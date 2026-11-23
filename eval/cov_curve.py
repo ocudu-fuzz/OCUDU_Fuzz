@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """커버리지 시간축 곡선과 포화 시점 (R4, D28 축1: execs/time-to-saturation).
 
-입력: runner 출력 run 디렉터리(results.jsonl + 각 segment 로그) 또는 experiment.py 출력
+입력: runner 출력 run 디렉터리(results.jsonl + 각 segment 로그; 한 results.jsonl 에 타깃이 여러 개면 타깃별로 따로 센다) 또는 experiment.py 출력
       <exp>/<arm>/rep<k>/ 구조. 로그의 libFuzzer 줄 `#<execs> NEW cov: <c> ft: <f> ... exec/s: <e>` 를 읽는다.
 출력: run 마다 (누적 실행 수, 추정 시각, cov) 점과, 포화 시점 = run 의 최종 최대 cov 에 처음 닿은 지점.
       arm 별 포화 실행 수·추정 시각의 중앙값. --csv 로 곡선 점을 파일로 낸다.
@@ -36,10 +36,18 @@ def run_dirs(root):
     return out
 
 
-def curve(run_dir):
-    """[(cum_execs, est_time_s, cov_max)] over the run, one point per cov increase."""
+def load_by_target(run_dir):
+    """results.jsonl 한 개에 타깃 여러 개의 record 가 들어 있을 수 있다(M4·축 1). 타깃별로 나눠 돌려준다."""
     recs = [json.loads(x) for x in (run_dir / "results.jsonl").read_text().splitlines() if x.strip()]
-    recs.sort(key=lambda r: r["segment"])
+    by = {}
+    for r in recs:
+        by.setdefault(r.get("target", "?").replace("_fa_fuzzer", "_fuzzer"), []).append(r)  # FA 바이너리 이름을 기본 바이너리 이름으로 묶는다
+    return by
+
+
+def curve(run_dir, recs):
+    """[(cum_execs, est_time_s, cov_max)] over one target's records, one point per cov increase."""
+    recs = sorted(recs, key=lambda r: r["segment"])
     pts, best, exec_off, t_off = [], 0, 0, 0.0
     for r in recs:
         log = run_dir / r["log"]
@@ -73,24 +81,25 @@ def main():
     runs = run_dirs(args.path)
     if not runs:
         sys.exit("results.jsonl 을 찾지 못함: %s" % args.path)
-    rows, per_arm = [], {}
+    rows, per = [], {}
     for arm, rep, d in runs:
-        pts = curve(d)
-        sat = saturation(pts)
-        for e, t, c in pts:
-            rows.append((arm, rep, e, t, c))
-        if sat:
-            per_arm.setdefault(arm, []).append(sat)
-        print("%s %s: 최종 cov %s, 포화 실행 수 %s, 추정 시각 %s s" %
-              (arm, rep, sat[2] if sat else "-", sat[0] if sat else "-", sat[1] if sat else "-"))
-    print("\n| arm | run 수 | 최종 cov (중앙값) | 포화 실행 수 (중앙값) | 포화 추정 시각 s (중앙값) |\n|---|---|---|---|---|")
-    for arm, sats in sorted(per_arm.items()):
+        for target, recs in sorted(load_by_target(d).items()):
+            pts = curve(d, recs)
+            sat = saturation(pts)
+            for e, t, c in pts:
+                rows.append((arm, rep, target, e, t, c))
+            if sat:
+                per.setdefault((target, arm), []).append(sat)
+            print("%s %s %s: 최종 cov %s, 포화 실행 수 %s, 추정 시각 %s s" %
+                  (target, arm, rep, sat[2] if sat else "-", sat[0] if sat else "-", sat[1] if sat else "-"))
+    print("\n| 타깃 | arm | run 수 | 최종 cov (중앙값) | 포화 실행 수 (중앙값) | 포화 추정 시각 s (중앙값) |\n|---|---|---|---|---|---|")
+    for (target, arm), sats in sorted(per.items()):
         med = lambda i: "%.4g" % statistics.median(s[i] for s in sats)  # noqa: E731
-        print("| %s | %d | %s | %s | %s |" % (arm, len(sats), med(2), med(0), med(1)))
+        print("| %s | %s | %d | %s | %s | %s |" % (target, arm, len(sats), med(2), med(0), med(1)))
     if args.csv:
         with open(args.csv, "w", newline="") as f:
             w = csv.writer(f)
-            w.writerow(["arm", "rep", "cum_execs", "est_time_s", "cov"])
+            w.writerow(["arm", "rep", "target", "cum_execs", "est_time_s", "cov"])
             w.writerows(rows)
 
 

@@ -5,7 +5,7 @@
 
 | 지표 | 정의 | 측정 시점 |
 |---|---|---|
-| Valid ratio | 하니스가 파서 판정 직후 호출하는 `count_input(ok)`에서 `ok == true`인 케이스 수 / 전체 케이스 수. `ok` = 파서가 오류 없이 PDU(헤더)를 파싱함. MAC·RLC, 두 arm 모두 같은 기준 | M3부터 |
+| Valid ratio | 하니스가 파서 판정 직후 호출하는 `count_input(ok)`에서 `ok == true`인 케이스 수 / 전체 케이스 수. `ok` = 파서가 오류 없이 PDU(헤더)를 파싱함. MAC·RLC, 두 arm 모두 같은 기준. 다중 PDU 시퀀스 하니스(계약 국면 2)는 **PDU 이벤트마다** 호출해 PDU 단위로 센다(D35, 시간 이벤트는 세지 않음). 시퀀스 단위로 세면 어떤 바이트열도 유효 시퀀스라 항상 100%가 된다 | M3부터 |
 | Exec/s | 초당 처리 케이스 수(mutation·실행·판정 전체 포함, 크래시 재시작 시간 포함 wall-clock). skip 정책(ON/OFF)을 반드시 함께 표기 | M4 예비 수치 |
 | Coverage | llvm-cov line/branch/function/region. 분모는 하니스별 타깃 파일 목록 기준 %를 주 지표로, lib/mac·lib/rlc 디렉터리 기준 %는 참고용으로 함께 기록(전체 OCUDU 아님). libFuzzer cov/ft는 노이즈 판단·진행 추이용 보조 | M3~M5 |
 | Unique crash | 자동 집계: **최소화 전 stack_hash** 기준 dedup 후 종류 수(known 시그니처 제외). "신규" 대표 지표는 sanitizer·abort·deadly_signal 클래스만 센다. timeout·oom·leak·target_exited·libfuzzer는 합산하지 않고 "기타 finding" 열로 따로 보고한다. 원인 규명: root cause 묶음 수를 수동 컬럼으로 별도 보고 | M4 이후 |
