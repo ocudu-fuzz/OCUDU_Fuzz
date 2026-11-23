@@ -28,3 +28,10 @@ ocudu_fuzz_add_harness(rlc_am_rx_seq_race_sn12_fuzzer
   LIBS ocudu_rlc
   DEFINITIONS R3_RLC_SN_BITS=12 RLC_AM_RX_FUZZ_RACE RLC_AM_SKIP_KNOWN_O2)
 target_include_directories(rlc_am_rx_seq_race_sn12_fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../")
+
+# sn18 O2-off — 긴 캠페인용(기본 sn18은 O2 폭주하므로 캠페인은 이걸 씀).
+ocudu_fuzz_add_harness(rlc_am_rx_seq_sn18_noo2_fuzzer
+  SOURCES rlc_am_rx_seq_fuzzer.cpp
+  LIBS ocudu_rlc
+  DEFINITIONS R3_RLC_SN_BITS=18 RLC_AM_SKIP_KNOWN_O2)
+target_include_directories(rlc_am_rx_seq_sn18_noo2_fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../")

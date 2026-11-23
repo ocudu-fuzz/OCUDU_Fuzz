@@ -35,7 +35,7 @@ RUNS=(
   "rlc_am_tx_seq_deep_sn18_fuzzer:harness/rlc/am_tx_seq/seeds:$PER"   # 〃 18-bit SN
   "rlc_am_rx_seq_race_sn12_fuzzer:harness/rlc/am_rx_seq/seeds:$PER"   # A7 tick/drain 레이스
   "rlc_am_rx_seq_sn12_noo2_fuzzer:harness/rlc/am_rx_seq/seeds:$PER"   # AM RX, O2 끄고 신규
-  "rlc_am_rx_seq_sn18_fuzzer:harness/rlc/am_rx_seq/seeds:$PER"        # AM RX 18-bit SN
+  "rlc_am_rx_seq_sn18_noo2_fuzzer:harness/rlc/am_rx_seq/seeds:$PER"        # AM RX 18-bit SN
   "rlc_um_rx_seq_sn6_fuzzer:harness/rlc/um_rx_seq/seeds:$PER"         # UM 6-bit SN
   "rlc_um_rx_seq_sn12_fuzzer:harness/rlc/um_rx_seq/seeds:$UM12_SEC"   # UM 12-bit (차등 코퍼스용, 포화 빠름)
 )
