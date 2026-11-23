@@ -11,15 +11,23 @@ FORKS=${FORKS:-18}
 ROOT=$(pwd)
 B="$ROOT/build/fuzz_assert/harnesses"
 
+# 중복 실행 방지 — 두 캠페인이 같은 build/camp에 쓰면 OOM·결과 오염.
+LOCK=/tmp/ocudu_campaign.lock
+if [ -e "$LOCK" ]; then
+  echo "이미 캠페인이 실행 중인 듯 (lock: $LOCK). 중복 방지로 종료. 정말 없으면 'rm $LOCK' 후 재시도."
+  exit 1
+fi
+touch "$LOCK"; trap 'rm -f "$LOCK"' EXIT
+
 echo "[build] ASSERT_LEVEL=NORMAL, layers: am_tx_seq + am_rx_seq + um_rx_seq (sn12+sn18+sn6)"
 ASSERT_LEVEL=NORMAL BUILD_DIR="$ROOT/build/fuzz_assert" \
   OCUDU_FUZZ_EXTRA_LAYERS="$ROOT/harness/rlc/am_tx_seq;$ROOT/harness/rlc/am_rx_seq;$ROOT/harness/rlc/um_rx_seq" \
   ./scripts/build.sh || { echo "빌드 실패"; exit 1; }
 
 echo "[seeds]"
-python3 harness/rlc/am_tx_seq/am_tx_tlv_seed_gen.py || true
-python3 harness/rlc/am_rx_seq/am_tlv_seed_gen.py    || true
-python3 harness/rlc/um_rx_seq/tlv_seed_gen.py       || true
+python3 harness/rlc/am_tx_seq/am_tx_tlv_seed_gen.py                              || true
+python3 harness/rlc/am_rx_seq/am_tlv_seed_gen.py harness/rlc/am_rx_seq/seeds     || true
+python3 harness/rlc/um_rx_seq/tlv_seed_gen.py    harness/rlc/um_rx_seq/seeds     || true
 
 # target : seed-dir : seconds
 RUNS=(
