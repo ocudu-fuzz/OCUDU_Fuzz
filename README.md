@@ -1,98 +1,86 @@
 # OCUDU_Fuzz
 
-오픈소스 5G RAN(gNB) 구현체 **OCUDU**의 하위 계층(MAC/RLC)을 대상으로, 무선 장비 없이 순수 소프트웨어로 메모리 손상 취약점을 자동 탐지하는 **in-process libFuzzer 퍼징 프레임워크**.
+오픈소스 5G RAN(gNB) 구현체 **OCUDU**의 하위 계층(MAC/RLC)을 무선 장비 없이 순수 소프트웨어로 퍼징하는 **in-process libFuzzer 프레임워크**.
+coverage-guided libFuzzer + ASan/UBSan, OCUDU 소스에 하니스를 직접 붙이는 화이트박스 방식이며, 필드를 아는 변형(field-aware)과 libFuzzer 기본 변형(baseline)을 비교 평가한다.
 
-> 대상은 기지국(gNB) 소프트웨어이며, 스마트폰 베이스밴드가 아님.
+> 대상은 기지국(gNB) 소프트웨어이며 스마트폰 베이스밴드가 아니다. OCUDU는 `third_party/ocudu`(submodule, 고정 커밋 `ef6f83ce`)로만 참조하고 수정하지 않는다.
 
----
-
-## ⚠️ 주의점 (작업 전 필독)
-
-1. **`main`에 직접 push 금지.** 작업은 브랜치에서 하고 PR로 합친다. → [CONTRIBUTING.md](CONTRIBUTING.md)
-2. **자기 역할 폴더만 수정.** 다른 역할 폴더나 공용 폴더(`mutation/`, `schemas/`, `docs/contracts/`)를 고칠 땐 PR에 해당 주인을 리뷰어로 지정한다. (CODEOWNERS가 자동 지정)
-3. **크래시 입력·재현 케이스는 외부 유출 금지.** 이 repo는 private. 발견 내용은 `findings/`에만 두고 카톡·Notion에는 요약만 올린다.
-4. **"취약점"이라고 단정하지 않는다.** 재현·root-cause 확인 전까지는 "후보"로 표기한다.
-5. **큰 파일 금지.** 빌드 산출물, 퍼징 중 생기는 대량 corpus, 로그는 커밋하지 않는다(`.gitignore` 처리됨). seed 파일은 각 1MB 이하.
-6. **OCUDU 원본 코드는 이 repo에서 직접 수정하지 않는다.** OCUDU는 `third_party/ocudu`(submodule, 고정 커밋)로만 참조한다.
-7. **결정은 `docs/decision-log.md`에 기록되기 전까지 결정이 아니다.** 카톡에서 정한 건 총괄에게 넘겨 기록한다.
+**구조와 파이프라인 → [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**
 
 ---
 
-## 📁 폴더 현황
+## 폴더
 
-| 폴더 | 내용 | 주인 | 상태 |
-|---|---|---|---|
-| `harness/mac/` | MAC UL-SCH `unpack()` libFuzzer 하니스 | R2 | ⬜ 준비 |
-| `harness/rlc/` | RLC UM/AM PDU 하니스 | R3 | ⬜ 준비 |
-| `harness/common/` | 하니스 공통 유틸·빌드 연결 | R1 | ⬜ 준비 |
-| `mutation/` | 공통 mutation API + 타깃별 구현 | 공용 (R2·R3·R4 합의) | ⬜ API 미합의 |
-| `schemas/` | 필드 스키마 JSON (MAC / RLC / config) | 공용 (각 파일 주인은 [OWNERS](docs/OWNERS.md)) | 🟡 MAC·config 초안 |
-| `runner/` | 배치 실행·로그 수집 | R1 | ⬜ 준비 |
-| `oracle/` | sanitizer 설정·크래시 분류(triage) | R1 | ⬜ 준비 |
-| `eval/` | 지표·baseline·결과 정리 | R4 | 🟡 설계 완료 |
-| `corpus/` | seed 입력 (작은 파일만) | 각 타깃 주인 | ⬜ 준비 |
-| `findings/` | 크래시 재현 케이스·분석 (민감) | 발견자 + R1 | ⬜ 없음 |
-| `scripts/` | 환경 세팅·빌드 스크립트 | R1 | ⬜ 준비 |
-| `third_party/` | OCUDU submodule | R1 | ⬜ 연결 예정 |
-| `docs/` | 팀 공식 문서 (결정·소유·계약·마일스톤) | 총괄 | 🟡 양식 |
-
-상태: ⬜ 준비 · 🟡 진행 · ✅ 완료 — 폴더 주인이 갱신.
+| 폴더 | 역할 |
+|---|---|
+| [`harness/`](harness/) | 퍼징 진입점. 공식 파서 하니스 7쌍(baseline + FA), 시퀀스·엔티티 하니스, 공통 빌드 틀 |
+| [`mutation/`](mutation/) | field-aware 변형 라이브러리 (MAC·RLC) |
+| [`schemas/`](schemas/) | MAC·RLC PDU 필드 정의 JSON, 스키마 검사 도구 |
+| [`corpus/`](corpus/) | 공식 7타깃의 시작 시드 |
+| [`scripts/`](scripts/) | 의존성 설치, 빌드(`build.sh`), 저장소 운영 스크립트 |
+| [`runner/`](runner/) | 실행·실험(arm × 반복)·지표·coverage 수집 |
+| [`oracle/`](oracle/) | 크래시 분류(종료코드 → class, stack_hash), 최소화, 알려진 크래시 목록 |
+| [`eval/`](eval/) | 지표 정의, 실험 설계, 결과, 분석 도구 |
+| [`findings/`](findings/) | 크래시 재현 케이스 (외부 공유 금지) |
+| [`docs/`](docs/) | 구조 문서, 계약, 결정 기록, 보고서 |
+| `third_party/ocudu` | 퍼징 대상 OCUDU (submodule) |
 
 ---
 
-## 🛠 기본 작업
+## 빌드·실행
 
-### 처음 한 번
+Ubuntu 24.04, clang-18 기준. OCUDU submodule은 gitlab에서 받는다.
+
 ```bash
-gh auth login                      # GitHub 로그인 (private repo)
 git clone https://github.com/ocudu-fuzz/OCUDU_Fuzz.git
 cd OCUDU_Fuzz
-git config user.email "<GitHub 계정 이메일>"
-./scripts/setup-hooks.sh           # main 직접 push 차단 (필수)
+git submodule update --init third_party/ocudu   # 고정 커밋 ef6f83ce
+./scripts/install_deps.sh                        # OCUDU 빌드 의존성 + clang-18·sanitizer 런타임·llvm-18 (sudo)
+./scripts/build.sh                               # → build/fuzz/harnesses/ (fuzzer 14개 + contract probe, manifest.tsv)
 ```
 
-### 매번 작업할 때
+시퀀스·엔티티 하니스까지 빌드하려면:
+
 ```bash
-git switch main && git pull                 # 1. 최신화
-git switch -c r2/mac-harness                # 2. 브랜치 생성 (역할/작업명)
-# ... 작업 ...
-git add <파일> && git commit -m "[R2] mac: unpack 하니스 추가"   # 3. 커밋
-git push -u origin r2/mac-harness           # 4. push
-# 5. GitHub에서 PR 생성 → 리뷰 → Squash and merge
+OCUDU_FUZZ_EXTRA_LAYERS="$PWD/harness/rlc/um_rx_seq;$PWD/harness/rlc/am_rx_seq;$PWD/harness/rlc/am_tx_seq;$PWD/harness/rlc/um_rx;$PWD/harness/rlc/am_rx;$PWD/harness/rlc/am_tx;$PWD/harness/mac/ul_rx" \
+  BUILD_DIR=build/extra ./scripts/build.sh
 ```
-자세한 규칙: [CONTRIBUTING.md](CONTRIBUTING.md)
 
-### 빌드·실행
-> 하니스가 들어오면 채움. (OCUDU 기준 커밋: `dev@ef6f83ce1c`, `ENABLE_FUZZTESTS`)
+실행:
+
+```bash
+python3 runner/run.py --targets all --time 600                                 # 공식 14개, 타깃당 600초
+python3 runner/experiment.py runner/experiments/m6-axis1.json                   # baseline vs FA 반복 실험
+python3 oracle/triage.py --help                                                 # 크래시 분류·재현
+```
+
+알려진 크래시 재현(decode_lbsr, `oracle/known_signatures.json`의 MAC-LBSR-A): 기본 빌드(`OCUDU_FUZZ_SKIP_KNOWN` 미설정)에서
+`printf '\x3e\x00' > /tmp/lbsr.bin && ./build/fuzz/harnesses/mac_ul_sch_pdu_fuzzer /tmp/lbsr.bin`.
+자세한 케이스는 [`findings/`](findings/).
 
 ---
 
-## 📅 일정
+## 결과 요약
 
-| 일정 | 날짜 |
-|---|---|
-| 중간 발표 | 2026-11-09 |
-| 기말 발표 | 2026-12-07 |
-| GitHub 검사 | 2026-12-14 (발표 전주까지 완성 목표) |
+- 공식 파서 하니스 7쌍: 소규모 배치(M4)와 장시간 실행에서 신규 crash 0, 최종 coverage는 두 arm이 같음(포화). → [decision-log D27·D30](docs/decision-log.md)
+- 다중 PDU 시퀀스 하니스: UM RX 줄 coverage 192 → 274(빈 시드) / 280(시드), 120초 기준. → [harness/rlc/um_rx_seq](harness/rlc/um_rx_seq/README.md)
+- 크래시 triage(①발견 ②재현 ③원인 ④도달성 ⑤영향): decode_lbsr = ④ 도달성까지 확인, O1 = ③, O2 = ②. → [docs/reports](docs/reports/)
+- 평가 설계와 결과 → [`eval/`](eval/)
 
-마일스톤 진행 상태 → [docs/milestones.md](docs/milestones.md)
+"취약점"이라는 말은 ⑤ 영향 확인 뒤에만 쓴다.
 
-## 📚 문서
+---
 
-- [docs/README.md](docs/README.md) — 문서 지도
-- [docs/OWNERS.md](docs/OWNERS.md) — 역할·산출물 주인
-- [docs/decision-log.md](docs/decision-log.md) — 결정 기록 (미결 포함)
+## 문서
 
-## 팀
-
-| 역할 | GitHub |
-|---|---|
-| R1 인프라·오라클 | @my-rtle |
-| R2 MAC (총괄) | @jaece9699 |
-| R3 RLC | @wjdalswl |
-| R4 State·Config + 평가 | @yjudy0531 |
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 구조·파이프라인
+- [docs/contracts/](docs/contracts/) — 하니스↔러너 계약 등
+- [docs/decision-log.md](docs/decision-log.md) — 결정 기록
+- [docs/milestones.md](docs/milestones.md) — 마일스톤
+- [docs/reports/](docs/reports/) — 핵심 결과 문서
+- [CONTRIBUTING.md](CONTRIBUTING.md) — 작업 규칙
 
 ## 라이선스
 
 - OCUDU: BSD-3-Clause (원 저작권 고지 유지)
-- 이 repo의 팀 코드: TBD
+- 이 repo의 코드: BSD-3-Clause ([LICENSE](LICENSE))

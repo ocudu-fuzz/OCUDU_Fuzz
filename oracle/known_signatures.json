@@ -7,17 +7,30 @@
       "id": "MAC-LBSR-A",
       "status": "후보",
       "summary": "decode_lbsr: 빈/소진 payload 를 empty-check 없이 역참조 (byte_buffer_reader::operator*)",
-      "frames_all": ["ocudu::byte_buffer_reader::operator*@byte_buffer.h:481", "ocudu::decode_lbsr@ul_bsr.cpp:89"],
-      "observed_kinds": ["ubsan:member-call-on-null-pointer (ASan+UBSan 빌드)", "ASan 단독 빌드에서는 ASan 리포트 (R2 기록)"],
-      "source": "docs/roles/R2-mac/findings-w1w2.md Sig A"
+      "frames_all": [
+        "ocudu::byte_buffer_reader::operator*@byte_buffer.h:481",
+        "ocudu::decode_lbsr@ul_bsr.cpp:89"
+      ],
+      "observed_kinds": [
+        "ubsan:member-call-on-null-pointer (ASan+UBSan 빌드)",
+        "ASan 단독 빌드에서는 ASan 리포트 (MAC 기록)"
+      ],
+      "source": "docs/reports/mac-decode-lbsr-discovery.md Sig A"
     },
     {
       "id": "MAC-LBSR-B",
       "status": "후보",
       "summary": "decode_lbsr: 소진된 payload 의 length() 계산 (byte_buffer_view::length)",
-      "frames_all": ["ocudu::byte_buffer_view::length@byte_buffer_view.h:54", "ocudu::decode_lbsr@ul_bsr.cpp"],
-      "observed_kinds": ["ubsan:member-call-on-null-pointer (ASan+UBSan 빌드)", "ASan 단독 빌드에서는 ASan 리포트 (R2 기록)"],
-      "source": "docs/roles/R2-mac/findings-w1w2.md Sig B"
+      "frames_all": [
+        "ocudu::byte_buffer_view::length@byte_buffer_view.h:54",
+        "ocudu::decode_lbsr@ul_bsr.cpp"
+      ],
+      "observed_kinds": [
+        "ubsan:member-call-on-null-pointer (ASan+UBSan 빌드)",
+        "ASan 단독 빌드에서는 ASan 리포트 (MAC 기록)"
+      ],
+      "source": "docs/reports/mac-decode-lbsr-discovery.md Sig B",
+      "frames_note": "decode_lbsr 프레임은 줄 번호 없이 함수 단위로 매칭한다(같은 함수의 어느 줄이든 일치). 문서의 ':112'는 소스상 위치 표기다."
     }
   ]
 }

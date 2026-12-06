@@ -6,8 +6,8 @@ body:
   - type: dropdown
     id: role
     attributes:
-      label: 역할
-      options: [R1, R2, R3, R4, 공용]
+      label: 영역
+      options: [MAC, RLC, 인프라·오라클, 평가, 공용]
     validations: { required: true }
   - type: textarea
     id: what

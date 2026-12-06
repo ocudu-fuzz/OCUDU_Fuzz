@@ -14,7 +14,7 @@
 #   ASSERT_LEVEL   NONE | NORMAL | PARANOID (기본: NONE = 배포 Release 와 같은 assert 동작)
 #   CC / CXX       기본 clang-18 / clang++-18
 #   JOBS           병렬 빌드 수 (기본: nproc)
-#   OCUDU_FUZZ_EXTRA_LAYERS  커밋하지 않는 로컬 실험용 하니스 디렉터리(;로 구분)
+#   OCUDU_FUZZ_EXTRA_LAYERS  기본 빌드 밖 하니스 디렉터리(;로 구분). 시퀀스·엔티티·회귀 하니스(harness/*/ 하위 폴더)를 이걸로 빌드
 #   OCUDU_FUZZ_SKIP_KNOWN   정의만 돼 있으면(0 이어도) known-crash skip ON. 캠페인은 두 arm 모두 1 로 빌드 (D18 ⑨, #51)
 #   REQUIRE_FIELD_AWARE     ON 이면 공통 목록의 7쌍(14개)이 모두 등록돼야 configure 성공
 #

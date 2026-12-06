@@ -1,7 +1,8 @@
 # Decision Log
 
+> 표 안의 `R1`~`R4`는 진행 당시의 작업 분담 표기(R1 인프라·오라클, R2 MAC, R3 RLC, R4 상태·설정·평가)이며 이력이라 고치지 않는다.
 > 결정은 여기 기록돼야 확정. 카톡·회의에서 정한 것도 총괄이 여기 옮긴다.
-> 갱신: 2026-11-23 (W8) — 11-16~21 백로그 처리: 재현축 설정(D34)·TLV 입력형식(D35)·계약 국면2 v1.3(D36)·count_mutation 범위(D37), P12 해소. 11-23: 계약 v1.3 발효(D38, #74 머지). 최신화는 상황판 방 담당. 12-04: R1 단일PDU 엔티티 하니스 4종 공식화(D39, #72·#73·#76·#85).
+> 갱신: 2026-11-23 (W8) — 11-16~21 백로그 처리: 재현축 설정(D34)·TLV 입력형식(D35)·계약 국면2 v1.3(D36)·count_mutation 범위(D37), P12 해소. 11-23: 계약 v1.3 발효(D38, #74 머지). 최신화는 상황판 방 담당. 12-04: R1 단일PDU 엔티티 하니스 4종 공식화(D39, #72·#73·#76·#85). 12-06: 제출용 재구성(D40).
 
 ## 🔴 미결 (OPEN)
 
@@ -52,5 +53,6 @@
 | D37 | 11-21 | **`count_mutation` 이관(D33) 이번 범위 제외**: 백로그상 11-23 전 완료 불가 → `fallback_ratio`·연산자별 기여도는 이번 재현축/발표 범위에서 **제외**(R4 제안). 이관은 M6 이후 후속 |
 | D38 | 11-23 | **계약 국면2 v1.3 발효**(D36 문구 확정, #74 머지): `docs/contracts/harness-runner.md` 끝 "국면 2 하니스" 절 정본화. **H2** 국면2 타깃 한정 + TLV 레코드 형식 · **H4** 공유객체 재사용(R-b)만 예외 + 누수검사 README · **H10** PDU 단위 · **TICK** 전체 시간 상한 계약 · **H6** `abort()` 오라클 예외(종료코드 86). 적용 대상 = README에 "국면 2" 명시한 하니스(um_rx_seq·am_rx_seq·am_tx_seq 등), 공식 7쌍(`targets.json`)·단일 PDU 하니스는 기존 규칙 유지 |
 | D39 | 12-04 | **R1 단일 PDU 엔티티 하니스(going-deeper b) 4종 공식화**(R2): #72 AM RX(`harness/rlc/am_rx`)·#73 MAC UL RX(`harness/mac/ul_rx`)·#76 AM STATUS+TX(`harness/rlc/am_tx`) 머지, #65 UM RX는 기본 빌드 대신 **extra layer `harness/rlc/um_rx`로 옮겨** #85로 반영(#65 close, 11-02 base라 통째 머지 안 함). 4종 모두 `OCUDU_FUZZ_EXTRA_LAYERS`로만 빌드 — **기본 빌드·`targets.json`(공식 7쌍)·`r3_rlc_fuzzers` 불변**. '공식화' = main에 정식 보관·문서화한다는 뜻이며 공식 실험 타깃 편입은 아님. 빌드 확인은 R2 WSL 재현성 검증에서 |
+| D40 | 12-06 | **제출용 저장소 재구성**(R2): ① `docs/roles/` 폐지 — 핵심 결과 5건은 `docs/reports/`, 작업 기록은 `docs/archive/`(이력 보존, 내용의 R 표기 유지), 분석 도구·결과(coverage-map·deep-coverage·OAI 비교)는 `eval/` 아래, 스키마 검사 스크립트는 `schemas/tools/` ② 라이브 문서의 역할 표기를 기능 이름(인프라·MAC·RLC·평가)으로 바꾸고 실명·개인 id 제거, `CODEOWNERS` 삭제, 리뷰 승인 규칙 폐지 ③ 코드 식별자의 접두어(`r1_`·`r3_`·`R3_`)는 빌드·러너 참조 때문에 유지하고 ARCHITECTURE에 설명 ④ decision-log 표의 R 표기는 이력이라 유지 ⑤ M6 결과는 draft 릴리스를 정식 공개하고 `eval/results/`에 요약 ⑥ decode_lbsr 재현 입력을 `findings/`에 커밋 ⑦ 머지 끝난 브랜치 삭제. 입구 문서 = `README.md` + `docs/ARCHITECTURE.md` |
 
 > 정정 기록(10-26): D10~D16은 #30에서 "10-13 회의"로 기록됐으나 회의는 10-12에 열림. D16의 이전 문구(R1 몫 5개 W3 슬립·R1·R3 W2 보고 즉시 제출·MVP=MAC 단독 축소 조건)는 회의 전 초안 기준이었고, R1 산출물이 10-12에 PR로 제출되어 회의 결정과 달라 정정함.

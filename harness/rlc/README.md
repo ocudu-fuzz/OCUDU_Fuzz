@@ -1,7 +1,5 @@
 # RLC 파서 하니스
 
-주인: R3 · A-05 · OCUDU `dev@ef6f83ce1c` · 계약 v1.1
-
 UM data, AM data, AM STATUS의 raw PDU 파서를 libFuzzer로 실행한다. 각 실행 파일이 SN 폭을 고정하므로 입력 앞에 selector를 붙이지 않는다.
 
 | 타깃 | 소스 | SN |
@@ -27,12 +25,12 @@ UM data, AM data, AM STATUS의 raw PDU 파서를 libFuzzer로 실행한다. 각 
 
 ## 공통 빌드 연동
 
-R1의 `scripts/build.sh`와 `harness/common`이 이 디렉터리를 자동 등록한다. 실행 파일은 `ocudu_fuzz_add_harness()`로 생성하고, include·지원 라이브러리·모드별 flags를 공통 정의에서 받는다. 이 디렉터리만 단독 configure하는 방식은 지원하지 않는다.
+인프라 담당의 `scripts/build.sh`와 `harness/common`이 이 디렉터리를 자동 등록한다. 실행 파일은 `ocudu_fuzz_add_harness()`로 생성하고, include·지원 라이브러리·모드별 flags를 공통 정의에서 받는다. 이 디렉터리만 단독 configure하는 방식은 지원하지 않는다.
 
 - `fuzz`: libFuzzer + ASan + UBSan(no-recover).
 - `coverage`: source-based coverage 계측, ASan/UBSan 제외, libFuzzer는 corpus 재실행에 사용.
 - STATUS의 `rlc_am_pdu.cpp`는 `r3_rlc_status_parser`에 직접 계측한다. 동일 심볼의 `ocudu_rlc`는 중복 링크하지 않는다.
-- OCUDU 원본 및 R1 공통 파일을 수정하지 않는다.
+- OCUDU 원본 및 인프라 공통 파일을 수정하지 않는다.
 
 ## baseline과 field-aware 타깃
 
@@ -44,8 +42,8 @@ R1의 `scripts/build.sh`와 `harness/common`이 이 디렉터리를 자동 등�
 - H10은 기존 파서 wrapper에서 유지한다. D21/H11의 공통 계측은 통합 대기이며 공식 `fallback_ratio` 완료를 주장하지 않는다.
 - STATUS는 ACK/NACK·SO·range 경계, E1/E2/E3 구조 전환, NACK 목록 삽입·축소를 처리한다.
 - `REQUIRE_FIELD_AWARE=ON`의 전체 7쌍 구성 조건을 충족한다. H11 공통 계측 인수는 별도 확인이 필요하다.
-- 검증 결과와 범위는 [W4 보고](../../docs/roles/R3-rlc/W4-report.md)에 기록한다.
-- STATUS의 실제 파서·sanitizer·러너 실행 결과는 [STATUS FA 보고](../../docs/roles/R3-rlc/STATUS-FA-report.md)에 기록한다.
+- 검증 결과와 범위는 [W4 보고](../../docs/archive/rlc/w4-report.md)에 기록한다.
+- STATUS의 실제 파서·sanitizer·러너 실행 결과는 [STATUS FA 보고](../../docs/archive/rlc/status-fa-report.md)에 기록한다.
 
 PR #53의 시작 시드를 사용해 24개 H10 검사와 12개 data 실행을 재현할 수 있다. 출력 디렉터리는 새 경로여야 한다.
 
@@ -75,7 +73,7 @@ git submodule update --init third_party/ocudu
 ./scripts/install_deps.sh
 JOBS=4 ./scripts/build.sh
 ./runner/selftest.sh
-python3 docs/roles/R3-rlc/check_schema.py
+python3 schemas/tools/check_rlc_schema.py
 python3 harness/rlc/check_syntax.py --ocudu-source third_party/ocudu --compiler clang++-18
 python3 harness/rlc/generate_seeds.py --output /tmp/r3-rlc-seeds-new
 python3 harness/rlc/check_runtime.py --build-dir build/fuzz --seed-dir /tmp/r3-rlc-seeds-new --output out/r3-runtime-check
@@ -86,6 +84,6 @@ python3 runner/coverage.py --run-dir out/runs/r3-validation
 
 시드 생성 경로와 runtime 검사·runner 출력 경로는 매번 새 경로를 사용한다. 시드 64개는 합성 입력이며 원본 캡처나 발견된 crash가 아니다. `check_runtime.py`는 정상·빈 입력·잘린 입력의 실제 parser 결과와 입력당 H10 집계를 검사한다. 생성 파일의 SHA-256은 `manifest.json`에 기록한다.
 
-원본 로그·실행 결과·coverage 데이터는 gitignore된 `out/`에 남긴다. 실행 환경, 검사 범위와 결과는 [리뷰 대응 검증 기록](../../docs/roles/R3-rlc/review-validation-2026-10-19.md)에 기록한다. 이 검증은 파서 하니스 범위이며 무선 장비 통신이나 상태를 유지하는 재조립 엔티티 검증을 포함하지 않는다.
+원본 로그·실행 결과·coverage 데이터는 gitignore된 `out/`에 남긴다. 실행 환경, 검사 범위와 결과는 [리뷰 대응 검증 기록](../../docs/archive/rlc/review-validation-2026-10-19.md)에 기록한다. 이 검증은 파서 하니스 범위이며 무선 장비 통신이나 상태를 유지하는 재조립 엔티티 검증을 포함하지 않는다.
 
-[진입점·호출자](../../docs/roles/R3-rlc/entrypoints.md) · [TS 38.322 근거](../../docs/roles/R3-rlc/ts-38.322-notes.md) · [P5 적용 검토](../../docs/roles/R3-rlc/mutation-api-review.md)
+[진입점·호출자](../../docs/reports/rlc-entrypoints.md) · [TS 38.322 근거](../../docs/reports/rlc-ts38322-notes.md) · [P5 적용 검토](../../docs/archive/rlc/mutation-api-review.md)

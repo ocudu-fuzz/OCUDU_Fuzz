@@ -1,115 +1,24 @@
 # Milestones
 
-> 진행 상태의 원본. Notion "진행상황·마일스톤"은 이 파일의 복사본.
-> 갱신: 2026-10-26 (W4, 상황판, 10-26 일괄 머지 후) — main 머지 기준 체크. PR·로컬에만 있는 것은 미체크 + `(🟡 #PR)` 표기.
-> 체크는 각 담당이 Notion 📌 마일스톤 행에서 → 총괄이 주 1회 여기 반영.
-> 주차: W1=10/05 · W2=10/12 · W3=10/19 · W4=10/26 · W5=11/02 · W6=11/09(중간) · W7=11/16 · W8=11/23 · W9=11/30 · W10=12/07(최종)
+> 주차: W1=10/05 · W6=11/09(중간 발표) · W10=12/07(최종 발표) · GitHub 검사 12/14.
+> 결정의 근거는 [decision-log.md](decision-log.md)의 D번호에 있다.
 
-## 고정 일정
+| M | 목표 | 결과 | 근거 |
+|---|---|---|---|
+| M1 환경·표준 (~09/28) | 빌드 + sanitizer, TS 38.321/322 독해, in-process 방식 확인 | ✅ OCUDU 고정 커밋 `ef6f83ce` 위 libFuzzer + ASan/UBSan 빌드 | `scripts/build.sh`, [reports/rlc-ts38322-notes.md](reports/rlc-ts38322-notes.md) |
+| M2 설계·인터페이스 (~10/12) | 필드 스키마, mutation API, 러너, 지표, 하니스↔러너 계약 | ✅ 계약 v1.1 → v1.2 → v1.3 | [contracts/](contracts/), D10~D21 |
+| M3 단일 계층 E2E (~10/26) | MAC·RLC 하니스, field-aware 변형, coverage, crash dedup | ✅ 공식 파서 하니스 7쌍(baseline + FA), stack_hash 분류 | `harness/`, `mutation/`, `oracle/` |
+| M4 통합 + 예비 지표 (~11/02) | MAC+RLC 통합 배치, 예비 수치 | ✅ 공식 실행 + 독립 재현 일치, finding 0, 두 arm coverage 동일(포화) | D27·D30, `eval/results/m4-20261031/` |
+| M5 상태 하니스 (~11/23) | 단일 PDU로 못 가는 상태 경로 | ✅ 시퀀스 하니스 3개(국면2, TLV) + 엔티티 하니스 4개 | D35·D36·D38·D39, `harness/rlc/*_seq`, `harness/*/` 하위 폴더 |
+| M6 정량 평가·재현 (~12/06) | baseline vs FA 비교(축1), 재현축, 재현성 검증 | ✅ 축1·재현축 실행(11-23), 결과 요약 `eval/results/` | D28·D31·D34, [eval/repro-axis-design.md](../eval/repro-axis-design.md) |
+| 제출 정리 (~12/13) | 저장소 구조 정리, clean clone 재현성 검증 | 🟡 진행 중 | [ARCHITECTURE.md](ARCHITECTURE.md), D40 |
 
-| 일정 | 날짜 |
-|---|---|
-| 🎤 중간 발표 | 2026-11-09 (M1~M4 시연 + 예비 지표) |
-| 🏁 최종 발표 | 2026-12-07 (baseline 비교 평가 + 산출물) |
-| 🔍 GitHub 검사 | 2026-12-14 |
+## 크래시 triage 현황
 
-## 마일스톤
+①발견 ②재현(3/3 + stack_hash) ③원인 ④도달성 ⑤영향. "취약점"은 ⑤ 뒤에만 쓴다 (D32).
 
-| M | 목표일 | 완료 기준 | 진행 (머지) | 상태 |
-|---|---|---|---|---|
-| M1 환경·표준 확보 | ~09/28 | 빌드+sanitizer, TS 38.321/322 정독, state 초안, ★in-process 게이트 | 9/9 | ✅ 완료 |
-| M2 설계·인터페이스 확정 | ~10/12 | 필드 스키마, 공통 mutation API, baseline 러너, 지표 수집기, coverage·노이즈 기준선, 하니스↔러너 계약 | 18/18 | ✅ 완료 (P5 D17 · B안 D13 · 10-26 일괄 머지) |
-| M3 단일 계층 E2E | ~10/26 | MAC·RLC 하니스 각 E2E 1회, field-aware mutation v1, coverage 리포트, crash dedup | 3/6 | 🟡 MAC·RLC E2E·coverage ✅ / FA MAC 배선·FA RLC(#45)·최소화(#42) W5 |
-| M4 통합 + 예비 지표 | ~11/02 | MAC+RLC 파이프라인 통합, 소규모 배치, 예비 수치(슬라이드 10) | 4/6 | 🟡 통합(#39) ✅ · 배치 실행(10-28 이후, D18·D22)·슬라이드 10 남음 |
-| M5 상태·설정 인식 | ~11/23 | state/config-aware 통합, (여력) coverage-guided·gNB+UE 구동·PDCP | 0/6 | ⬜ 설계 초안(#28) |
-| M6 정량 평가·보고 | ~12/06 | random vs field-aware **5회** 비교(D18·#20), 재현성 검증, 보고서 | 0/4 | ⬜ 보고서 1~4장 초안(#29) |
-
-## 이번 주 목표 (W5 · 10/26~11/01)
-
-| 역할 | 목표 |
-|---|---|
-| R1 | #39→#41→#42·#40 머지 · D18 반영(len_control 100·병렬도 4) · **M4 baseline 배치 실행** · MAC 노이즈 재측정 |
-| R2 | #33·#32·#44 머지 · MAC 시드 커밋 · FA 재측정(len_control 100) · blend v2.x 제안(P11) |
-| R3 | 동의 3건(A4·P8·P9) · #36~#38 머지(`enum_generic`) · #45 RLC FA 통합 · RLC 시드 |
-| R4 | #33·#36·#37 리뷰 · #23 머지 · 슬라이드 10 예비 수치 · 중간발표 자료 통합 |
-
-## 🔗 누가 누구를 기다리나
-
-> 선행조건이 풀려야 시작할 수 있는 일. 막힌 쪽이 아니라 **풀어줘야 하는 쪽**이 책임.
-
-| 기다리는 쪽 | 할 일 | 풀어줘야 하는 것 | 풀 사람 | 시점 |
-|---|---|---|---|---|
-| R1 | #39·#40 머지 | 이름 규칙(P8)·계약 v1.2(P9) 동의 | R3 | ~10/27 |
-| R4 | #23 머지 → D13 | 주입전략 B 동의(A4) | R3 | ~10/27 |
-| R2 | #32 MAC 하니스 머지 → MAC E2E | #40 머지 | R1 (← R3) | ~10/28 |
-| R2 | #33 머지 | 재승인 | R4 | ~10/28 |
-| R1 | M4 배치 | #39·#41·#42 머지 + MAC·RLC 시드 커밋 | R1·R2·R3 | ~10/30 |
-| R4 | 슬라이드 10 예비 수치 | M4 배치 결과 | R1 | 11/01 |
-| R2·R3 | field-aware 정식 비교 | blend 방식(P11) · RLC FA 통합 | R4 · R3 | M6 전 |
-| R4 | 축2 (재현율) 실행·해석 | crash가 먼저 나와야 함 | R1·R2·R3 | M5 → M6 |
-| R4 | 최종 보고서 5장 | 위 전부 | 전원 | M6 |
-
-## 체크리스트
-
-> (W#) = 목표 주차, 끝 = 담당. `[x]` = main 머지. `(🟡 …)` = 구현됨·머지 대기.
-
-### M1 (~09/28) — 환경·표준
-- [x] OCUDU 빌드 성공 (W0) — R1
-- [x] in-process 퍼징 게이트 결정 (W0) — R1
-- [x] ASan/UBSan sanitizer 빌드 확립 (W1) — R1 — #13
-- [x] unpack() 정밀 정적 분석 (W0) — R2
-- [x] MAC seed corpus(mac_test 벡터) 확보 (W0) — R2 (repo 커밋은 D18④, W5)
-- [x] TS 38.321 핵심 절 정독 (W1) — R2
-- [x] RLC 진입점 인수 (R1 파악분) (W1) — R3 — #12
-- [x] TS 38.322 핵심 절 정독 (W1) — R3 — #12
-- [x] 5G NR state 모델 초안 S1~S4 (W0) — R4
-
-### M2 (~10/12) — 설계·인터페이스 확정
-- [x] 노이즈 기준선 측정 (W1) — R1 — #15
-- [x] fuzz 스캐폴딩 + CMake 등록 (W1) — R1 — #13 (경로 harness/mac·rlc, D14)
-- [x] coverage 기준선(llvm-cov, MAC/RLC 한정) (W2) — R1 — #16
-- [x] 하니스↔러너 계약(로그포맷·종료코드) 확정 (W2) — R1 — #14·#17 (D11)
-- [x] baseline(random) 러너 구현 (W2) — R1 — #17
-- [x] 지표 수집기 구현 (W2) — R1 — #18
-- [x] MAC UL-SCH 필드 스키마 (W0) — R2 — #33
-- [x] mutation API v1 초안 제안 (W1) — R2 — #7
-- [x] unpack() libFuzzer 하니스 작성 (W2) — R2 — #32
-- [x] RLC 필드 스키마 (W2) — R3 — #12
-- [x] mutation API RLC 적용 검토 (W2) — R3 — #12
-- [x] RLC UM/AM 하니스 착수 (W2) — R3 — #12
-- [x] config 축 정의 (W0) — R4
-- [x] baseline 설계 문서 (W0) — R4 — #11·#20
-- [x] 지표 정의서 (W0) — R4 — #11·#21
-- [x] config_schema.json 완성 (W2) — R4 — #9·#22(v0.2)
-- [x] mutation API 확정·docs/contracts 반영 (W2) — R4 — #34 (D17, 10/26)
-- [x] state/config 주입 계약 초안 → R2·R3 (W2) — R4 — #10·#23 (B안 D13)
-
-### M3 (~10/26) — 단일 계층 E2E
-- [x] coverage 리포트 자동 생성 (W3) — R1 — #16·#17
-- [ ] 크래시 최소화 + stack-hash dedup (W4) — R1 (dedup #14 ✅, 최소화 🟡 #42)
-- [x] MAC 하니스 E2E 1회 성공 (W3) — R2 — #32 + #40 (WSL selftest 10/10, LBSR-A 재현)
-- [ ] field-aware mutation v1(MAC) (W4) — R2 (엔진 #44 ✅, FA 하니스 배선 PR 🟡)
-- [x] RLC 하니스 E2E 1회 성공 (W3) — R3 — #12
-- [ ] field-aware mutation(RLC SN·segmentation) (W4) — R3 (#37·#38 ✅, 코어 🟡 #45 → 10-28 연결)
-
-### M4 (~11/02) — 통합 + 예비 지표 / 중간발표(W6)
-- [x] MAC+RLC 파이프라인 통합 (W5) — R1 — #39
-- [ ] 소규모 배치 실행 + 예비 수치 (W5) — R1·R2 (설정 🟡 #41 rebase 대기, baseline+FA D24·D22)
-- [x] MAC 파이프라인 러너 연결 (W5) — R2 — #32·#39
-- [x] RLC 파이프라인 러너 연결 (W5) — R3 — #12·#15
-- [x] 중간발표 자료 뼈대(11장) (W0) — R4
-- [ ] 예비 수치 채우기(슬라이드 10) (W5) — R4
-
-### M5 (~11/23) — 상태·설정 인식 고도화
-- [ ] (여력) coverage-guided 1차 (W7) — R1
-- [ ] (여력) 무선 없이 gNB+UE 구동 — 재현 상태 필요 시에만 — R1
-- [ ] state-aware MAC 반영 (W7) — R2
-- [ ] config-aware fuzzing(RLC) (W7) — R3
-- [ ] (여력) PDCP 위치 확인 (W8) — R3
-- [ ] state/config-aware 통합 (W8) — R4 (설계 초안 #28)
-
-### M6 (~12/06) — 정량 평가·재현·보고 / 최종발표(W10)
-- [ ] 대규모 비교 실험 실행(5회, D18) (W9) — R1
-- [ ] 발견 이슈 재현성 검증 (W9) — R1 (축2 설계 #28)
-- [ ] baseline 비교 실험 해석 (W9) — R4
-- [ ] 최종 보고서·발표자료 (W10) — R4 (1~4장 초안 #29)
+| 대상 | 단계 | 근거 |
+|---|---|---|
+| decode_lbsr (MAC-LBSR-A/B) | ④ 도달성 | [reports/mac-decode-lbsr-reachability.md](reports/mac-decode-lbsr-reachability.md) |
+| O1 (RLC UM RX t-Reassembly 조건) | ③ 원인 | `harness/rlc/um_rx_seq`, `harness/rlc/um_rx_timer_fix` |
+| O2 (RLC AM NACK 범위) | ② 재현 | `harness/rlc/am_rx_seq` |

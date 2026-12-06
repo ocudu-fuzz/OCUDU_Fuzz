@@ -1,8 +1,6 @@
 # harness/common
 
-주인: R1
-
-하니스 공통 유틸 + OCUDU 빌드 연결. **R2·R3는 자기 폴더에 `CMakeLists.txt` 와 `.cpp` 만 두면 자동으로 빌드·등록된다.**
+하니스 공통 유틸 + OCUDU 빌드 연결. **MAC·RLC 담당은 자기 폴더에 `CMakeLists.txt` 와 `.cpp` 만 두면 자동으로 빌드·등록된다.**
 
 ## 빌드
 
@@ -24,7 +22,7 @@ OCUDU CMake 는 자기가 최상위 프로젝트라고 가정해서(`CMAKE_SOURC
 이 폴더를 `add_subdirectory` 한다. 그 시점엔 `ocudu_support`, `ocudulog`, `ocudu_mac` 등 모든 OCUDU 타깃이 존재한다.
 기준 커밋을 올렸는데 이 지점이 사라지면 configure 가 명시적으로 실패한다.
 
-## 하니스 작성자(R2·R3)가 쓰는 것
+## 하니스 작성자(MAC·RLC)가 쓰는 것
 
 | 항목 | 내용 |
 |---|---|
@@ -38,7 +36,7 @@ OCUDU CMake 는 자기가 최상위 프로젝트라고 가정해서(`CMAKE_SOURC
 
 자동 등록 규칙: `harness/mac/CMakeLists.txt`, `harness/rlc/CMakeLists.txt` 가 있으면 추가되고,
 그 안의 실행 파일 중 이름이 **`*_fuzzer`** 인 것이 `build/fuzz/harnesses/` 와 `manifest.tsv` 에 등록된다.
-`ocudu_fuzz_add_harness()` 를 쓰지 않은 기존 fragment(R3)도 이름 규칙만 맞으면 그대로 등록된다.
+`ocudu_fuzz_add_harness()` 를 쓰지 않은 기존 fragment(RLC)도 이름 규칙만 맞으면 그대로 등록된다.
 
 하니스가 지켜야 할 규칙(입력 주입, 반환값, 로그, 금지 사항)은 [docs/contracts/harness-runner.md](../../docs/contracts/harness-runner.md).
 
@@ -58,7 +56,7 @@ FA 는 `<기본 이름에서 _fuzzer 를 뺀 것>_fa_fuzzer` 이다. JSON의 id�
 | `ocudu_fuzz_add_harness_pair(<id> SOURCES … [LIBS …] [DEFINITIONS …] [MUTATOR_SOURCES …] [MUTATOR_LIBS …])` | 기본 + FA (mutator 없으면 기본만) | 새 하니스 |
 | `ocudu_fuzz_add_field_aware(<id> SOURCES … [LIBS …] [DEFINITIONS …] MUTATOR_SOURCES … \| MUTATOR_LIBS …)` | FA 만 | 기본 바이너리를 이미 직접 등록하는 레이어 |
 
-R3 `harness/rlc` 처럼 기존 등록(`r3_add_rlc_fuzzer`)을 그대로 두고 FA 만 붙이는 예 (mutation 라이브러리 target 은 P5 인계물):
+RLC `harness/rlc` 처럼 기존 등록(`r3_add_rlc_fuzzer`)을 그대로 두고 FA 만 붙이는 예 (mutation 라이브러리 target 은 P5 인계물):
 
 ```cmake
 foreach(profile rlc_am_status_sn12 rlc_am_status_sn18)
@@ -75,13 +73,13 @@ endforeach()
   이름만 FA 인 기본 복제품은 만들어지지 않는다.
 - mutator 소스를 `SOURCES` 에 넣으면 기본 바이너리까지 오염되는데, 빌드로는 막을 수 없다.
   `runner/experiment.py` 사전 검사(`nm`)가 `baseline` arm 에 mutator 가 있으면 실험을 거부한다.
-- 위 헬퍼에 넘긴 `DEFINITIONS` 의 `R3_RLC_SN_BITS=<n>` (`-DR3_RLC_SN_BITS=<n>` 형태 포함)이 `targets.json` 의 `sn_bits` 와 다르면 configure 실패. **헬퍼 호출에 한한 검사**이고, 헬퍼를 거치지 않는 등록(R3 `harness/rlc` 의 기존 `r3_add_rlc_fuzzer`)은 검사하지 않는다.
+- 위 헬퍼에 넘긴 `DEFINITIONS` 의 `R3_RLC_SN_BITS=<n>` (`-DR3_RLC_SN_BITS=<n>` 형태 포함)이 `targets.json` 의 `sn_bits` 와 다르면 configure 실패. **헬퍼 호출에 한한 검사**이고, 헬퍼를 거치지 않는 등록(RLC `harness/rlc` 의 기존 `r3_add_rlc_fuzzer`)은 검사하지 않는다.
 - 헬퍼로 만든 FA 는 `harnesses/field_aware.tsv` (빈 칸은 `-`) 와 `build_info.txt` (`fa_mutator.<name>=sources:… libs:…`, `scripts/fa_build_info.sh`) 에 mutator 출처가 남는다.
   헬퍼를 쓰지 않고 직접 만든 FA 는 기록되지 않는다.
 - `build_info.txt` 에는 모든 빌드에서 `skip_known`·`skip_known_env`·`mac_schema_default`·`schema_sha256.<파일>` 줄도 남고(`scripts/fa_build_info.sh`; 해시는 빌드 시점 값 — MAC FA 는 실행 시 스키마를 읽고 RLC FA 는 빌드 때 생성 헤더에 반영) 러너가 `run.json` 의 `build_info` 로 옮긴다(`runner/README.md`).
 - 직접 작성한 CMake fragment는 `ocudu_fuzz_common`을 링크해 공통 헤더 경로를 받아야 한다.
 
-CMake target 이름 = 실행 파일 이름 = manifest 이름이다 (이름 변환 없음). R3 `harness/rlc` 의 기존 6개 target 이
+CMake target 이름 = 실행 파일 이름 = manifest 이름이다 (이름 변환 없음). RLC `harness/rlc` 의 기존 6개 target 이
 그대로 기본 바이너리가 되고, `ocudu_fuzz_add_harness_pair()` 를 쓰지 않아도 등록된다.
 
 ```bash
@@ -93,16 +91,16 @@ python3 runner/experiment_configs.py --check
 14개를 모두 등록하지 않으면 위 빌드는 configure 단계에서 누락 목록과 함께 실패한다.
 등록 여부 검사는 mutation 전략의 구현 정확성까지 보증하지 않는다.
 공통 OCUDU 라이브러리·동일 모드 파서 라이브러리는 재사용하지만 wrapper는 타깃별로 컴파일·링크된다.
-7쌍을 빌드하는 것과 14개 프로세스를 동시에 실행하는 것은 다르며, 최종 병렬도는 R4와 정한다.
+7쌍을 빌드하는 것과 14개 프로세스를 동시에 실행하는 것은 다르며, 최종 병렬도는 평가 담당과 정한다.
 
 `count_input(ok)` 의 의미 명확화는 계약 문서 B안 절의 v1.2 제안을 따른다 (P4 리뷰 대기).
 
-`count_mutation()` 호출 위치는 공통 `mutate()` 안이다 (D21). 헤더만 분리했고 `ocudu_mutate::count_mutation` → `ocudu_fuzz::count_mutation` 이관은 R2·R3 담당이다.
+`count_mutation()` 호출 위치는 공통 `mutate()` 안이다 (D21). 헤더만 분리했고 `ocudu_mutate::count_mutation` → `ocudu_fuzz::count_mutation` 이관은 MAC·RLC 담당이다.
 
 ## 검증 기록 (2026-10-12)
 
-- R3 `r3/rlc-w1-w2` 브랜치의 `harness/rlc` fragment 를 **수정 없이** 얹어 6개 타깃 빌드·링크 성공, 각 20초 스모크 실행 크래시 0.
-- R2 findings 의 MAC Sig A/B 를 임시 로컬 MAC 하니스(커밋 안 함)로 재현 확인.
+- RLC `r3/rlc-w1-w2` 브랜치의 `harness/rlc` fragment 를 **수정 없이** 얹어 6개 타깃 빌드·링크 성공, 각 20초 스모크 실행 크래시 0.
+- MAC findings 의 MAC Sig A/B 를 임시 로컬 MAC 하니스(커밋 안 함)로 재현 확인.
 - `contract_probe/` 로 sanitizer/timeout/OOM 별 종료코드 실측 → 계약 문서에 반영.
 
 ## 로컬 실험
@@ -115,5 +113,5 @@ OCUDU_FUZZ_EXTRA_LAYERS=/path/to/my_harness_dir ./scripts/build.sh
 
 ## contract_probe/
 
-퍼징 대상이 아닌 R1 검증용 바이너리(`r1_contract_probe`). `R1P:<모드>` 입력마다 정해진 오류(heap overflow, UAF, UBSan,
+퍼징 대상이 아닌 인프라 검증용 바이너리(`r1_contract_probe`). `R1P:<모드>` 입력마다 정해진 오류(heap overflow, UAF, UBSan,
 SEGV, leak, hang, OOM, abort, exit)를 일으켜 러너·오라클의 분류와 종료코드가 계약대로인지 확인한다.

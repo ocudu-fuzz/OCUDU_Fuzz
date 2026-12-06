@@ -1,4 +1,4 @@
-# 재현축 실험 설계 (R4, 초안)
+# 재현축 실험 설계 (평가, 초안)
 
 > 상태: **설정 확정(D34, 2026-11-21)**, 파일럿(조건 A) 완료·분석 2026-11-23. 근거 결정: D28(재현축 체계), D31(FA 증명 = 재현축 우선), D34(20회×120초·passthrough 포함·조건 B 별도), P12(passthrough, D34로 해소).
 > 주의: `eval/reproduction-rate-design.md`는 "우리 crash를 기존 테스트 인프라가 재현하는 비율"이라는 다른 개념이다. 이 문서의 재현축은 "알려진 crash에 arm별로 얼마나 빨리 닿는가"다.
@@ -13,11 +13,11 @@
 |---|---|
 | 타깃 | `mac_ul_sch` 하나 (알려진 crash가 MAC뿐이라 RLC는 재현축이 성립하지 않는다) |
 | 정답지 | MAC-LBSR-A(`ul_bsr.cpp:89`, 입력 `3E 00`), MAC-LBSR-B(`:112`, `3E 00 38`). 서명별로 따로 기록 |
-| skip-known | **OFF**. 컴파일 타임 옵션이므로 `OCUDU_FUZZ_SKIP_KNOWN`을 정의하지 않고 빌드한다. M4 공식 빌드(`OCUDU_FUZZ_SKIP_KNOWN=1 REQUIRE_FIELD_AWARE=ON ./scripts/build.sh`)에서 **`OCUDU_FUZZ_SKIP_KNOWN=1`만 뺀** `REQUIRE_FIELD_AWARE=ON ./scripts/build.sh`. run.json `build_info.skip_known`이 `"OFF"`인지로 확인(R1 표기) |
-| 코드 기준 | main `f74d43b`(R3 #69 기준선과 동일)로 고정. #66(원본 패치)·#67(RLC FA 최적화, Draft)은 적용하지 않는다. 병합돼 FA 속도가 바뀌면 이 실험은 그 전 커밋으로 유지하고 보고서에 커밋을 적는다 |
+| skip-known | **OFF**. 컴파일 타임 옵션이므로 `OCUDU_FUZZ_SKIP_KNOWN`을 정의하지 않고 빌드한다. M4 공식 빌드(`OCUDU_FUZZ_SKIP_KNOWN=1 REQUIRE_FIELD_AWARE=ON ./scripts/build.sh`)에서 **`OCUDU_FUZZ_SKIP_KNOWN=1`만 뺀** `REQUIRE_FIELD_AWARE=ON ./scripts/build.sh`. run.json `build_info.skip_known`이 `"OFF"`인지로 확인(인프라 표기) |
+| 코드 기준 | main `f74d43b`(RLC #69 기준선과 동일)로 고정. #66(원본 패치)·#67(RLC FA 최적화, Draft)은 적용하지 않는다. 병합돼 FA 속도가 바뀌면 이 실험은 그 전 커밋으로 유지하고 보고서에 커밋을 적는다 |
 | libFuzzer | timeout 5 · rss 2048 · max_len 4096 · len_control 100 (D18 ①, 두 arm 동일) |
 | FA 비율 | 50 (D25), run.json 기록 |
-| 머신 | 모든 arm·rep 동일 머신(공식 = R1 Docker, D28) |
+| 머신 | 모든 arm·rep 동일 머신(공식 = 공식 Docker 머신, D28) |
 | 병렬도 | 타깃이 1개라 실효 1. 모든 arm 동일 |
 
 ## 3. 지표
@@ -47,8 +47,8 @@ A와 B 결과는 같은 표에 섞지 않고 따로 보고한다.
 
 ## 5. arm 구성
 - 기본: baseline / FA(50%).
-- **passthrough(FA 바이너리를 `OCUDU_MUTATE_FA_RATIO=0`) 포함**을 R4 결정으로 한다(P12). 이유: 재현축은 coverage가 아니라 적중 시각을 보므로, "FA 전략 효과"와 "mutator를 링크한 것 자체의 효과"를 분리하는 것이 결론의 해석에 직접 필요하다. D28·P12의 "같은 실험 안에서" 조건을 따른다.
-- 러너: R1 #70(머지)이 최상위 `"arm_env"`와 run.json `runtime_env` 기록을 넣었다. `m6-repro-mac*.json`에 passthrough arm과 `arm_env`(FA `"50"`, passthrough `"0"`)가 들어 있어 같은 실험 안에서 3 arm을 돌린다. 한계: 비율 0이 mutator 동작에 반영되는지는 H11 카운터가 FA에 연결되지 않아 수치로 확인하지 못했다(R1, #70).
+- **passthrough(FA 바이너리를 `OCUDU_MUTATE_FA_RATIO=0`) 포함**을 평가 결정으로 한다(P12). 이유: 재현축은 coverage가 아니라 적중 시각을 보므로, "FA 전략 효과"와 "mutator를 링크한 것 자체의 효과"를 분리하는 것이 결론의 해석에 직접 필요하다. D28·P12의 "같은 실험 안에서" 조건을 따른다.
+- 러너: 인프라 #70(머지)이 최상위 `"arm_env"`와 run.json `runtime_env` 기록을 넣었다. `m6-repro-mac*.json`에 passthrough arm과 `arm_env`(FA `"50"`, passthrough `"0"`)가 들어 있어 같은 실험 안에서 3 arm을 돌린다. 한계: 비율 0이 mutator 동작에 반영되는지는 H11 카운터가 FA에 연결되지 않아 수치로 확인하지 못했다(인프라, #70).
 - 11/16 파일럿의 passthrough는 #70 이전이라 별도 실험으로 돌렸다(같은 빌드·시드·seed, "같은 실험 안"은 아님). run-memo.md에 FA 비율이 적혀 있다.
 
 ## 6. 절차
@@ -59,31 +59,31 @@ A와 B 결과는 같은 표에 섞지 않고 따로 보고한다.
 
 ## 6.1 기존 문서와의 관계
 - 상위 설계는 `eval/baseline-design.md`의 "재현축 ③"(#64)이다. 이 문서는 그것을 실행 가능한 형태(설정 JSON, 분석 스크립트, 반복·시드 조건)로 구체화한 것이고, 값이 어긋나면 합의 전까지 baseline-design.md가 우선한다.
-- baseline-design.md의 "실행 전 R1 확인"(시그니처별 첫 적중 시각과 exec 수를 `results.jsonl`에서 뽑을 수 있는가)에 대해: known id(`known`), 시각(`elapsed_s`), 누적 실행 수(`cases_total`)가 record에 있어 `eval/repro_analysis.py`로 뽑을 수 있다. 시험은 가짜 결과로만 했고 실제 러너 출력으로는 파일럿에서 확인한다.
-- baseline-design.md는 파일럿 1회, 본 실험 5회(D28)로 적혀 있다. 이 문서의 3회·20회는 변경 제안이며 R2 동의 전에는 확정이 아니다.
+- baseline-design.md의 "실행 전 인프라 확인"(시그니처별 첫 적중 시각과 exec 수를 `results.jsonl`에서 뽑을 수 있는가)에 대해: known id(`known`), 시각(`elapsed_s`), 누적 실행 수(`cases_total`)가 record에 있어 `eval/repro_analysis.py`로 뽑을 수 있다. 시험은 가짜 결과로만 했고 실제 러너 출력으로는 파일럿에서 확인한다.
+- baseline-design.md는 파일럿 1회, 본 실험 5회(D28)로 적혀 있다. 이 문서의 3회·20회는 변경 제안이며 MAC 동의 전에는 확정이 아니다.
 
 ## 7. 한계 (보고서에 쓸 문장)
-- **순환 논증 위험**: 정답지인 MAC-LBSR-A/B는 스키마의 필드 정의와 FA 연산자(L 경계값 등)가 만들어진 뒤에 알려진 버그일 수 있다. 스키마 정의 시점과 LBSR 인지 시점(R2 W1~W2 기록)을 대조해 두지 않으면 "FA에 유리하게 정한 정답지"라는 반론에 답하기 어렵다. R2 확인(#68, 2026-11-20): MAC-LBSR-A/B 최초 확인 2026-10-18(triage-decode_lbsr), MAC 스키마 L 필드 #33 머지 2026-10-26. L은 TS 38.321 표준 subheader 필드이고 length-boundary는 generic 연산자라 crash를 보고 맞춰 정의한 것이 아니라는 것이 R2의 근거다. 보고서에 이 두 날짜와 근거를 함께 적는다.
+- **순환 논증 위험**: 정답지인 MAC-LBSR-A/B는 스키마의 필드 정의와 FA 연산자(L 경계값 등)가 만들어진 뒤에 알려진 버그일 수 있다. 스키마 정의 시점과 LBSR 인지 시점(MAC W1~W2 기록)을 대조해 두지 않으면 "FA에 유리하게 정한 정답지"라는 반론에 답하기 어렵다. MAC 확인(#68, 2026-11-20): MAC-LBSR-A/B 최초 확인 2026-10-18(triage-decode_lbsr), MAC 스키마 L 필드 #33 머지 2026-10-26. L은 TS 38.321 표준 subheader 필드이고 length-boundary는 generic 연산자라 crash를 보고 맞춰 정의한 것이 아니라는 것이 MAC 담당의 근거다. 보고서에 이 두 날짜와 근거를 함께 적는다.
 - 정답지가 MAC의 알려진 crash 2개뿐이고 입력이 2~3바이트라 매우 쉽다. 차이가 작거나 없을 수 있고, 그 경우 결론은 "이 정답지로는 구분 불가"다.
 - 조건 B는 시드를 인위적으로 제거한 ablation이다.
 - 적중 이후의 탐색(새 경로)은 이 실험이 보지 않는다.
-- 반복 횟수(20)는 D18의 5회와 다르다. 이 실험은 run이 짧아서 늘렸고, 축1(포화 곡선)의 5회와 별개다. R2 동의 필요.
+- 반복 횟수(20)는 D18의 5회와 다르다. 이 실험은 run이 짧아서 늘렸고, 축1(포화 곡선)의 5회와 별개다. MAC 동의 필요.
 
 ## 8. 합의 결과 (D34, 2026-11-21)
 | 항목 | 결과 |
 |---|---|
-| 20회 × 120초 (이 실험 한정, 축 1은 5회 유지) | R2 동의, D34 |
-| passthrough 3번째 arm 포함 | R2 동의, D34 (P12는 재현축에 포함·축 1에 제외로 해소) |
-| 조건 B(Long BSR 시드 2개 제외) 별도 보고 | R2 동의, D34 |
-| arm별 env | R1 #70 머지 |
-| 스키마 정의·LBSR 인지 시점 | R2 답변(§7) |
+| 20회 × 120초 (이 실험 한정, 축 1은 5회 유지) | MAC 동의, D34 |
+| passthrough 3번째 arm 포함 | MAC 동의, D34 (P12는 재현축에 포함·축 1에 제외로 해소) |
+| 조건 B(Long BSR 시드 2개 제외) 별도 보고 | MAC 동의, D34 |
+| arm별 env | 인프라 #70 머지 |
+| 스키마 정의·LBSR 인지 시점 | MAC 답변(§7) |
 | `count_mutation` 이관 | D37: 이번 범위 제외. fallback 비율·연산자별 기여도는 후속 |
-| 파일럿 결과 폴더 | R1 전달(draft release `data-r4-m4-pilot-20261117`), 수령·분석 완료(§9) |
+| 파일럿 결과 폴더 | 인프라 전달(draft release `data-r4-m4-pilot-20261117`), 수령·분석 완료(§9) |
 
-남은 선행 조건: 조건 B 파일럿(§9), 실험 기준 커밋 결정, R1의 본실험 실행.
+남은 선행 조건: 조건 B 파일럿(§9), 실험 기준 커밋 결정, 인프라 담당의 본실험 실행.
 
-## 9. 파일럿 결과 (조건 A, 2026-11-16 R1 실행, 3회 × 60초 · 분석 2026-11-23)
-R1 Docker, `skip_known=OFF`(9 run 전부 run.json 확인), 커밋 `8446ce9`. passthrough는 별도 실험. 분석: `python3 eval/repro_analysis.py <baseline·FA 폴더> <passthrough 폴더> --budget-s 60`.
+## 9. 파일럿 결과 (조건 A, 2026-11-16 인프라 실행, 3회 × 60초 · 분석 2026-11-23)
+공식 Docker 머신, `skip_known=OFF`(9 run 전부 run.json 확인), 커밋 `8446ce9`. passthrough는 별도 실험. 분석: `python3 eval/repro_analysis.py <baseline·FA 폴더> <passthrough 폴더> --budget-s 60`.
 
 | 정답지 | arm | 발견 k/n | 첫 적중 시각 중앙값(s) | 첫 적중까지 누적 실행 수 중앙값 |
 |---|---|---|---|---|
