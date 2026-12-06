@@ -105,7 +105,7 @@ H1 진입점 · H2 입력 1개 = PDU 1개(국면2는 이벤트 시퀀스) · H4 
 ## 8. 평가 — `eval/`
 
 - 설계 문서: `metrics-definitions.md`, `baseline-design.md`, `repro-axis-design.md`(재현축), `reproduction-rate-design.md`, `final-report-outline.md`.
-- 결과: `eval/results/` (M4 예비 배치, M6 축1·재현축 요약). 원본 데이터는 GitHub 릴리스에 있다.
+- 결과: [`eval/results/`](../eval/results/README.md) (M4 예비 배치, M6 축1·재현축 요약). 원본 데이터는 GitHub 릴리스에 있다.
 - 분석 도구: `coverage-map/`(기존 하니스 도달 범위), `deep-coverage/`(깊은 하니스 전후 비교), `oai-evaluation/`·`oai-um/`(OAI RLC UM 비교 실험). 스크립트·테스트·결과 JSON이 함께 있다.
 
 ## 9. 이름 규칙에 대해

@@ -1,0 +1,233 @@
+{
+ "cond": "B",
+ "exp_dirs": [
+  "/root/wt-m6-repro-main/out/m6-main/condB/m6-repro-mac-20261123-045910"
+ ],
+ "status": "completed",
+ "started_at": "2026-11-23T04:59:10+00:00",
+ "finished_at": "2026-11-23T06:58:18+00:00",
+ "seed_dir": "out/m6-main/seeds_nolbsr",
+ "effective": {
+  "parallel": 1,
+  "libfuzzer": {
+   "timeout": 5,
+   "rss_limit_mb": 2048,
+   "max_len": 4096,
+   "extra_args": [
+    "-len_control=100"
+   ]
+  }
+ },
+ "engine_default_differs": [],
+ "empty_seed_targets": [],
+ "inherited_runtime_env": {},
+ "custom_mutator_checks": {
+  "mac_ul_sch_pdu_fuzzer": "ok: custom mutator absent",
+  "mac_ul_sch_pdu_fa_fuzzer": "ok: custom mutator present"
+ },
+ "arm_env": {
+  "field-aware": {
+   "OCUDU_MUTATE_FA_RATIO": "50"
+  },
+  "passthrough": {
+   "OCUDU_MUTATE_FA_RATIO": "0"
+  }
+ },
+ "seed_source": "/root/wt-m6-repro-main/out/m6-main/seeds_nolbsr/mac_ul_sch_pdu_fuzzer",
+ "seed_sha256": "3c04aaa1313f5d15f726f30851a8131b15044282bd495d5a36233d982bc574d7",
+ "segments": {
+  "baseline": [
+   940,
+   902,
+   923,
+   828,
+   960,
+   961,
+   955,
+   940,
+   945,
+   966,
+   950,
+   957,
+   948,
+   958,
+   943,
+   931,
+   944,
+   918,
+   935,
+   944
+  ],
+  "field-aware": [
+   954,
+   969,
+   950,
+   937,
+   965,
+   975,
+   967,
+   968,
+   937,
+   912,
+   946,
+   975,
+   973,
+   936,
+   931,
+   956,
+   892,
+   912,
+   963,
+   951
+  ],
+  "passthrough": [
+   940,
+   900,
+   962,
+   966,
+   957,
+   962,
+   958,
+   964,
+   956,
+   960,
+   968,
+   957,
+   889,
+   900,
+   929,
+   943,
+   947,
+   946,
+   941,
+   875
+  ]
+ },
+ "classes": {
+  "sanitizer": 56537
+ },
+ "warnings": {},
+ "timing_valid_false": 0,
+ "known_records": {
+  "baseline|MAC-LBSR-B": 13124,
+  "baseline|MAC-LBSR-A": 5624,
+  "field-aware|MAC-LBSR-A": 7165,
+  "field-aware|MAC-LBSR-B": 11804,
+  "passthrough|MAC-LBSR-B": 13298,
+  "passthrough|MAC-LBSR-A": 5522
+ },
+ "aslr": {
+  "{\"addr_no_randomize\": false, \"randomize_va_space\": 2}": 60
+ },
+ "unknown_findings": [],
+ "du": "938M",
+ "files": 180974,
+ "checks": [
+  {
+   "name": "one experiment dir",
+   "ok": true,
+   "detail": [
+    "m6-repro-mac-20261123-045910"
+   ]
+  },
+  {
+   "name": "status completed",
+   "ok": true,
+   "detail": "completed"
+  },
+  {
+   "name": "60 runs",
+   "ok": true,
+   "detail": 60
+  },
+  {
+   "name": "all runner_exit 0",
+   "ok": true,
+   "detail": {
+    "0": 60
+   }
+  },
+  {
+   "name": "3 arms x 20",
+   "ok": true,
+   "detail": {
+    "baseline": 20,
+    "field-aware": 20,
+    "passthrough": 20
+   }
+  },
+  {
+   "name": "rep seed = 8000 + 1e6*k",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "effective",
+   "ok": true,
+   "detail": {
+    "parallel": 1,
+    "libfuzzer": {
+     "timeout": 5,
+     "rss_limit_mb": 2048,
+     "max_len": 4096,
+     "extra_args": [
+      "-len_control=100"
+     ]
+    }
+   }
+  },
+  {
+   "name": "engine_default_differs []",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "empty_seed_targets []",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "inherited_runtime_env {}",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "custom_mutator_checks ok",
+   "ok": true,
+   "detail": {
+    "mac_ul_sch_pdu_fuzzer": "ok: custom mutator absent",
+    "mac_ul_sch_pdu_fa_fuzzer": "ok: custom mutator present"
+   }
+  },
+  {
+   "name": "seed snapshot count",
+   "ok": true,
+   "detail": "(11, 11)"
+  },
+  {
+   "name": "LBSR seeds present(A)/absent(B)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "run.json skip_known/commit/runtime_env",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "infra_error 0",
+   "ok": true,
+   "detail": 0
+  },
+  {
+   "name": "no contract_violation/incomplete_run/stopped",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "name": "all findings known",
+   "ok": true,
+   "detail": 0
+  }
+ ]
+}

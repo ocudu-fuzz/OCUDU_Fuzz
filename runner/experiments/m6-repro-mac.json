@@ -1,6 +1,6 @@
 {
   "name": "m6-repro-mac",
-  "note": "R4 eval/repro-axis-design.md 본 실험(재현축): MAC 한 타깃, 20회 x 120초. 정답지 = 알려진 crash MAC-LBSR-A/B(skip-known OFF 빌드 필수). 조건 A = 기본 시드(이 파일 그대로), 조건 B = Long BSR 시드 2개를 뺀 ablation(--seed-dir 로 별도 디렉터리 지정, 방법은 설계 문서 §4). 파일럿(m6-repro-mac-pilot)에서 적중 시각 해상도를 본 뒤 예산·반복을 확정한다. passthrough = FA 바이너리 + OCUDU_MUTATE_FA_RATIO=0, arm_env 로 같은 실험 안에서 준다(R1 #70 머지 후 사용, 그 전 러너는 arm_env 를 모름). len_control 100 명시는 D18 ①.",
+  "note": "평가 eval/repro-axis-design.md 본 실험(재현축): MAC 한 타깃, 20회 x 120초. 정답지 = 알려진 crash MAC-LBSR-A/B(skip-known OFF 빌드 필수). 조건 A = 기본 시드(이 파일 그대로), 조건 B = Long BSR 시드 2개를 뺀 ablation(--seed-dir 로 별도 디렉터리 지정, 방법은 설계 문서 §4). 파일럿(m6-repro-mac-pilot)에서 적중 시각 해상도를 본 뒤 예산·반복을 확정한다. passthrough = FA 바이너리 + OCUDU_MUTATE_FA_RATIO=0, arm_env 로 같은 실험 안에서 준다(인프라 #70 머지 후 사용, 그 전 러너는 arm_env 를 모름). len_control 100 명시는 D18 ①.",
   "reps": 20,
   "budget": {
     "seconds": 120

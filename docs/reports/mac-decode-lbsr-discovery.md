@@ -1,4 +1,4 @@
-# MAC (MAC) W1–W2 Findings
+# MAC decode_lbsr 크래시 발견·재현 (W1–W2)
 
 > 상태: ASan으로 재현된 사실 + 스택트레이스만 기록. 취약점/익스플로잇 단정 아님. 분류·triage·책임공개 판단 = 인프라·총괄.
 > 대상: OCUDU dev@ef6f83ce1c (gNB RAN SW). 위협모델: 악성·오작동 UE → 기지국 UL-SCH.

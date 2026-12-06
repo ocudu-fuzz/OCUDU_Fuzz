@@ -1,6 +1,6 @@
 {
   "name": "m4-prelim",
-  "note": "R4 baseline-design.md M4 예비 실험: 타깃·arm 당 600초 x 1회 (시간 예산). arms = baseline 7 + field-aware 7 (D24, 10-26: D18 ⑧ 변경). RLC FA 연결 10-28, MAC FA 배선 일정 미정. M4 는 두 arm 을 한 실험으로 실행(같은 시드 snapshot·같은 머신, baseline delta 용)하고 --arms baseline 은 사전 점검용이며 arm 을 따로 돌린 결과는 M4 비교에 합치지 않음. FA 방식(P11)·passthrough 대조는 R4 결정 대기. 시드는 D18 ④ 에 따라 corpus/<layer>/<기본 바이너리 이름>/ 에 커밋 예정이라 그 전에는 --seed-dir 필요. 병렬도 4·libFuzzer timeout 5/rss_limit_mb 2048/max_len 4096/len_control 100 은 D18 ①③(10-26) 결정값을 명시 기록.",
+  "note": "평가 baseline-design.md M4 예비 실험: 타깃·arm 당 600초 x 1회 (시간 예산). arms = baseline 7 + field-aware 7 (D24, 10-26: D18 ⑧ 변경). RLC FA 연결 10-28, MAC FA 배선 일정 미정. M4 는 두 arm 을 한 실험으로 실행(같은 시드 snapshot·같은 머신, baseline delta 용)하고 --arms baseline 은 사전 점검용이며 arm 을 따로 돌린 결과는 M4 비교에 합치지 않음. FA 방식(P11)·passthrough 대조는 평가 결정 대기. 시드는 D18 ④ 에 따라 corpus/<layer>/<기본 바이너리 이름>/ 에 커밋 예정이라 그 전에는 --seed-dir 필요. 병렬도 4·libFuzzer timeout 5/rss_limit_mb 2048/max_len 4096/len_control 100 은 D18 ①③(10-26) 결정값을 명시 기록.",
   "reps": 1,
   "budget": {"seconds": 600},
   "parallel": 4,
