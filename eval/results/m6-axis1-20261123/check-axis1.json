@@ -1,0 +1,394 @@
+{
+ "exp_dirs": [
+  "/root/wt-m6-axis1/out/m6-axis1/exp/m6-axis1-20261123-075225"
+ ],
+ "status": "completed",
+ "started_at": "2026-11-23T07:52:25+00:00",
+ "finished_at": "2026-11-23T11:12:36+00:00",
+ "seed_dir": null,
+ "effective": {
+  "parallel": 4,
+  "libfuzzer": {
+   "timeout": 5,
+   "rss_limit_mb": 2048,
+   "max_len": 4096,
+   "extra_args": [
+    "-len_control=100"
+   ]
+  }
+ },
+ "engine_default_differs": [],
+ "empty_seed_targets": [],
+ "inherited_runtime_env": {},
+ "custom_mutator_checks": {
+  "mac_ul_sch_pdu_fuzzer": "ok: custom mutator absent",
+  "rlc_um_data_sn6_fuzzer": "ok: custom mutator absent",
+  "rlc_um_data_sn12_fuzzer": "ok: custom mutator absent",
+  "rlc_am_data_sn12_fuzzer": "ok: custom mutator absent",
+  "rlc_am_data_sn18_fuzzer": "ok: custom mutator absent",
+  "rlc_am_status_sn12_fuzzer": "ok: custom mutator absent",
+  "rlc_am_status_sn18_fuzzer": "ok: custom mutator absent",
+  "mac_ul_sch_pdu_fa_fuzzer": "ok: custom mutator present",
+  "rlc_um_data_sn6_fa_fuzzer": "ok: custom mutator present",
+  "rlc_um_data_sn12_fa_fuzzer": "ok: custom mutator present",
+  "rlc_am_data_sn12_fa_fuzzer": "ok: custom mutator present",
+  "rlc_am_data_sn18_fa_fuzzer": "ok: custom mutator present",
+  "rlc_am_status_sn12_fa_fuzzer": "ok: custom mutator present",
+  "rlc_am_status_sn18_fa_fuzzer": "ok: custom mutator present"
+ },
+ "arm_env": {},
+ "seeds": {
+  "mac_ul_sch": {
+   "files": 13,
+   "snapshot_files": 13,
+   "sha256": "de2df358845a9c7ff0baf2c822ddda485aea8dc224a4dd5a05b643842cf5fa36",
+   "source": "/root/wt-m6-axis1/corpus/mac/mac_ul_sch_pdu_fuzzer"
+  },
+  "rlc_um_data_sn6": {
+   "files": 8,
+   "snapshot_files": 8,
+   "sha256": "7ce730aa3570def67ecc550a321505f2a2301494b81ddacf004e5fcad4db898a",
+   "source": "/root/wt-m6-axis1/corpus/rlc/rlc_um_data_sn6_fuzzer"
+  },
+  "rlc_um_data_sn12": {
+   "files": 9,
+   "snapshot_files": 9,
+   "sha256": "e81cea9c035fe27ec21a9de4f75a6274928a1579d46a7136ab4736368bf4cb90",
+   "source": "/root/wt-m6-axis1/corpus/rlc/rlc_um_data_sn12_fuzzer"
+  },
+  "rlc_am_data_sn12": {
+   "files": 9,
+   "snapshot_files": 9,
+   "sha256": "7691da4c41709a327ed5961d2816fe23d44d3e9dc7c499fb2b4b3c83d61e4cc6",
+   "source": "/root/wt-m6-axis1/corpus/rlc/rlc_am_data_sn12_fuzzer"
+  },
+  "rlc_am_data_sn18": {
+   "files": 10,
+   "snapshot_files": 10,
+   "sha256": "59dd2388ea36b0c9e4546d3f49b17327e2cd4e1c34313db7d613aa006933da38",
+   "source": "/root/wt-m6-axis1/corpus/rlc/rlc_am_data_sn18_fuzzer"
+  },
+  "rlc_am_status_sn12": {
+   "files": 14,
+   "snapshot_files": 14,
+   "sha256": "7c2473db43eba48b72ba08b9ce7e31ef5cbdbc45611ce66343340c6e3d3aec8d",
+   "source": "/root/wt-m6-axis1/corpus/rlc/rlc_am_status_sn12_fuzzer"
+  },
+  "rlc_am_status_sn18": {
+   "files": 14,
+   "snapshot_files": 14,
+   "sha256": "e53eb54eb0608c4631240d219258815da93494b3bdb4f9ccb415a8ebd9969ecf",
+   "source": "/root/wt-m6-axis1/corpus/rlc/rlc_am_status_sn18_fuzzer"
+  }
+ },
+ "coverage_status": {
+  "baseline|rep0": "completed",
+  "baseline|rep1": "completed",
+  "baseline|rep2": "completed",
+  "baseline|rep3": "completed",
+  "baseline|rep4": "completed",
+  "field-aware|rep0": "completed",
+  "field-aware|rep1": "completed",
+  "field-aware|rep2": "completed",
+  "field-aware|rep3": "completed",
+  "field-aware|rep4": "completed"
+ },
+ "segments": {
+  "mac_ul_sch_pdu_fuzzer": {
+   "baseline": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "field-aware": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "rlc_um_data_sn6_fuzzer": {
+   "baseline": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "field-aware": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "rlc_um_data_sn12_fuzzer": {
+   "baseline": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "field-aware": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "rlc_am_data_sn12_fuzzer": {
+   "baseline": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "field-aware": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "rlc_am_data_sn18_fuzzer": {
+   "baseline": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "field-aware": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "rlc_am_status_sn12_fuzzer": {
+   "baseline": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "field-aware": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "rlc_am_status_sn18_fuzzer": {
+   "baseline": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "field-aware": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  }
+ },
+ "classes": {
+  "ok": 70
+ },
+ "warnings": {},
+ "timing_valid_false": 0,
+ "nonok_records": [],
+ "aslr": {
+  "{\"addr_no_randomize\": false, \"randomize_va_space\": 2}": 10
+ },
+ "skip_known_values": {
+  "ON": 10
+ },
+ "crashing_chunks": {
+  "mac_ul_sch_pdu_fuzzer|baseline": 0,
+  "rlc_um_data_sn6_fuzzer|baseline": 0,
+  "rlc_um_data_sn12_fuzzer|baseline": 0,
+  "rlc_am_data_sn12_fuzzer|baseline": 0,
+  "rlc_am_data_sn18_fuzzer|baseline": 0,
+  "rlc_am_status_sn12_fuzzer|baseline": 0,
+  "rlc_am_status_sn18_fuzzer|baseline": 0,
+  "mac_ul_sch_pdu_fuzzer|field-aware": 0,
+  "rlc_um_data_sn6_fuzzer|field-aware": 0,
+  "rlc_um_data_sn12_fuzzer|field-aware": 0,
+  "rlc_am_data_sn12_fuzzer|field-aware": 0,
+  "rlc_am_data_sn18_fuzzer|field-aware": 0,
+  "rlc_am_status_sn12_fuzzer|field-aware": 0,
+  "rlc_am_status_sn18_fuzzer|field-aware": 0
+ },
+ "du": "51M",
+ "files": 6578,
+ "checks": [
+  {
+   "name": "one experiment dir",
+   "ok": true,
+   "detail": [
+    "m6-axis1-20261123-075225"
+   ]
+  },
+  {
+   "name": "status completed",
+   "ok": true,
+   "detail": "completed"
+  },
+  {
+   "name": "10 runs",
+   "ok": true,
+   "detail": 10
+  },
+  {
+   "name": "all runner_exit 0",
+   "ok": true,
+   "detail": {
+    "0": 10
+   }
+  },
+  {
+   "name": "all coverage_exit 0",
+   "ok": true,
+   "detail": {
+    "0": 10
+   }
+  },
+  {
+   "name": "2 arms x 5",
+   "ok": true,
+   "detail": {
+    "baseline": 5,
+    "field-aware": 5
+   }
+  },
+  {
+   "name": "rep seed = 6000 + 1e6*k",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "effective",
+   "ok": true,
+   "detail": {
+    "parallel": 4,
+    "libfuzzer": {
+     "timeout": 5,
+     "rss_limit_mb": 2048,
+     "max_len": 4096,
+     "extra_args": [
+      "-len_control=100"
+     ]
+    }
+   }
+  },
+  {
+   "name": "engine_default_differs []",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "empty_seed_targets []",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "inherited_runtime_env {}",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "name": "custom_mutator_checks 14 ok",
+   "ok": true,
+   "detail": {
+    "mac_ul_sch_pdu_fuzzer": "ok: custom mutator absent",
+    "rlc_um_data_sn6_fuzzer": "ok: custom mutator absent",
+    "rlc_um_data_sn12_fuzzer": "ok: custom mutator absent",
+    "rlc_am_data_sn12_fuzzer": "ok: custom mutator absent",
+    "rlc_am_data_sn18_fuzzer": "ok: custom mutator absent",
+    "rlc_am_status_sn12_fuzzer": "ok: custom mutator absent",
+    "rlc_am_status_sn18_fuzzer": "ok: custom mutator absent",
+    "mac_ul_sch_pdu_fa_fuzzer": "ok: custom mutator present",
+    "rlc_um_data_sn6_fa_fuzzer": "ok: custom mutator present",
+    "rlc_um_data_sn12_fa_fuzzer": "ok: custom mutator present",
+    "rlc_am_data_sn12_fa_fuzzer": "ok: custom mutator present",
+    "rlc_am_data_sn18_fa_fuzzer": "ok: custom mutator present",
+    "rlc_am_status_sn12_fa_fuzzer": "ok: custom mutator present",
+    "rlc_am_status_sn18_fa_fuzzer": "ok: custom mutator present"
+   }
+  },
+  {
+   "name": "coverage_targets 2 arms x 7",
+   "ok": true,
+   "detail": {
+    "baseline": 7,
+    "field-aware": 7
+   }
+  },
+  {
+   "name": "seed snapshot counts",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "run.json skip_known ON / commit / runtime_env unset",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "7 targets per run",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "infra_error 0",
+   "ok": true,
+   "detail": 0
+  },
+  {
+   "name": "no contract_violation/incomplete_run/stopped",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "name": "coverage.json complete",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "no non-ok records",
+   "ok": true,
+   "detail": 0
+  },
+  {
+   "name": "has metrics.json",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "has metrics.csv",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "has metrics.md",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

@@ -56,7 +56,7 @@ python3 oracle/triage.py --help                                                 
 
 알려진 크래시 재현(decode_lbsr, `oracle/known_signatures.json`의 MAC-LBSR-A): 기본 빌드(`OCUDU_FUZZ_SKIP_KNOWN` 미설정)에서
 `printf '\x3e\x00' > /tmp/lbsr.bin && ./build/fuzz/harnesses/mac_ul_sch_pdu_fuzzer /tmp/lbsr.bin`.
-자세한 케이스는 [`findings/`](findings/).
+재현 입력과 설명은 [`findings/20261018-mac-decode_lbsr/`](findings/20261018-mac-decode_lbsr/).
 
 ---
 
@@ -65,7 +65,7 @@ python3 oracle/triage.py --help                                                 
 - 공식 파서 하니스 7쌍: 소규모 배치(M4)와 장시간 실행에서 신규 crash 0, 최종 coverage는 두 arm이 같음(포화). → [decision-log D27·D30](docs/decision-log.md)
 - 다중 PDU 시퀀스 하니스: UM RX 줄 coverage 192 → 274(빈 시드) / 280(시드), 120초 기준. → [harness/rlc/um_rx_seq](harness/rlc/um_rx_seq/README.md)
 - 크래시 triage(①발견 ②재현 ③원인 ④도달성 ⑤영향): decode_lbsr = ④ 도달성까지 확인, O1 = ③, O2 = ②. → [docs/reports](docs/reports/)
-- 평가 설계와 결과 → [`eval/`](eval/)
+- M6 축1(7타깃 × 5회 × 600초): 신규 crash 0, 최종 coverage 두 arm 동일(포화). 재현축(MAC, 20회 × 120초): 알려진 crash까지 FA가 baseline보다 적은 실행 수로 도달(조건 A, LBSR-A 1,516 vs 4,480, p<0.001), Long BSR 시드를 빼면 차이가 유의하지 않음. → [eval/results](eval/results/README.md)
 
 "취약점"이라는 말은 ⑤ 영향 확인 뒤에만 쓴다.
 

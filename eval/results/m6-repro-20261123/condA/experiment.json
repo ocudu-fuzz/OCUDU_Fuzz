@@ -1,0 +1,2074 @@
+{
+  "name": "m6-repro-mac",
+  "config": {
+    "name": "m6-repro-mac",
+    "note": "R4 eval/repro-axis-design.md 본 실험(재현축): MAC 한 타깃, 20회 x 120초. 정답지 = 알려진 crash MAC-LBSR-A/B(skip-known OFF 빌드 필수). 조건 A = 기본 시드(이 파일 그대로), 조건 B = Long BSR 시드 2개를 뺀 ablation(--seed-dir 로 별도 디렉터리 지정, 방법은 설계 문서 §4). 파일럿(m6-repro-mac-pilot)에서 적중 시각 해상도를 본 뒤 예산·반복을 확정한다. passthrough = FA 바이너리 + OCUDU_MUTATE_FA_RATIO=0, arm_env 로 같은 실험 안에서 준다(R1 #70 머지 후 사용, 그 전 러너는 arm_env 를 모름). len_control 100 명시는 D18 ①.",
+    "reps": 20,
+    "budget": {
+      "seconds": 120
+    },
+    "parallel": 4,
+    "libfuzzer": {
+      "timeout": 5,
+      "rss_limit_mb": 2048,
+      "max_len": 4096,
+      "len_control": 100
+    },
+    "seed_dir": null,
+    "base_seed": 8000,
+    "arms": {
+      "baseline": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "field-aware": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "passthrough": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      }
+    },
+    "arm_env": {
+      "field-aware": {
+        "OCUDU_MUTATE_FA_RATIO": "50"
+      },
+      "passthrough": {
+        "OCUDU_MUTATE_FA_RATIO": "0"
+      }
+    }
+  },
+  "config_path": "runner/experiments/m6-repro-mac.json",
+  "reps": 20,
+  "started_at": "2026-11-23T02:58:56+00:00",
+  "build_dir": "/root/wt-m6-repro-main/build/fuzz",
+  "seed_dir": null,
+  "status": "completed",
+  "runs": [
+    {
+      "rep": 0,
+      "arm": "baseline",
+      "seed": 8000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep0",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 925
+      }
+    },
+    {
+      "rep": 0,
+      "arm": "field-aware",
+      "seed": 8000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep0",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 942
+      }
+    },
+    {
+      "rep": 0,
+      "arm": "passthrough",
+      "seed": 8000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep0",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 941
+      }
+    },
+    {
+      "rep": 1,
+      "arm": "baseline",
+      "seed": 1008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep1",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 932
+      }
+    },
+    {
+      "rep": 1,
+      "arm": "field-aware",
+      "seed": 1008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep1",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 947
+      }
+    },
+    {
+      "rep": 1,
+      "arm": "passthrough",
+      "seed": 1008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep1",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 938
+      }
+    },
+    {
+      "rep": 2,
+      "arm": "baseline",
+      "seed": 2008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep2",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 919
+      }
+    },
+    {
+      "rep": 2,
+      "arm": "field-aware",
+      "seed": 2008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep2",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 943
+      }
+    },
+    {
+      "rep": 2,
+      "arm": "passthrough",
+      "seed": 2008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep2",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 926
+      }
+    },
+    {
+      "rep": 3,
+      "arm": "baseline",
+      "seed": 3008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep3",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 936
+      }
+    },
+    {
+      "rep": 3,
+      "arm": "field-aware",
+      "seed": 3008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep3",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 944
+      }
+    },
+    {
+      "rep": 3,
+      "arm": "passthrough",
+      "seed": 3008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep3",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 836
+      }
+    },
+    {
+      "rep": 4,
+      "arm": "baseline",
+      "seed": 4008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep4",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 941
+      }
+    },
+    {
+      "rep": 4,
+      "arm": "field-aware",
+      "seed": 4008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep4",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 942
+      }
+    },
+    {
+      "rep": 4,
+      "arm": "passthrough",
+      "seed": 4008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep4",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 939
+      }
+    },
+    {
+      "rep": 5,
+      "arm": "baseline",
+      "seed": 5008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep5",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 883
+      }
+    },
+    {
+      "rep": 5,
+      "arm": "field-aware",
+      "seed": 5008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep5",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 934
+      }
+    },
+    {
+      "rep": 5,
+      "arm": "passthrough",
+      "seed": 5008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep5",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 930
+      }
+    },
+    {
+      "rep": 6,
+      "arm": "baseline",
+      "seed": 6008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep6",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 876
+      }
+    },
+    {
+      "rep": 6,
+      "arm": "field-aware",
+      "seed": 6008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep6",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 930
+      }
+    },
+    {
+      "rep": 6,
+      "arm": "passthrough",
+      "seed": 6008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep6",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 942
+      }
+    },
+    {
+      "rep": 7,
+      "arm": "baseline",
+      "seed": 7008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep7",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 936
+      }
+    },
+    {
+      "rep": 7,
+      "arm": "field-aware",
+      "seed": 7008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep7",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 954
+      }
+    },
+    {
+      "rep": 7,
+      "arm": "passthrough",
+      "seed": 7008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep7",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 927
+      }
+    },
+    {
+      "rep": 8,
+      "arm": "baseline",
+      "seed": 8008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep8",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 928
+      }
+    },
+    {
+      "rep": 8,
+      "arm": "field-aware",
+      "seed": 8008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep8",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 950
+      }
+    },
+    {
+      "rep": 8,
+      "arm": "passthrough",
+      "seed": 8008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep8",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 936
+      }
+    },
+    {
+      "rep": 9,
+      "arm": "baseline",
+      "seed": 9008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep9",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 916
+      }
+    },
+    {
+      "rep": 9,
+      "arm": "field-aware",
+      "seed": 9008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep9",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 956
+      }
+    },
+    {
+      "rep": 9,
+      "arm": "passthrough",
+      "seed": 9008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep9",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 912
+      }
+    },
+    {
+      "rep": 10,
+      "arm": "baseline",
+      "seed": 10008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep10",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 935
+      }
+    },
+    {
+      "rep": 10,
+      "arm": "field-aware",
+      "seed": 10008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep10",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 948
+      }
+    },
+    {
+      "rep": 10,
+      "arm": "passthrough",
+      "seed": 10008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep10",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 910
+      }
+    },
+    {
+      "rep": 11,
+      "arm": "baseline",
+      "seed": 11008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep11",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 904
+      }
+    },
+    {
+      "rep": 11,
+      "arm": "field-aware",
+      "seed": 11008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep11",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 917
+      }
+    },
+    {
+      "rep": 11,
+      "arm": "passthrough",
+      "seed": 11008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep11",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 880
+      }
+    },
+    {
+      "rep": 12,
+      "arm": "baseline",
+      "seed": 12008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep12",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 929
+      }
+    },
+    {
+      "rep": 12,
+      "arm": "field-aware",
+      "seed": 12008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep12",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 945
+      }
+    },
+    {
+      "rep": 12,
+      "arm": "passthrough",
+      "seed": 12008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep12",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 939
+      }
+    },
+    {
+      "rep": 13,
+      "arm": "baseline",
+      "seed": 13008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep13",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 935
+      }
+    },
+    {
+      "rep": 13,
+      "arm": "field-aware",
+      "seed": 13008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep13",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 936
+      }
+    },
+    {
+      "rep": 13,
+      "arm": "passthrough",
+      "seed": 13008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep13",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 937
+      }
+    },
+    {
+      "rep": 14,
+      "arm": "baseline",
+      "seed": 14008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep14",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 942
+      }
+    },
+    {
+      "rep": 14,
+      "arm": "field-aware",
+      "seed": 14008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep14",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 953
+      }
+    },
+    {
+      "rep": 14,
+      "arm": "passthrough",
+      "seed": 14008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep14",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 952
+      }
+    },
+    {
+      "rep": 15,
+      "arm": "baseline",
+      "seed": 15008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep15",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 951
+      }
+    },
+    {
+      "rep": 15,
+      "arm": "field-aware",
+      "seed": 15008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep15",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 976
+      }
+    },
+    {
+      "rep": 15,
+      "arm": "passthrough",
+      "seed": 15008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep15",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 959
+      }
+    },
+    {
+      "rep": 16,
+      "arm": "baseline",
+      "seed": 16008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep16",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 951
+      }
+    },
+    {
+      "rep": 16,
+      "arm": "field-aware",
+      "seed": 16008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep16",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 973
+      }
+    },
+    {
+      "rep": 16,
+      "arm": "passthrough",
+      "seed": 16008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep16",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 958
+      }
+    },
+    {
+      "rep": 17,
+      "arm": "baseline",
+      "seed": 17008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep17",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 958
+      }
+    },
+    {
+      "rep": 17,
+      "arm": "field-aware",
+      "seed": 17008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep17",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 980
+      }
+    },
+    {
+      "rep": 17,
+      "arm": "passthrough",
+      "seed": 17008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep17",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 956
+      }
+    },
+    {
+      "rep": 18,
+      "arm": "baseline",
+      "seed": 18008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep18",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 961
+      }
+    },
+    {
+      "rep": 18,
+      "arm": "field-aware",
+      "seed": 18008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep18",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 952
+      }
+    },
+    {
+      "rep": 18,
+      "arm": "passthrough",
+      "seed": 18008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep18",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 933
+      }
+    },
+    {
+      "rep": 19,
+      "arm": "baseline",
+      "seed": 19008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/baseline/rep19",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": null,
+          "source": "unset"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fuzzer": 950
+      }
+    },
+    {
+      "rep": 19,
+      "arm": "field-aware",
+      "seed": 19008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/field-aware/rep19",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "50",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 938
+      }
+    },
+    {
+      "rep": 19,
+      "arm": "passthrough",
+      "seed": 19008000,
+      "run_dir": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/passthrough/rep19",
+      "runner_exit": 0,
+      "targets": {
+        "mac_ul_sch": "mac_ul_sch_pdu_fa_fuzzer"
+      },
+      "parallel": 1,
+      "libfuzzer": {
+        "timeout": 5,
+        "rss_limit_mb": 2048,
+        "max_len": 4096,
+        "extra_args": [
+          "-len_control=100"
+        ]
+      },
+      "runtime_env": {
+        "OCUDU_MUTATE_FA_RATIO": {
+          "value": "0",
+          "source": "arm"
+        },
+        "OCUDU_MUTATE_MAC_SCHEMA": {
+          "value": null,
+          "source": "unset"
+        }
+      },
+      "max_segments": {
+        "mac_ul_sch_pdu_fa_fuzzer": 967
+      }
+    }
+  ],
+  "allow_salvaged": false,
+  "allow_empty_seeds": false,
+  "budget": {
+    "seconds": 120
+  },
+  "parallel_requested": 4,
+  "libfuzzer_requested": {
+    "timeout": 5,
+    "rss_limit_mb": 2048,
+    "max_len": 4096,
+    "len_control": 100
+  },
+  "seed_rule": {
+    "base_seed": 8000,
+    "rep_stride": 1000000,
+    "rep_seed": "base_seed + rep_stride * rep (same for every arm)",
+    "segment_seed": "rep_seed + segment index (libFuzzer -seed of each restart)"
+  },
+  "arm_env": {
+    "field-aware": {
+      "OCUDU_MUTATE_FA_RATIO": "50"
+    },
+    "passthrough": {
+      "OCUDU_MUTATE_FA_RATIO": "0"
+    }
+  },
+  "inherited_runtime_env": {},
+  "seed_corpora": {
+    "mac_ul_sch": {
+      "source": "/root/wt-m6-repro-main/corpus/mac/mac_ul_sch_pdu_fuzzer",
+      "snapshot": "/root/wt-m6-repro-main/out/m6-main/condA/m6-repro-mac-20261123-025856/seeds/0",
+      "sha256": "de2df358845a9c7ff0baf2c822ddda485aea8dc224a4dd5a05b643842cf5fa36",
+      "files": [
+        {
+          "name": "ccch48_lcid52.bin",
+          "sha256": "9085481a01897d5012c9760876fd7fdb37592cfaeefe9f891ef60e6913682f07"
+        },
+        {
+          "name": "ccch64_lcid0.bin",
+          "sha256": "eee1b4b9c07feafd2e0c2679d065e28fbebeaea3aba258d12eeb260acc04dab5"
+        },
+        {
+          "name": "crnti_lcid58.bin",
+          "sha256": "d92560cc1cf321b68fbc2a3fee1d4c1ad26aa1928445efe6471fed6fef02bf1a"
+        },
+        {
+          "name": "long_bsr_lcid62_f0_l2.bin",
+          "sha256": "e7569523fdbb9c9a9584aa7c8126b9f17a15cf162d169f58f245383f9ac594c8"
+        },
+        {
+          "name": "long_trunc_bsr_lcid60_f0_l1.bin",
+          "sha256": "cfd96d63eaaf85ba3a102a6e37b9a57bcfe7d5f5512208c447c25ee7642f4512"
+        },
+        {
+          "name": "multi_crnti_sbsr_pad.bin",
+          "sha256": "90178f46ec2cf3dfafa43938edf4b15beed2a7666c6511cc4c09c8bd652ea06d"
+        },
+        {
+          "name": "padding_lcid63.bin",
+          "sha256": "708f0585f4b9bf3a2bf06b9b49c9654573dd4c5e8df4bb40603d0d57a9168fde"
+        },
+        {
+          "name": "sdu_lcid1_f0_l3.bin",
+          "sha256": "8bcd45cfddee13fae6d1ba8de6771b5aba6e31e69bc6751edb7a1163d9731d24"
+        },
+        {
+          "name": "sdu_lcid3_f1_l16.bin",
+          "sha256": "ad80b7a7d852fcb575132820e13f00337fd4872be48205f25ab5e12deced628d"
+        },
+        {
+          "name": "se_phr_lcid57.bin",
+          "sha256": "062f9a3becf369532c2ef9b7f500530b9f192c0d38318b8c9856735ca992598f"
+        },
+        {
+          "name": "short_bsr_lcid61.bin",
+          "sha256": "d3dbb66b3819715e232ef430009860791b482d527381ef14b8edfbb5b1bd7701"
+        },
+        {
+          "name": "short_trunc_bsr_lcid59.bin",
+          "sha256": "61e8522eff3a5e137aedfe2299df91d6cf750d7fed113b0d70204c88ba9db4aa"
+        },
+        {
+          "name": "ta_report_lcid44.bin",
+          "sha256": "08d7ad253fa0f314139e66f33bbdee48c783c39d1784be6f59338da8fe9b2deb"
+        }
+      ]
+    }
+  },
+  "coverage_targets": {},
+  "custom_mutator_checks": {
+    "mac_ul_sch_pdu_fuzzer": "ok: custom mutator absent",
+    "mac_ul_sch_pdu_fa_fuzzer": "ok: custom mutator present"
+  },
+  "empty_seed_targets": [],
+  "engine_default_differs": [],
+  "effective": {
+    "parallel": 1,
+    "libfuzzer": {
+      "timeout": 5,
+      "rss_limit_mb": 2048,
+      "max_len": 4096,
+      "extra_args": [
+        "-len_control=100"
+      ]
+    }
+  },
+  "finished_at": "2026-11-23T04:58:04+00:00"
+}
