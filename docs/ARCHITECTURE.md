@@ -46,7 +46,7 @@ flowchart LR
 `harness/common/targets.json`은 공식 타깃 7개(id·layer·sn_bits·base·field_aware 이름)의 **유일한 목록**이다. CMake(`cmake/targets.cmake`)와 러너(`runner/experiment_configs.py`)가 같은 파일을 읽는다.
 등록 헬퍼는 3개다: `ocudu_fuzz_add_harness`, `ocudu_fuzz_add_field_aware`(링크 때 `LLVMFuzzerCustomMutator`가 없으면 실패), `ocudu_fuzz_add_harness_pair`.
 
-**기본 빌드 = fuzzer 14개(MAC 1쌍 + RLC 6쌍, 각 쌍은 baseline + FA) + `r1_contract_probe` 1개 = manifest 15줄.**
+**기본 빌드 = fuzzer 14개(MAC 1쌍 + RLC 6쌍, 각 쌍은 baseline + FA) + `r1_contract_probe` 1개 = manifest 항목 15개(헤더 1줄 별도).**
 `OCUDU_FUZZ_EXTRA_LAYERS="<dir>;<dir>"`로 아래 4절의 ②~④ 하니스를 추가로 빌드한다(manifest layer = `extra:<폴더명>`).
 
 ## 4. 하니스 — `harness/`
@@ -97,6 +97,7 @@ H1 진입점 · H2 입력 1개 = PDU 1개(국면2는 이벤트 시퀀스) · H4 
 - **stack_hash** = `sha1(kind | 상위 프레임 3개)` 앞 16자리. 프레임은 `LLVMFuzzerTestOneInput` 위쪽에서 sanitizer·런타임 프레임을 뺀 `함수@파일:줄`이다. 같은 hash = 같은 크래시로 묶는다.
 - **알려진 크래시**: `known_signatures.json`의 `frames_all`이 상위 프레임에 모두 있으면 `known:<id>`로 표시하고 신규 집계에서 뺀다. kind는 비교하지 않는다(ASan과 UBSan이 같은 결함을 다르게 보고할 수 있어서).
 - `minimize.py`: 크래시 입력을 줄이고 stack_hash가 그대로인지 확인한다.
+- 한계: 리포트가 첫 줄만 찍히고 끊기면(스택 없음) 프레임이 비어 known 매칭이 안 되고 `NEW candidate`로 집계된다. 그 입력을 `triage.py repro`로 따로 돌리면 정상 분류된다(2026-12-06 재현성 검증). 알려진 크래시가 반복되는 기본 빌드로 퍼징할 때 생겼다.
 
 ### triage 사다리
 ①발견(sanitizer) ②재현(3/3 + stack_hash) ③원인(코드 근거) ④도달성(악성 UE가 실제로 보낼 수 있는가) ⑤영향. "취약점"이라는 말은 ⑤ 이후에만 쓴다.
@@ -120,4 +121,4 @@ H1 진입점 · H2 입력 1개 = PDU 1개(국면2는 이벤트 시퀀스) · H4 
 | oracle | `oracle/test_*.py` | 통과 |
 | runner | `runner/test_*.py` (`runner/` 안에서 실행) | 통과 |
 | 스키마·분석 도구 | `schemas/tools/check_rlc_schema.py`, `eval/coverage-map`·`eval/deep-coverage` 테스트 | 통과 |
-| OCUDU 포함 전체 빌드·실행·decode_lbsr 재현 | clean clone 재현성 검증 (WSL) | 진행 중 |
+| OCUDU 포함 전체 빌드·실행·decode_lbsr 재현 | clean clone에서 README 절차 그대로 (WSL2, 2026-12-06) | 빌드 ✅(기본 170초·extra 203초), decode_lbsr sig-a·sig-b 3/3 + known 매칭 ✅. 기본 빌드로 60초 퍼징하면 크래시 리포트가 끊긴 segment가 `NEW candidate`로 잡힘 → 퍼징은 skip-known 빌드로 하도록 README 수정. [기록](reports/repro-check-2026-12-06.md) |
