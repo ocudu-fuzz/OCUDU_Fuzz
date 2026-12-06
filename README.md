@@ -46,17 +46,22 @@ OCUDU_FUZZ_EXTRA_LAYERS="$PWD/harness/rlc/um_rx_seq;$PWD/harness/rlc/am_rx_seq;$
   BUILD_DIR=build/extra ./scripts/build.sh
 ```
 
-실행:
+퍼징 실행은 공식 실험(M4·M6 축1)과 같이 **알려진 크래시를 건너뛰는 빌드**로 한다. 기본 빌드는 decode_lbsr 크래시가 실행 직후 반복돼 재시작만 되풀이한다.
 
 ```bash
-python3 runner/run.py --targets all --time 600                                 # 공식 14개, 타깃당 600초
-python3 runner/experiment.py runner/experiments/m6-axis1.json                   # baseline vs FA 반복 실험
-python3 oracle/triage.py --help                                                 # 크래시 분류·재현
+OCUDU_FUZZ_SKIP_KNOWN=1 REQUIRE_FIELD_AWARE=ON BUILD_DIR=build/campaign ./scripts/build.sh
+python3 runner/run.py --build-dir build/campaign --targets all --time 600                     # 공식 14개, 타깃당 600초
+python3 runner/experiment.py runner/experiments/m6-axis1.json --build-dir build/campaign     # baseline vs FA 반복 실험
 ```
 
-알려진 크래시 재현(decode_lbsr, `oracle/known_signatures.json`의 MAC-LBSR-A): 기본 빌드(`OCUDU_FUZZ_SKIP_KNOWN` 미설정)에서
-`printf '\x3e\x00' > /tmp/lbsr.bin && ./build/fuzz/harnesses/mac_ul_sch_pdu_fuzzer /tmp/lbsr.bin`.
-재현 입력과 설명은 [`findings/20261018-mac-decode_lbsr/`](findings/20261018-mac-decode_lbsr/).
+알려진 크래시 재현(decode_lbsr, MAC-LBSR-A/B)은 기본 빌드(`OCUDU_FUZZ_SKIP_KNOWN` 미설정)로 한다. `triage.py repro`가 sanitizer 설정(`oracle/sanitizer.env`)을 적용해 실행하고 분류까지 한다.
+
+```bash
+python3 oracle/triage.py repro --binary build/fuzz/harnesses/mac_ul_sch_pdu_fuzzer --input findings/20261018-mac-decode_lbsr/sig-a.bin   # → known: MAC-LBSR-A
+python3 oracle/triage.py repro --binary build/fuzz/harnesses/mac_ul_sch_pdu_fuzzer --input findings/20261018-mac-decode_lbsr/sig-b.bin   # → known: MAC-LBSR-B
+```
+
+재현 입력과 설명은 [`findings/20261018-mac-decode_lbsr/`](findings/20261018-mac-decode_lbsr/). clean clone에서 이 절을 따라 한 기록은 [docs/reports/repro-check-2026-12-06.md](docs/reports/repro-check-2026-12-06.md).
 
 ---
 

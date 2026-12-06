@@ -20,5 +20,6 @@
 | [mac-deepening-campaign.md](reports/mac-deepening-campaign.md) | 심화 퍼징 캠페인 결과 |
 | [rlc-entrypoints.md](reports/rlc-entrypoints.md) | RLC 진입점·호출자 확인 |
 | [rlc-ts38322-notes.md](reports/rlc-ts38322-notes.md) | TS 38.322 표준 독해와 검증 기준 |
+| [repro-check-2026-12-06.md](reports/repro-check-2026-12-06.md) | clean clone에서 README 빌드·실행·재현 절차를 따라 한 검증 기록 |
 
 평가 설계·결과와 분석 도구는 [`eval/`](../eval/), 크래시 재현 케이스는 [`findings/`](../findings/)에 있다.

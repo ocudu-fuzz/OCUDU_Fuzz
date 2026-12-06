@@ -16,15 +16,17 @@
 
 ## 재현
 
-기본 빌드(`OCUDU_FUZZ_SKIP_KNOWN` 미설정)에서:
+기본 빌드(`OCUDU_FUZZ_SKIP_KNOWN` 미설정)에서. `triage.py repro`는 `oracle/sanitizer.env`를 적용해 실행하고 분류한다(종료코드 86, `known:MAC-LBSR-A` / `known:MAC-LBSR-B`).
 
 ```bash
 ./scripts/build.sh
-./build/fuzz/harnesses/mac_ul_sch_pdu_fuzzer findings/20261018-mac-decode_lbsr/sig-a.bin
-./build/fuzz/harnesses/mac_ul_sch_pdu_fuzzer findings/20261018-mac-decode_lbsr/sig-b.bin
+python3 oracle/triage.py repro --binary build/fuzz/harnesses/mac_ul_sch_pdu_fuzzer --input findings/20261018-mac-decode_lbsr/sig-a.bin
+python3 oracle/triage.py repro --binary build/fuzz/harnesses/mac_ul_sch_pdu_fuzzer --input findings/20261018-mac-decode_lbsr/sig-b.bin
 ```
 
-분류까지 보려면 `python3 oracle/triage.py repro --binary build/fuzz/harnesses/mac_ul_sch_pdu_fuzzer --input findings/20261018-mac-decode_lbsr/sig-a.bin`.
+바이너리를 직접 실행해도(`./build/fuzz/harnesses/mac_ul_sch_pdu_fuzzer <입력>`) 크래시는 나지만, sanitizer.env를 적용하지 않으면 종료코드가 1이다.
+clean clone 검증(2026-12-06)에서 sig-a·sig-b 모두 3/3 크래시, triage 매칭 확인: [docs/reports/repro-check-2026-12-06.md](../../docs/reports/repro-check-2026-12-06.md).
+MAC-LBSR-B의 `decode_lbsr` 프레임은 심볼화 결과에서 `ul_bsr.cpp:0`으로 나온다(소스상 위치는 :112). 그래서 known 목록은 이 프레임을 줄 번호 없이 매칭한다.
 ASan+UBSan 빌드에서는 `ubsan:member-call-on-null-pointer`로, ASan 단독 빌드에서는 ASan 리포트로 나온다. 알려진 크래시 매칭은 kind가 아니라 프레임으로 한다.
 
 ## 근거
