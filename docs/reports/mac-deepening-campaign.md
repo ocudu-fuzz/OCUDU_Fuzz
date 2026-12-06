@@ -2,6 +2,7 @@
 
 > MAC. `run_deepening_campaign.sh`로 심화 타깃 7개 + 차등 오라클을 한 번에 실행(로컬 WSL2, fork=14, 타깃당 ~67분).
 > 빌드 `ASSERT_LEVEL=NORMAL`(OCUDU 자체 ocudu_assert 오라클) + ASan/UBSan. 타깃은 main 머지된 하니스(am_rx_seq·am_tx_seq·um_rx_seq)의 빌드플래그 변형(sn12/sn18/noo2 등).
+> 캠페인 스크립트(`harness/rlc/run_deepening_campaign.sh`, `campaign_status.sh`)와 변형 타깃의 CMake·하니스 변경은 main에 합치지 않았고, 태그 [`archive/deepening-campaign`](https://github.com/ocudu-fuzz/OCUDU_Fuzz/tree/archive/deepening-campaign)(`3e3e268`, 2026-11-23)에 보관했다. 로컬 WSL 실행이라 공식 실험(M4·M6)과는 구분한다.
 
 ## 실행 타깃과 결과 [사실]
 | 타깃 | 크래시 | 판정 |
