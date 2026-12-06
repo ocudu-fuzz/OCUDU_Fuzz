@@ -1,4 +1,4 @@
-# RLC AM STATUS + TX 엔티티 하니스 (going-deeper b, R1 작성 · R3 리뷰 대상)
+# RLC AM STATUS + TX 엔티티 하니스 (going-deeper b, 인프라 작성 · RLC 리뷰 대상)
 
 `rlc_am_status_tx_fuzzer` — RLC AM PDU 1개를 파서가 아니라 **실제 수신 진입** `rlc_rx_am_entity::handle_pdu`에
 넣고, **실제 `rlc_tx_am_entity`**를 status_handler로 연결해서, 제어(STATUS) PDU가 TX의 ACK/NACK 처리·재전송·poll

@@ -1,6 +1,6 @@
 # harness/rlc/am_rx_seq — 다중 PDU AM RX 재조립 + STATUS 하니스
 
-작성: R2 (going-deeper / M5). **리뷰: R3 (harness/rlc 소유자).** 대상: OCUDU `ef6f83ce1c` 원본 핀.
+작성: MAC (going-deeper / M5). **리뷰: RLC (harness/rlc 소유자).** 대상: OCUDU `ef6f83ce1c` 원본 핀.
 `um_rx_seq`의 형제 — 같은 TLV 시퀀스 프레이밍, AM RX 엔티티(STATUS 생성 + status-prohibit 타이머) 대상.
 
 ## um_rx_seq와의 차이
@@ -35,7 +35,7 @@ O2는 알려진 관찰이라 캠페인을 금방 지배한다. 신규 버그를 
 # dedup(stack_hash)이 O2 abort 1개로 접으므로 fork 모드로 그냥 돌려도 됨
 ```
 
-## triage 선 (R2 규율)
+## triage 선 (MAC 규율)
 O2 탐지 = ①발견 ②재현(결정적)까지. SO 16비트 겹침이 원인 입구. ④도달성 ⑤影響은 미확정 — 넘지 않음.
 
 ## 파일

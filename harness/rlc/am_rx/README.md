@@ -1,6 +1,6 @@
 # harness/rlc/am_rx — 단일 PDU RLC AM RX 엔티티 하니스
 
-작성: R1 (going-deeper (b), 트랙 ② 단일 PDU 심화). **리뷰: R3 (harness/rlc 주인).**
+작성: 인프라 (going-deeper (b), 트랙 ② 단일 PDU 심화). **리뷰: RLC (harness/rlc 주인).**
 대상: OCUDU `ef6f83ce` 원본 핀(수정 없음). 상태: 비공식. `targets.json`, 공식 실험, 기본 빌드, `r3_rlc_fuzzers`에 넣지 않는다.
 줄 번호는 `third_party/ocudu/` 기준이다.
 
@@ -82,7 +82,7 @@ python3 runner/run.py --build-dir build/am-rx-fuzz --targets rlc_am_rx_sn12_fuzz
   --time 60 --seed-dir /tmp/am-rx-seeds --timeout 5 --rss-limit-mb 2048 --max-len 4096 --libfuzzer-arg=-len_control=100
 ```
 
-## 측정 결과 (비공식, R1 Docker, 2026-11-16~17, main `f74d43b` + 이 폴더)
+## 측정 결과 (비공식, 공식 Docker 머신, 2026-11-16~17, main `f74d43b` + 이 폴더)
 
 | 항목 | `rlc_am_rx_sn12_fuzzer` | `rlc_am_rx_sn18_fuzzer` |
 |---|---|---|

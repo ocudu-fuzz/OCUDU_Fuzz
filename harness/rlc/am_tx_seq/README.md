@@ -1,4 +1,4 @@
-# rlc_am_tx_seq — AM TX retransmission-state harness (R2)
+# rlc_am_tx_seq — AM TX retransmission-state harness (MAC)
 
 ## What this reaches that the RX harnesses don't
 
@@ -70,5 +70,5 @@ To measure coverage: `BUILD_MODE=coverage OCUDU_FUZZ_EXTRA_LAYERS=... ./scripts/
 through `build/coverage/harnesses/rlc_am_tx_seq_sn12_fuzzer -runs=0 <corpus>`, then `llvm-profdata merge` +
 `llvm-cov report` scoped to `rlc_tx_am_entity.cpp`.
 
-Scope: OCUDU is read-only (pin ef6f83ce). `harness/rlc` is R3-owned; `targets.json` registration is
+Scope: OCUDU is read-only (pin ef6f83ce). `harness/rlc` is RLC-owned; `targets.json` registration is
 **propose-only**. New crash → stop at reproduction fact (3/3 + stack_hash); do not exceed the triage ladder.

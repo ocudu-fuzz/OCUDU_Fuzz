@@ -33,4 +33,4 @@ python3 harness/rlc/check_runtime.py --build-dir build/fuzz \
 - RLC FA 6개와 MAC FA를 포함한 14개 바이너리·H11·실험 조건 검증 후 공식 머신에서 두 arm을 함께 실행해야 함.
 - 기존 W3 600,000회 결과는 과거 기본 하니스 검사이며 새 M4 비교의 baseline으로 재사용하지 않음.
 
-- 직접 수행한 검사 범위와 결과는 [2026-10-28 시드 검증 기록](../../docs/roles/R3-rlc/seed-corpus-validation-2026-10-28.md)에 정리함.
+- 직접 수행한 검사 범위와 결과는 [2026-10-28 시드 검증 기록](../../docs/archive/rlc/seed-corpus-validation-2026-10-28.md)에 정리함.

@@ -1,8 +1,6 @@
 # coverage 기준선 (2026-10-12, MAC 행은 2026-10-31 재측정)
 
-주인: R1 · M2 "coverage 기준선 (llvm-cov, MAC/RLC 한정)" · W5 "MAC 노이즈·coverage 재측정"
-
-R4 지표 정의의 Coverage = "line/branch/function, llvm-cov 기준, MAC/RLC 대상 파일 한정". 이 값을 재는 도구와 첫 기준값.
+평가 지표 정의의 Coverage = "line/branch/function, llvm-cov 기준, MAC/RLC 대상 파일 한정". 이 값을 재는 도구와 첫 기준값.
 
 ## 재는 방법
 
@@ -21,8 +19,8 @@ python3 runner/coverage.py --run-dir out/runs/<run_id> --html   # 파일별 HTML
 
 ## 기준값
 
-시드 = 노이즈 기준선과 같은 시드(RLC: R3 합성 시드, MAC: 커밋된 `corpus/mac/mac_ul_sch_pdu_fuzzer/` 13개). 600초 = libFuzzer 기본 mutation 으로 600초 퍼징한 뒤 corpus (`oracle/noise-baseline.md` 와 같은 실행).
-RLC 6행은 2026-10-12, MAC 2행은 2026-10-31 (main `878f34d`, R2 `mac_ul_sch_pdu_fuzzer`, OCUDU `ef6f83ce`) 측정. MAC 행의 마지막 열은 coverage 재실행 입력 = 그 run 의 corpus 폴더 파일 수다 (시드 → 600초 입력). 10-31 확인: 기본 894개·skip 291개 모두 커밋된 시드 13개(이름·내용 일치)를 포함한다. RLC 행(10-12)의 기존 corpus 열 의미는 바꾸지 않았다.
+시드 = 노이즈 기준선과 같은 시드(RLC: RLC 합성 시드, MAC: 커밋된 `corpus/mac/mac_ul_sch_pdu_fuzzer/` 13개). 600초 = libFuzzer 기본 mutation 으로 600초 퍼징한 뒤 corpus (`oracle/noise-baseline.md` 와 같은 실행).
+RLC 6행은 2026-10-12, MAC 2행은 2026-10-31 (main `878f34d`, MAC `mac_ul_sch_pdu_fuzzer`, OCUDU `ef6f83ce`) 측정. MAC 행의 마지막 열은 coverage 재실행 입력 = 그 run 의 corpus 폴더 파일 수다 (시드 → 600초 입력). 10-31 확인: 기본 894개·skip 291개 모두 커밋된 시드 13개(이름·내용 일치)를 포함한다. RLC 행(10-12)의 기존 corpus 열 의미는 바꾸지 않았다.
 
 | 타깃 | 범위 파일 | line 시드 → 600초 | branch 시드 → 600초 | function 시드 → 600초 | corpus |
 |---|---|---|---|---|---|
@@ -48,11 +46,11 @@ RLC 6행은 2026-10-12, MAC 2행은 2026-10-31 (main `878f34d`, R2 `mac_ul_sch_p
 ## 읽는 법
 
 - **RLC data 파서(UM/AM)는 시드만으로 거의 포화.** 대상 함수(`rlc_*_read_data_pdu_header`) 자체는 작고, 분모의 나머지는 같은 헤더의 쓰이지 않는 함수다.
-  field-aware 와 baseline 의 차이가 coverage 로는 거의 안 보일 가능성이 크다 → 이 타깃은 **valid ratio·crash 쪽 지표가 더 중요**(R4 참고).
+  field-aware 와 baseline 의 차이가 coverage 로는 거의 안 보일 가능성이 크다 → 이 타깃은 **valid ratio·crash 쪽 지표가 더 중요**(평가 참고).
 - **RLC STATUS 와 MAC 은 퍼징으로 늘어난다.** branch 기준 STATUS +14.5%p, MAC +11.8%p (48.7 → 60.5). 비교 실험에서 coverage 차이를 보기 좋은 타깃.
   MAC 의 증가폭은 10-12 임시 하니스 때(+32.2%p)보다 작다. 시드(3개 → 13개)만으로 시작점이 이미 높고 (line 64.6%, branch 48.7%; 이전 30.9%, 28.3%) 600초 끝값은 branch 60.5% 로 같기 때문이다.
 - **MAC skip 여부는 MAC 파일 범위 coverage 를 바꾸지 않았다** (10분 기준, 기본·skip 모두 216/274 line, 92/152 branch, 26/40 function). libFuzzer `cov` 222 vs 241 차이는 이 표의 범위(lib/mac 파일별 수치)에는 나타나지 않았다. 차이의 위치는 확인하지 않았다.
   파일별 branch (600초): `ul_bsr.cpp` 14/30, `ul_phr.h` 10/22, `lcid_ul_sch.h` 45/56, `mac_ul_sch_pdu.cpp` 22/24, `mac_ul_sch_pdu.h` 1/2, `ul_bsr.h` 0/6, `ul_ta_report.h` 0/12 (기본·skip 동일).
 - libFuzzer 의 `cov:` 숫자(edge, 전체 바이너리)와 이 표(llvm-cov, MAC/RLC 파일만)는 다른 지표다. 발표·비교에는 이 표를 쓴다.
 
-MAC 행은 R2 하니스(`mac_ul_sch_pdu_fuzzer`)로 2026-10-31 에 다시 쟀다 (`oracle/noise-baseline.md` 판정 규칙 6). MAC 하니스·skip 정책·OCUDU 기준 커밋이 바뀌면 다시 잰다.
+MAC 행은 MAC 하니스(`mac_ul_sch_pdu_fuzzer`)로 2026-10-31 에 다시 쟀다 (`oracle/noise-baseline.md` 판정 규칙 6). MAC 하니스·skip 정책·OCUDU 기준 커밋이 바뀌면 다시 잰다.

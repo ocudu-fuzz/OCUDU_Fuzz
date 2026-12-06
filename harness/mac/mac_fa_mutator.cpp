@@ -7,7 +7,7 @@
 ///   OCUDU_MUTATE_MAC_SCHEMA_DEFAULT(CMake가 repo 루트 기준 절대경로로 정의).
 /// 로드 실패 시 **조용한 fallback 금지**: stderr 에러 출력 후 abort(). 성공 시 1회 경로+sha256(앞12) 출력.
 ///
-/// FA 기본 동작 = v1(순수 field-aware). blend는 env OCUDU_MUTATE_FA_RATIO(0~100) opt-in(기본 100). (P11 전 FA arm=v1)
+/// FA 기본 동작 = blend 50%(D25, P11): 호출의 50%는 field-aware, 50%는 libFuzzer 기본 변형. env OCUDU_MUTATE_FA_RATIO(0~100)로 덮어쓰기 (0=passthrough, 100=순수 v1).
 /// NB: count_mutation은 현재 mutation/common 자체 카운터. #42(harness_common) 머지 시 ocudu_fuzz::count_mutation으로 일원화(D21).
 #include "ocudu_mutate_mac/mac_resolve.h"
 #include "ocudu_mutate/mutate.h"

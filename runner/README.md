@@ -1,16 +1,14 @@
 # runner
 
-주인: R1
-
 배치 실행·로그 수집. 하니스↔러너 계약(입력 주입·로그 포맷·종료코드) → [docs/contracts/harness-runner.md](../docs/contracts/harness-runner.md)
 
 | 파일 | 용도 |
 |---|---|
 | `run.py` | 하니스들을 시간 예산만큼 병렬 실행, 크래시 후 재시작, run record(JSONL)·요약 기록 |
 | `selftest.sh` | `r1_contract_probe` 로 종료코드·분류가 계약과 같은지 확인 (빌드 후 매번) |
-| `experiment.py` | R4 축1 비교 실험: 비교군(baseline / field-aware) × N회 반복, 같은 seed·예산, 비교군 순차 실행 |
+| `experiment.py` | 평가 축1 비교 실험: 비교군(baseline / field-aware) × N회 반복, 같은 seed·예산, 비교군 순차 실행 |
 | `experiments/*.json` | 실험 설정 (`m4-prelim.json` = M4 예비 타깃·arm 당 600초 × 1회(baseline·field-aware), `m6-axis1.json` = M6 타깃·arm 당 600초 × 5회(baseline·field-aware); 시간 예산) |
-| `metrics.py` | 지표 수집기: R4 지표(valid ratio, exec/s, coverage, unique crash, 첫 crash 시간, baseline delta) → json/csv/md. [설명](metrics.md) |
+| `metrics.py` | 지표 수집기: 평가 지표(valid ratio, exec/s, coverage, unique crash, 첫 crash 시간, baseline delta) → json/csv/md. [설명](metrics.md) |
 | `coverage.py` | corpus 를 coverage 빌드로 재실행 → llvm-cov line/branch/function (MAC/RLC 파일 한정) |
 | [`coverage-baseline.md`](coverage-baseline.md) | 2026-10-12 coverage 기준값 |
 
@@ -21,7 +19,7 @@
 ./runner/selftest.sh
 python3 runner/run.py --targets all --time 600                  # 모든 *_fuzzer(FA 포함), 타깃당 10분. 비교 실험은 experiment.py
 python3 runner/run.py --targets rlc_um_data_sn6_fuzzer --time 60 --seed-dir /tmp/seeds
-python3 runner/run.py --targets rlc_um_data_sn6_fuzzer rlc_am_status_sn12_fuzzer --runs 10000 --mode baseline  # 케이스 예산 (R4 '케이스 수')
+python3 runner/run.py --targets rlc_um_data_sn6_fuzzer rlc_am_status_sn12_fuzzer --runs 10000 --mode baseline  # 케이스 예산 (평가 '케이스 수')
 python3 runner/experiment.py runner/experiments/m4-prelim.json --seed-dir /path/to/seeds --coverage  # baseline + field-aware 600초 × 1회 + coverage (두 arm 한 실험; --arms baseline 은 사전 점검용; 시드 위치 지정 필요, 아래 "시간 예산 실험")
 python3 runner/run.py --help
 ```
@@ -86,7 +84,7 @@ WSL2 처럼 리포트 도중 멈추는 환경에서는 `oracle/noise_baseline.py
 정확한 디렉터리를 읽고 초기 corpus 해시를 각 record에 남긴다. 실험은 해시가 다르면 실패한다.
 coverage의 타깃 누락·빈 corpus는 종료 코드 2이며, 성공 코드가 반환돼도 필수 측정값이 없으면 실험은 실패한다.
 
-결정 필요(R4): 최종 coverage 재실행 바이너리와 대상 파일 범위. (타깃 병렬도는 D18 ③ 으로 4 고정, 아래 "시간 예산 실험")
+결정 필요(평가): 최종 coverage 재실행 바이너리와 대상 파일 범위. (타깃 병렬도는 D18 ③ 으로 4 고정, 아래 "시간 예산 실험")
 
 ## 시간 예산 실험 (m4-prelim / m6-axis1)
 
@@ -104,7 +102,7 @@ python3 runner/experiment.py <exp.json> --allow-empty-seeds   # 스모크 테스
 
 **seed 규칙.** rep k 의 `--seed` = `base_seed + seed_stride × k` (모든 arm 동일), 재시작 n 번째 segment 의 libFuzzer
 `-seed` = rep seed + n. 기본 `seed_stride` 는 1,000,000 으로, 600초 MAC 캠페인의 재시작 수(~3,600)보다 훨씬 커서 rep 사이
-seed 범위가 겹치지 않는다(재시작 수 ~3,600 은 R1 임시 MAC 하니스, known 크래시 skip OFF 로 잰 `oracle/noise-baseline.md` 값; 한 타깃의 segment 수가 stride 를 넘으면 실험 실패: segment n 은 seed+n 을 쓰므로 N 개 segment 는 seed+N-1 까지 닿고 N > stride 일 때만 다음 rep 와 겹침). **2026-10-23 이전에는 stride 가 1,000 이었다** — 그때의
+seed 범위가 겹치지 않는다(재시작 수 ~3,600 은 인프라 임시 MAC 하니스, known 크래시 skip OFF 로 잰 `oracle/noise-baseline.md` 값; 한 타깃의 segment 수가 stride 를 넘으면 실험 실패: segment n 은 seed+n 을 쓰므로 N 개 segment 는 seed+N-1 까지 닿고 N > stride 일 때만 다음 rep 와 겹침). **2026-10-23 이전에는 stride 가 1,000 이었다** — 그때의
 기록은 MAC 재시작이 1,000 번을 넘으면 다음 rep 의 seed 와 겹칠 수 있었고, 같은 `base_seed`/rep 번호라도 새 규칙과 seed 값이 다르다.
 
 **선택 키(값이 없으면 현재 동작 그대로).** 실험 JSON 에 `"parallel": N` 과 `"libfuzzer": {"timeout", "rss_limit_mb", "max_len",
@@ -142,7 +140,7 @@ FA `-len_control=100` 과 baseline 미지정 → `lim` 이 460, 468/476, 484 …
   `skip_known=ON|OFF` (`OCUDU_FUZZ_SKIP_KNOWN` 이 **정의돼 있으면** 값이 `0` 이어도 ON — `harness/mac/CMakeLists.txt` 의 `if(DEFINED ENV{…})` 와 같은 규칙),
   `skip_known_env=<빌드 때 본 원래 값>|unset`, `mac_schema_default=<MAC FA 바이너리(mac_ul_sch_pdu_fa_fuzzer)에 컴파일된 기본 스키마 절대경로>`,
   `schema_sha256.<파일명>=<sha256 전체>` (`schemas/*.json` 전부). 줄 생성은 `scripts/fa_build_info.sh` 의 `print_skip_known`·`print_schema_info`.
-  캠페인은 두 arm 모두 `OCUDU_FUZZ_SKIP_KNOWN=1 ./scripts/build.sh` 로 빌드한다(D18 ⑨, R4 요청 #51). 이 줄이 없는 예전 빌드의 `run.json` 에는 `skip_known` 키가 없다.
+  캠페인은 두 arm 모두 `OCUDU_FUZZ_SKIP_KNOWN=1 ./scripts/build.sh` 로 빌드한다(D18 ⑨, 평가 요청 #51). 이 줄이 없는 예전 빌드의 `run.json` 에는 `skip_known` 키가 없다.
 - `host.aslr`: `{randomize_va_space: 0|1|2|null, addr_no_randomize: true|false|null}` — `/proc/sys/kernel/randomize_va_space` 값과, 러너 프로세스가
   `ADDR_NO_RANDOMIZE` personality(예: `setarch -R`)로 실행 중인지(`/proc/self/personality`; 타깃이 상속함). 읽지 못하면 `null`. 바꾸거나 강제하지 않는다.
 - 스키마 해시는 **빌드 시점** 값이고 레이어마다 의미가 다르다.
@@ -154,9 +152,9 @@ FA `-len_control=100` 과 baseline 미지정 → `lim` 이 460, 468/476, 484 …
 - `build_info`·`host.aslr` 는 `experiment.json`·`metrics.md` 에 따로 복사·표기하지 않는다(필요하면 `run.json` 을 볼 것). `runtime_env` 는 run 마다 `experiment.json` 의 `runs[]` 에 복사하지만 `metrics.md` 에는 표기하지 않는다.
 
 **예상 소요 (계산값, 실측 아님).** 예산은 타깃당 600초이고 arm·rep 은 순차, arm 안의 타깃은 병렬이다. 병렬도 P 일 때 한 arm·rep 은
-약 ⌈7/P⌉ × 10분(+ 종료 여유 최대 30초). R4 문서의 140분/700분은 타깃까지 순차(P=1)일 때 값이다.
+약 ⌈7/P⌉ × 10분(+ 종료 여유 최대 30초). 평가 문서의 140분/700분은 타깃까지 순차(P=1)일 때 값이다.
 
-| 실험 | P=1 (R4 문서 가정) | P=4 (D18 고정) | P=7 (CPU ≥14개 기본값) |
+| 실험 | P=1 (평가 문서 가정) | P=4 (D18 고정) | P=7 (CPU ≥14개 기본값) |
 |---|---|---|---|
 | M4 baseline 만 (사전 점검, `--arms baseline`) | 70분 | 20분 | 10분 |
 | M4 두 arm (D24: baseline + FA) | 140분 | 40분 | 20분 |

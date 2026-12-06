@@ -1,8 +1,8 @@
-# M4 공식 실행 메모 (R1, 2026-10-31) — run.json 에 자동 기록되지 않는 항목 (D26 수동 기록)
-- 실행: R1 Docker (컨테이너 ocudu_gnb), 실행자 R1. 시작 2026-10-31 16:44:19 KST
+# M4 공식 실행 메모 (인프라, 2026-10-31) — run.json 에 자동 기록되지 않는 항목 (D26 수동 기록)
+- 실행: 공식 Docker 머신 (컨테이너 ocudu_gnb), 실행자 인프라. 시작 2026-10-31 16:44:19 KST
 - 코드: main 878f34da9de987ca4de0c803a19a0491f1e687e7 (D26 기준 8fca3b4 와 코드 동일, 차이는 docs/decision-log.md 뿐). OCUDU ef6f83ce
 - 빌드: OCUDU_FUZZ_SKIP_KNOWN=1 REQUIRE_FIELD_AWARE=ON ./scripts/build.sh (fuzz·coverage), BUILD_DIR=build/m4-878f34d/{fuzz,coverage}. cmake: "known-crash skip ON (base+FA)"
-- FA 비율: EXP1 OCUDU_MUTATE_FA_RATIO=50 명시 export → 라벨 "FA 비율 50(혼합)" (D25). EXP2 OCUDU_MUTATE_FA_RATIO=0 → 라벨 "FA 비율 0(passthrough 근사)" (R4 #27). 실제 env 는 exp*.log 의 "--- env" 블록
+- FA 비율: EXP1 OCUDU_MUTATE_FA_RATIO=50 명시 export → 라벨 "FA 비율 50(혼합)" (D25). EXP2 OCUDU_MUTATE_FA_RATIO=0 → 라벨 "FA 비율 0(passthrough 근사)" (평가 #27). 실제 env 는 exp*.log 의 "--- env" 블록
 - fallback_ratio: 이번 배치 FA run 은 "fallback 미집계" (D26; mutator 가 공용 count_mutation 미호출)
 - 스키마: mac_ulsch_schema.json sha256=38c06fe3e8ca4d3b041c3fc66078787dea3a6c2b45bc67b6e6400db9c44f99e1 (빌드 고정 기본 경로 /root/OCUDU_Fuzz/schemas/mac_ulsch_schema.json); rlc_pdu_schema.json sha256=fea3e4040f124af7b716fe335b233da5cead05303a1dbc763a6f59e24940b6d6 (빌드 시 레이아웃 생성)
 - passthrough 설정(레포 밖): out/m4-20261031/configs/m4-passthrough.json sha256=8128f5526c7254556c2e9f98dea46190683429b7a9dceb2d3be3171dc5553810 (arm passthrough = mac_ul_sch·rlc_am_data_sn18 FA 바이너리, seed_corpora = 기본 바이너리 시드 폴더). 타깃 2개라 effective parallel 2 (M4 는 4)

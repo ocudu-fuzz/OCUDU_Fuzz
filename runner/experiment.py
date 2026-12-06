@@ -66,7 +66,7 @@ Reproducibility (all of it is written to experiment.json and run.json):
     experiment.json (empty_seed_targets) and on stderr.
 
 Usage
-  python3 runner/experiment.py runner/experiments/m4-prelim.json --seed-dir /path/to/seeds   # until seeds are committed (D18 4)
+  python3 runner/experiment.py runner/experiments/m4-prelim.json --seed-dir /path/to/seeds   # optional: seeds are committed under corpus/ (D18 4)
   python3 runner/experiment.py runner/experiments/m4-prelim.json --seed-dir /path/to/seeds --coverage   # + llvm-cov
   python3 runner/experiment.py <exp.json> --arms baseline --seed-dir /tmp/seeds --out /tmp/exp
 

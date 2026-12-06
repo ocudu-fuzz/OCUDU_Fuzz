@@ -1,6 +1,6 @@
 # harness/mac/ul_rx — 단일 PDU MAC UL 수신 하니스
 
-작성: R1 (going-deeper (b), 트랙 ② 단일 PDU 심화). **리뷰: R2 (harness/mac 주인).**
+작성: 인프라 (going-deeper (b), 트랙 ② 단일 PDU 심화). **리뷰: MAC (harness/mac 주인).**
 대상: OCUDU `ef6f83ce` 원본 핀(수정 없음). 상태: 비공식. `targets.json`, 공식 실험, 기본 빌드에 넣지 않는다.
 줄 번호는 `third_party/ocudu/` 기준이다.
 
@@ -94,7 +94,7 @@ python3 runner/run.py --build-dir build/mac-ul-rx-fuzz \
   --time 60 --seed-dir /tmp/mac-ul-rx-seeds --timeout 5 --rss-limit-mb 2048 --max-len 4096 --libfuzzer-arg=-len_control=100
 ```
 
-## 측정 결과 (비공식, R1 Docker, 2026-11-17, main `f74d43b` + 이 폴더, 커밋 `374b302`)
+## 측정 결과 (비공식, 공식 Docker 머신, 2026-11-17, main `f74d43b` + 이 폴더, 커밋 `374b302`)
 
 | 항목 | `mac_ul_rx_ue_fuzzer` | `mac_ul_rx_msg3_fuzzer` | `mac_ul_rx_msga_fuzzer` |
 |---|---|---|---|

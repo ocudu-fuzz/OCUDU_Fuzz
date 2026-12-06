@@ -1,8 +1,6 @@
 # 지표 수집기
 
-주인: R1 · M2 "지표 수집기 구현" · 지표 정의 원본: R4 `eval/metrics-definitions.md`
-
-`runner/metrics.py` 가 러너 출력(`results.jsonl`, `summary.json`, `coverage.json`)에서 R4 지표를 계산한다.
+`runner/metrics.py` 가 러너 출력(`results.jsonl`, `summary.json`, `coverage.json`)에서 평가 지표를 계산한다.
 `runner/experiment.py` 는 실험이 끝나면 자동으로 호출한다.
 
 ```bash
@@ -12,11 +10,11 @@ python3 runner/metrics.py out/runs/<run_id>                # 러너 실행 1회
 
 출력: 입력 폴더에 `metrics.json` (전체), `metrics.csv` (arm × rep × target 한 줄씩, 스프레드시트·그래프용), `metrics.md` (표).
 
-## R4 지표 ↔ 계산 방법
+## 평가 지표 ↔ 계산 방법
 
-| R4 지표 | 여기서 계산하는 값 | 출처 | 비고 |
+| 평가 지표 | 여기서 계산하는 값 | 출처 | 비고 |
 |---|---|---|---|
-| Valid ratio | 하니스가 보고한 accepted / inputs | 계약 H10 `count_input()` | 하니스가 호출하지 않으면 `–` (현재 R3 하니스는 미호출) |
+| Valid ratio | 하니스가 보고한 accepted / inputs | 계약 H10 `count_input()` | 하니스가 호출하지 않으면 `–` (현재 RLC 하니스는 미호출) |
 | Fallback ratio (H11, D21) | field-aware mutator 의 fallback `mutate()` 호출 / 전체 호출 (Σ segment) | 계약 v1.2 H11 `count_mutation(bool fallback)` (D21), record `mutation` | **field-aware arm 만**. baseline·미보고 바이너리는 빈칸(0 아님), delta 열 아님. 호출 위치는 공통 `mutate()` 안으로 결정됨 (D21). main 의 `mutation/common` `mutate()` 는 아직 자체 임시 카운터(`ocudu_mutate::count_mutation`)만 부르고 `ocudu_fuzz::count_mutation` 으로 이관되기 전이라, 이관 전에는 이 열이 비어 있음 |
 | Exec/s | 케이스 수 / 재시작 포함 wall-clock | `cases_total`, `elapsed_s` | "mutation·실행·판정 전체 포함" 정의대로 크래시 재시작 비용까지 포함. 케이스 수는 libFuzzer 실행 수(final stats)이고 `valid.inputs` 가 아니다. final stats 가 없는 segment 와 `-jobs`·`-workers`·`-fork`(0 이 아닌 값) 실행은 추정값이다 (`runner/README.md` 의 케이스 수 문단) |
 | Coverage | llvm-cov line/branch/function %, MAC/RLC 파일 한정 | `coverage.json` (`--coverage`) | `runner/coverage-baseline.md` |
@@ -30,7 +28,7 @@ python3 runner/metrics.py out/runs/<run_id>                # 러너 실행 1회
 
 ## 첫 crash 시간의 해석
 
-**보고 형식 (D18 ⑦ 확정, 10-26; 출처 R4 `eval/metrics-definitions.md`).** Markdown 은 첫 신규 crash(`first_new_crash_s`, known 제외)를
+**보고 형식 (D18 ⑦ 확정, 10-26; 출처 평가 `eval/metrics-definitions.md`).** Markdown 은 첫 신규 crash(`first_new_crash_s`, known 제외)를
 "발견 k/n(run 수) · 발견된 실행의 중앙값"으로 보여 주고 평균·표준편차는 쓰지 않는다. known 포함 `first_crash_s` 는 참고 열(중앙값)이다.
 JSON `observations[arm][target]` 에 `first_new_crash_median_s`·`first_crash_median_s` 가 있고, `aggregated` 의 평균·표준편차(발견된 실행만)는
 이전처럼 남아 있다 (보고 형식은 D18 ⑦ 로 확정, JSON 평균·표준편차는 호환용).
@@ -49,7 +47,7 @@ run). 이때 Markdown 은 `k/n · 중앙값 (시간 확인 m) ⚠`, JSON 은 `fi
 JSON `aggregated` 의 기존 첫 crash 평균·표준편차 계산(발견된 실행만, 호환용)과 unique crash의 해시/종류 기반 중복 제거 규칙은 유지한다.
 Markdown 의 첫 crash 는 중앙값(발견 k/n)이다.
 
-**보고 형식은 D18 ⑦ 로 확정**됐다(발견 k/n + 발견 run 중앙값). 유의성 검정 등 추가 통계는 R4 몫이며 이 수집기는 하지 않는다.
+**보고 형식은 D18 ⑦ 로 확정**됐다(발견 k/n + 발견 run 중앙값). 유의성 검정 등 추가 통계는 평가 몫이며 이 수집기는 하지 않는다.
 현재 제공하는 관측 건수·시간(`observations`, `wall_s`)은 그 추가 분석을 위한 자료다.
 
 `timing_valid: false` 인 record(리포트 도중 강제 종료, 계약 §3.1)는 finding·unique crash 로는 집계하지만
@@ -68,7 +66,7 @@ CSV 의 `first_crash_s` 가 빈칸이어도 `crash_found=True` 이면 "미발견
 
 ## 시험 실행 결과 (예시, 2026-10-12)
 
-로컬 임시 MAC 하니스 + R3 RLC 하니스, 100,000 케이스 × 3회, `--coverage`.
+로컬 임시 MAC 하니스 + RLC RLC 하니스, 100,000 케이스 × 3회, `--coverage`.
 
 | arm | target | valid ratio | exec/s | line % | branch % | func % | unique crash (new/known) | 첫 crash (s) |
 |---|---|---|---|---|---|---|---|---|
@@ -77,7 +75,7 @@ CSV 의 `first_crash_s` 가 빈칸이어도 `crash_found=True` 이면 "미발견
 | baseline | `rlc_um_data_sn12` | – | 277777 ± 0 | 41.9 ± 0.0 | 71.0 ± 0.0 | 40.0 ± 0.0 | 0 | – |
 | skip-known | `mac_ul_sch` | 0.269 ± 0.014 | 149253 ± 0 | 79.3 ± 0.0 | 60.5 ± 0.0 | 68.3 ± 0.0 | 0 | – |
 
-## R4 에 전달할 실측 사항
+## 평가 에 전달할 실측 사항
 
 1. **케이스 예산이 실측 속도에 비해 매우 작다.** 위 속도로 계산하면
    | 예산 | RLC data (~280K exec/s) | RLC STATUS (~150K) | MAC, known 크래시 그대로 (~8K) |
@@ -87,5 +85,5 @@ CSV 의 `first_crash_s` 가 빈칸이어도 `crash_found=True` 이면 "미발견
    이 정도로는 coverage 가 시드 수준에서 거의 움직이지 않는다(위 표에서 3회 모두 표준편차 0).
    → **시간 예산(예: 타깃당 600초 × 3회)으로 바꾸거나 케이스 수를 10⁸ 단위로 올리는 것을 제안.** `experiments/*.json` 의 `budget` 에서 `{"seconds": 600}` 으로 바꾸면 된다. (→ 2026-10-23 `m4-prelim.json`·`m6-axis1.json` 을 600초로 전환함, `runner/README.md` "시간 예산 실험")
 2. **MAC exec/s 분산이 크다** (±43%). known 크래시 재시작(프로세스 재기동) 비용 때문이다. 처리량 비교를 하려면 noise-baseline N1 의 skip 결정이 먼저 필요하다.
-3. **valid ratio 는 하니스 협조가 필요하다** (H10). R2·R3 하니스에 `ocudu_fuzz::count_input()` 호출이 들어가야 값이 나온다.
+3. **valid ratio 는 하니스 협조가 필요하다** (H10). MAC·RLC 하니스에 `ocudu_fuzz::count_input()` 호출이 들어가야 값이 나온다.
 4. coverage 는 llvm-cov `line/branch/function` 을 쓰고, libFuzzer `cov`(edge) 는 참고용으로만 `metrics.csv` 의 `libfuzzer_cov` 에 남긴다.
